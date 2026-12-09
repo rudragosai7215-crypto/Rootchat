@@ -339,7 +339,8 @@ fun AiSuggestedRubricsSectionA(
     onAddRubric: (SelectedRubric) -> Unit,
     onRemoveRubric: (Long) -> Unit,
     onPreviewRubric: (RubricEntity) -> Unit,
-    isDark: Boolean
+    isDark: Boolean,
+    isAcute: Boolean = true
 ) {
     val aiSuggester = remember(repertoryRepository) { AiRubricSuggester(repertoryRepository) }
 
@@ -478,7 +479,7 @@ fun AiSuggestedRubricsSectionA(
                                     color = textColor
                                 )
                                 Text(
-                                    text = "Record evaluated symptoms in Step 16 (Totality of Symptoms) to generate Section A rubric suggestions here.",
+                                    text = "Record evaluated symptoms in the Totality of Symptoms step (${if (isAcute) "Step 16" else "Step 22"}) to generate Section A rubric suggestions here.",
                                     fontSize = 10.5.sp,
                                     color = subtextColor
                                 )
@@ -1118,7 +1119,7 @@ fun RepertorizationStep(
                             text = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
                                 "$effectiveRubricCount rubrics · 37 classical chapters · $remedyCount remedies in database"
                             } else {
-                                "$effectiveRubricCount rubrics · 41 chapters · $remedyCount remedies in database"
+                                "$effectiveRubricCount rubrics · 40 chapters · $remedyCount remedies in database"
                             },
                             fontSize = 11.sp,
                             color = subtextColor
@@ -1356,7 +1357,8 @@ fun RepertorizationStep(
                     onAddRubric = onAddRubric,
                     onRemoveRubric = onRemoveRubric,
                     onPreviewRubric = { rubricForPreview = it },
-                    isDark = isDark
+                    isDark = isDark,
+                    isAcute = caseEntity?.caseType?.equals("ACUTE", ignoreCase = true) != false
                 )
 
                 // Quick Switch to Tab 1 (Results)

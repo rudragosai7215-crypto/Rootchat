@@ -62,6 +62,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.CaseEntity
+import com.example.data.ClinicalFormData
 import com.example.data.PdfExporter
 import com.example.data.RepertoryRepository
 import com.example.ui.theme.CaseTypeBadge
@@ -130,8 +131,9 @@ fun CaseLibraryScreen(
                 true
             } else {
                 val q = searchQuery.lowercase().trim()
+                val complaintSummary = ClinicalFormData.formatChiefComplaintSummary(c).lowercase()
                 c.patientName.lowercase().contains(q) ||
-                c.chiefComplaint.lowercase().contains(q) ||
+                complaintSummary.contains(q) ||
                 c.clinicalDiagnosis.lowercase().contains(q) ||
                 c.prescribedRemedy.lowercase().contains(q) ||
                 c.prescribedRemedyFullName.lowercase().contains(q)

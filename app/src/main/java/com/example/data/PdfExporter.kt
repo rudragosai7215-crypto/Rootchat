@@ -535,13 +535,14 @@ object PdfExporter {
         }
         return file
     } catch (e: Throwable) {
-        // Fallback: write text report so case details are preserved and exportable
-        try {
-            file.writeText(buildFallbackReport(case, selectedRubrics, repertorizationResults))
-            return file
+        // Fallback: write plain text report (.txt) so case details are preserved and readable
+        return try {
+            val txtFile = File(pdfDir, filename.replace(".pdf", ".txt"))
+            txtFile.writeText(buildFallbackReport(case, selectedRubrics, repertorizationResults))
+            txtFile
         } catch (fallbackEx: Throwable) {
             fallbackEx.printStackTrace()
-            return null
+            null
         }
     } finally {
         try {
@@ -692,8 +693,9 @@ private fun buildFallbackReport(
             return
         }
 
+        val isPdf = file.extension.equals("pdf", ignoreCase = true)
         val shareIntent = Intent(Intent.ACTION_SEND).apply {
-            type = "application/pdf"
+            type = if (isPdf) "application/pdf" else "text/plain"
             putExtra(Intent.EXTRA_STREAM, uri)
             putExtra(Intent.EXTRA_SUBJECT, "RootChart Clinical Case Report - ${file.name}")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)

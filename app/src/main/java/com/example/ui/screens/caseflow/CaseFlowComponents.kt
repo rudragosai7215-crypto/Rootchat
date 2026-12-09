@@ -37,25 +37,6 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Psychology
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.Hearing
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
-import androidx.compose.material.icons.filled.Spa
-import androidx.compose.material.icons.filled.Restaurant
-import androidx.compose.material.icons.filled.WaterDrop
-import androidx.compose.material.icons.filled.Air
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.Healing
-import androidx.compose.material.icons.filled.FitnessCenter
-import androidx.compose.material.icons.filled.DirectionsRun
-import androidx.compose.material.icons.filled.Bedtime
-import androidx.compose.material.icons.filled.Thermostat
-import androidx.compose.material.icons.filled.Shield
-import androidx.compose.material.icons.filled.Fastfood
-import androidx.compose.material.icons.filled.CleaningServices
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.AlertDialog
@@ -126,7 +107,6 @@ import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
 import kotlinx.coroutines.launch
 
-@Composable
 fun String.toClinicalTitle(): String {
     if (this.isBlank()) return this
     val letters = this.filter { it.isLetter() }
@@ -720,32 +700,6 @@ fun RubricDetailDialog(
                 }
             }
         }
-    }
-}
-
-fun getChapterSemanticIcon(chapterName: String): ImageVector {
-    val norm = chapterName.uppercase().trim()
-    return when {
-        norm.contains("MIND") -> Icons.Filled.Psychology
-        norm.contains("EYE") || norm.contains("VISION") -> Icons.Filled.Visibility
-        norm.contains("EAR") || norm.contains("HEAR") -> Icons.Filled.Hearing
-        norm.contains("NOSE") || norm.contains("SMELL") -> Icons.Filled.Air
-        norm.contains("FACE") || norm.contains("MOUTH") || norm.contains("TEETH") -> Icons.Filled.Face
-        norm.contains("STOMACH") -> Icons.Filled.Restaurant
-        norm.contains("ABDOMEN") -> Icons.Filled.Fastfood
-        norm.contains("RECTUM") || norm.contains("STOOL") -> Icons.Filled.CleaningServices
-        norm.contains("URIN") || norm.contains("BLADDER") || norm.contains("KIDNEY") || norm.contains("URETHRA") -> Icons.Filled.WaterDrop
-        norm.contains("GENITALIA") -> Icons.Filled.FavoriteBorder
-        norm.contains("RESPIRATION") || norm.contains("COUGH") || norm.contains("EXPECTORATION") || norm.contains("LUNG") -> Icons.Filled.Air
-        norm.contains("HEART") || norm.contains("PULSE") || norm.contains("CIRCULATION") -> Icons.Filled.Favorite
-        norm.contains("CHEST") -> Icons.Filled.Shield
-        norm.contains("BACK") -> Icons.Filled.FitnessCenter
-        norm.contains("EXTREMITIES") -> Icons.Filled.DirectionsRun
-        norm.contains("SLEEP") || norm.contains("DREAM") -> Icons.Filled.Bedtime
-        norm.contains("FEVER") || norm.contains("CHILL") || norm.contains("SWEAT") || norm.contains("PERSPIRATION") -> Icons.Filled.Thermostat
-        norm.contains("SKIN") -> Icons.Filled.Spa
-        norm.contains("GENERAL") -> Icons.Filled.Healing
-        else -> Icons.Filled.MenuBook
     }
 }
 
@@ -1693,11 +1647,10 @@ fun ClassicalIndexDialog(
                                         modifier = Modifier.size(26.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = getChapterSemanticIcon(chItem.title),
-                                                contentDescription = null,
+                                            ChapterSemanticIcon(
+                                                chapterName = chItem.title,
                                                 tint = if (isSelected) Color.White else (if (isDark) goldAccent else DarkBrownText),
-                                                modifier = Modifier.size(14.dp)
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         }
                                     }
@@ -1814,11 +1767,10 @@ fun ClassicalIndexDialog(
                                         modifier = Modifier.size(26.dp)
                                     ) {
                                         Box(contentAlignment = Alignment.Center) {
-                                            Icon(
-                                                imageVector = getChapterSemanticIcon(addChItem.title),
-                                                contentDescription = null,
+                                            ChapterSemanticIcon(
+                                                chapterName = addChItem.title,
                                                 tint = if (isDark) SageGreenLight else SageGreenPrimary,
-                                                modifier = Modifier.size(14.dp)
+                                                modifier = Modifier.size(16.dp)
                                             )
                                         }
                                     }

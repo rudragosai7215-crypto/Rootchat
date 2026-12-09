@@ -216,6 +216,9 @@ interface WorkspaceDao {
 
     @Query("UPDATE clinician_workspaces SET lastLogin = :time WHERE clinicianName = :name")
     suspend fun updateLastLogin(name: String, time: Long = System.currentTimeMillis())
+
+    @Query("DELETE FROM clinician_workspaces WHERE workspaceId = :workspaceId")
+    suspend fun deleteByWorkspaceId(workspaceId: String)
 }
 
 @Dao
@@ -273,6 +276,9 @@ interface CaseDao {
 
     @Query("SELECT DISTINCT clinicianName FROM clinical_cases WHERE clinicianName != '' ORDER BY clinicianName ASC")
     fun getAllClinicians(): Flow<List<String>>
+
+    @Query("UPDATE clinical_cases SET clinicianName = :newName WHERE workspaceId = :workspaceId")
+    suspend fun updateClinicianNameForWorkspace(workspaceId: String, newName: String)
 
     @Query("DELETE FROM clinical_cases")
     suspend fun deleteAllCases()

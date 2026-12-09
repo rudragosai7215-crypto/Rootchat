@@ -116,60 +116,87 @@ abstract class AppDatabase : RoomDatabase() {
                                     """.trimIndent())
                                 } catch (_: Exception) {}
 
-                                var profileCount = 0
-                                val c = db.query("SELECT COUNT(*) FROM user_profile")
-                                if (c.moveToFirst()) {
-                                    profileCount = c.getInt(0)
-                                }
-                                c.close()
+                                val migrationPrefs = context.getSharedPreferences("rootchart_db_prefs", Context.MODE_PRIVATE)
+                                val legacyMigrated = migrationPrefs.getBoolean("legacy_migration_v4_done", false)
 
-                                for (prevFile in prevDbFiles) {
-                                    if (prevFile.exists() && prevFile.length() > 0) {
-                                        try {
-                                            val oldDb = SQLiteDatabase.openDatabase(prevFile.path, null, SQLiteDatabase.OPEN_READONLY)
-                                            
-                                            // Migrate user profile if not yet migrated
-                                            if (profileCount == 0) {
-                                                val profileCursor = oldDb.rawQuery("SELECT id, clinicianName, role, isDarkMode, createdAt FROM user_profile LIMIT 1", null)
-                                                if (profileCursor.moveToFirst()) {
-                                                    val id = profileCursor.getLong(0)
-                                                    val name = profileCursor.getString(1)
-                                                    val role = profileCursor.getString(2)
-                                                    val isDark = profileCursor.getInt(3)
-                                                    val createdAt = profileCursor.getLong(4)
-                                                    db.execSQL(
-                                                        "INSERT OR IGNORE INTO user_profile (id, clinicianName, role, isDarkMode, createdAt) VALUES (?, ?, ?, ?, ?)",
-                                                        arrayOf(id, name, role, isDark, createdAt)
-                                                    )
-                                                    profileCount++
-                                                }
-                                                profileCursor.close()
-                                            }
+                                if (!legacyMigrated) {
+                                    var profileCount = 0
+                                    val c = db.query("SELECT COUNT(*) FROM user_profile")
+                                    if (c.moveToFirst()) {
+                                        profileCount = c.getInt(0)
+                                    }
+                                    c.close()
 
-                                            // Migrate existing clinical cases if present
-                                            val casesCursor = oldDb.rawQuery("SELECT * FROM clinical_cases", null)
-                                            val colNames = casesCursor.columnNames
-                                            while (casesCursor.moveToNext()) {
-                                                val cols = colNames.joinToString(", ")
-                                                val placeholders = colNames.map { "?" }.joinToString(", ")
-                                                val values = Array<Any?>(colNames.size) { i ->
-                                                    when (casesCursor.getType(i)) {
-                                                        android.database.Cursor.FIELD_TYPE_INTEGER -> casesCursor.getLong(i)
-                                                        android.database.Cursor.FIELD_TYPE_FLOAT -> casesCursor.getDouble(i)
-                                                        android.database.Cursor.FIELD_TYPE_STRING -> casesCursor.getString(i)
-                                                        android.database.Cursor.FIELD_TYPE_BLOB -> casesCursor.getBlob(i)
-                                                        else -> null
+                                    for (prevFile in prevDbFiles) {
+                                        if (prevFile.exists() && prevFile.length() > 0) {
+                                            try {
+                                                val oldDb = SQLiteDatabase.openDatabase(prevFile.path, null, SQLiteDatabase.OPEN_READONLY)
+
+                                                // Migrate user profile if not yet migrated
+                                                if (profileCount == 0) {
+                                                    val hasWsCol = oldDb.rawQuery("PRAGMA table_info(user_profile)", null).use { pInfo ->
+                                                        val nIdx = pInfo.getColumnIndex("name")
+                                                        var found = false
+                                                        while (pInfo.moveToNext()) {
+                                                            if (nIdx != -1 && pInfo.getString(nIdx).equals("workspaceId", ignoreCase = true)) {
+                                                                found = true
+                                                                break
+                                                            }
+                                                        }
+                                                        found
                                                     }
+                                                    val profileQuery = if (hasWsCol) {
+                                                        "SELECT id, clinicianName, role, isDarkMode, createdAt, workspaceId FROM user_profile LIMIT 1"
+                                                    } else {
+                                                        "SELECT id, clinicianName, role, isDarkMode, createdAt FROM user_profile LIMIT 1"
+                                                    }
+                                                    val profileCursor = oldDb.rawQuery(profileQuery, null)
+                                                    if (profileCursor.moveToFirst()) {
+                                                        val id = profileCursor.getLong(0)
+                                                        val name = profileCursor.getString(1)
+                                                        val role = profileCursor.getString(2)
+                                                        val isDark = profileCursor.getInt(3)
+                                                        val createdAt = profileCursor.getLong(4)
+                                                        val wsId = if (hasWsCol && profileCursor.columnCount > 5) {
+                                                            profileCursor.getString(5)?.takeIf { it.isNotBlank() } ?: "default_workspace"
+                                                        } else {
+                                                            "default_workspace"
+                                                        }
+                                                        db.execSQL(
+                                                            "INSERT OR IGNORE INTO user_profile (id, workspaceId, clinicianName, role, isDarkMode, createdAt) VALUES (?, ?, ?, ?, ?, ?)",
+                                                            arrayOf(id, wsId, name, role, isDark, createdAt)
+                                                        )
+                                                        profileCount++
+                                                    }
+                                                    profileCursor.close()
                                                 }
-                                                db.execSQL("INSERT OR IGNORE INTO clinical_cases ($cols) VALUES ($placeholders)", values)
+
+                                                // Migrate existing clinical cases if present
+                                                val casesCursor = oldDb.rawQuery("SELECT * FROM clinical_cases", null)
+                                                val colNames = casesCursor.columnNames
+                                                while (casesCursor.moveToNext()) {
+                                                    val cols = colNames.joinToString(", ")
+                                                    val placeholders = colNames.map { "?" }.joinToString(", ")
+                                                    val values = Array<Any?>(colNames.size) { i ->
+                                                        when (casesCursor.getType(i)) {
+                                                            android.database.Cursor.FIELD_TYPE_INTEGER -> casesCursor.getLong(i)
+                                                            android.database.Cursor.FIELD_TYPE_FLOAT -> casesCursor.getDouble(i)
+                                                            android.database.Cursor.FIELD_TYPE_STRING -> casesCursor.getString(i)
+                                                            android.database.Cursor.FIELD_TYPE_BLOB -> casesCursor.getBlob(i)
+                                                            else -> null
+                                                        }
+                                                    }
+                                                    db.execSQL("INSERT OR IGNORE INTO clinical_cases ($cols) VALUES ($placeholders)", values)
+                                                }
+                                                casesCursor.close()
+                                                oldDb.close()
+                                                Log.d(TAG, "Migrated profile and cases from ${prevFile.name}")
+                                            } catch (e: Exception) {
+                                                Log.w(TAG, "Migration from ${prevFile.name} skipped: ${e.message}")
                                             }
-                                            casesCursor.close()
-                                            oldDb.close()
-                                            Log.d(TAG, "Migrated profile and cases from ${prevFile.name}")
-                                        } catch (e: Exception) {
-                                            Log.w(TAG, "Migration from ${prevFile.name} skipped: ${e.message}")
                                         }
                                     }
+                                    migrationPrefs.edit().putBoolean("legacy_migration_v4_done", true).apply()
                                 }
 
                                 // Verify and ensure Materia Medica is populated

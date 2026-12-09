@@ -194,6 +194,7 @@ data class ClinicalFormData(
             put("opdCaseNo", opdCaseNo)
             put("qualification", qualification)
             put("religion", religion)
+            put("occupation", occupation)
             put("maritalStatus", maritalStatus)
             put("address", address)
         }
@@ -401,6 +402,7 @@ data class ClinicalFormData(
             var opdCaseNo = ""
             var qualification = ""
             var religion = ""
+            var occupation = if (caseEntity.patientOccupation.startsWith("{")) "" else caseEntity.patientOccupation
             var maritalStatus = "Single"
             var address = caseEntity.patientContact
 
@@ -411,6 +413,7 @@ data class ClinicalFormData(
                     opdCaseNo = obj.optString("opdCaseNo", "")
                     qualification = obj.optString("qualification", "")
                     religion = obj.optString("religion", "")
+                    occupation = obj.optString("occupation", "")
                     maritalStatus = obj.optString("maritalStatus", "Single")
                     val addr = obj.optString("address", "")
                     if (addr.isNotBlank()) address = addr
@@ -744,7 +747,7 @@ data class ClinicalFormData(
                 sex = caseEntity.patientGender,
                 qualification = qualification,
                 religion = religion,
-                occupation = if (caseEntity.patientOccupation.startsWith("{")) "" else caseEntity.patientOccupation,
+                occupation = occupation,
                 address = address,
                 maritalStatus = maritalStatus,
                 lsmcRows = if (lsmcList.isEmpty()) listOf(LsmcRow()) else lsmcList,
@@ -834,6 +837,41 @@ data class ClinicalFormData(
                 followUpImprovementStatus = followUpImprovementStatus,
                 followUpNextPrescription = followUpNextPrescription
             )
+        }
+
+        fun formatChiefComplaintSummary(caseEntity: CaseEntity): String {
+            val raw = caseEntity.chiefComplaint.trim()
+            if (raw.isBlank()) return ""
+            if (!raw.startsWith("[")) return raw
+            return try {
+                val arr = JSONArray(raw)
+                val parts = mutableListOf<String>()
+                for (i in 0 until arr.length()) {
+                    val o = arr.optJSONObject(i) ?: continue
+                    val loc = o.optString("l", "").trim()
+                    val sens = o.optString("s", "").trim()
+                    val mod = o.optString("m", "").trim()
+                    val conc = o.optString("c", "").trim()
+                    val item = buildString {
+                        if (loc.isNotBlank()) append(loc)
+                        if (sens.isNotBlank()) {
+                            if (isNotEmpty()) append(" — ")
+                            append(sens)
+                        }
+                        if (mod.isNotBlank()) {
+                            if (isNotEmpty()) append(" ")
+                            append("($mod)")
+                        }
+                        if (conc.isNotBlank() && isEmpty()) {
+                            append(conc)
+                        }
+                    }.trim()
+                    if (item.isNotBlank()) parts.add(item)
+                }
+                parts.joinToString("; ")
+            } catch (_: Exception) {
+                ""
+            }
         }
     }
 }

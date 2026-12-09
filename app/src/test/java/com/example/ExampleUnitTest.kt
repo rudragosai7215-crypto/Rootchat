@@ -61,6 +61,8 @@ class ExampleUnitTest {
         assertEquals("101", restored.srNo)
         assertEquals("OPD-2026/045", restored.opdCaseNo)
         assertEquals("John Doe", restored.name)
+        assertEquals("Engineer", restored.occupation)
+        assertEquals("Throat right — Stitching (< Cold drinks)", ClinicalFormData.formatChiefComplaintSummary(caseEntity))
         assertEquals(1, restored.lsmcRows.size)
         assertEquals("Throat right", restored.lsmcRows[0].location)
         assertEquals("Stitching", restored.lsmcRows[0].sensation)

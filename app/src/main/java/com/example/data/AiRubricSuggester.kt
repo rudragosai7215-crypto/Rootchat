@@ -5,15 +5,13 @@ import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeout
-import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.OkHttpClient
-import okhttp3.Request
-import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONArray
 import org.json.JSONObject
-import java.util.concurrent.TimeUnit
 
 /**
  * Data model for a database-verified rubric candidate suggested for a specific totality symptom.
@@ -66,7 +64,7 @@ class AiRubricSuggester(
     private val semanticModel by lazy {
         try {
             Firebase.ai.generativeModel(
-                modelName = "gemini-1.5-flash",
+                modelName = "gemini-2.5-flash",
                 generationConfig = generationConfig {
                     responseMimeType = "application/json"
                 }
@@ -209,7 +207,9 @@ class AiRubricSuggester(
             listOf("abdomen", "belly", "navel", "liver", "spleen", "groin", "flatulence", "colic", "umbilicus") to listOf("ABDOMEN"),
             listOf("urinary", "urine", "bladder", "kidney", "kidneys", "prostate", "urethra") to listOf("BLADDER", "KIDNEYS", "URINE", "URETHRA", "PROSTATE GLAND"),
             listOf("cough", "expectoration", "sputa") to listOf("COUGH", "EXPECTORATION", "RESPIRATION", "LARYNX AND TRACHEA"),
-            listOf("chest", "lung", "breath", "respiration", "heart", "cardiac", "rib") to listOf("CHEST", "RESPIRATION", "LARYNX AND TRACHEA"),
+            listOf("chest", "lung", "breath", "respiration", "rib") to listOf("CHEST", "RESPIRATION", "LARYNX AND TRACHEA"),
+            listOf("heart", "cardiac", "palpitation", "pulse", "circulation") to listOf("HEART & CIRCULATION", "CHEST", "GENERALITIES"),
+            listOf("blood", "anemia", "anaemia", "hemorrhage", "haemorrhage") to listOf("BLOOD", "GENERALITIES"),
             listOf("back", "spine", "lumbar", "sacrum", "scapula", "neck", "cervical") to listOf("BACK"),
             listOf("knee", "leg", "arm", "hand", "foot", "feet", "extremities", "joint", "shoulder", "hip", "ankle") to listOf("EXTREMITIES"),
             listOf("skin", "eruption", "itching", "ulcer", "wart", "rash", "eczema", "boil", "corn") to listOf("SKIN"),
@@ -588,20 +588,19 @@ class AiRubricSuggester(
         val symptomItems = extractTotalitySymptomItems(formData)
         if (symptomItems.isEmpty()) return@withContext emptyList()
 
-        val results = mutableListOf<SymptomRubricGroup>()
-
-        for ((index, item) in symptomItems.withIndex()) {
-            val group = generateCandidatesForSymptom(
-                symptomIndex = index + 1,
-                symptomText = item.symptomText,
-                repertoryType = repertoryType,
-                clarification = "",
-                category = item.category
-            )
-            results.add(group)
+        coroutineScope {
+            symptomItems.mapIndexed { index, item ->
+                async {
+                    generateCandidatesForSymptom(
+                        symptomIndex = index + 1,
+                        symptomText = item.symptomText,
+                        repertoryType = repertoryType,
+                        clarification = "",
+                        category = item.category
+                    )
+                }
+            }.awaitAll()
         }
-
-        results
     }
 
     suspend fun generateCandidatesForSymptom(

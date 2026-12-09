@@ -134,13 +134,13 @@ fun ChapterSemanticIcon(
             norm == "URINARY ORGANS" || norm.contains("URIN") || norm.contains("BLADDER") || norm.contains("KIDNEY") -> {
                 drawUrinaryOrgans(tint, strokeWidth, w, h)
             }
+            // 20. FEMALE GENITALIA -> Venus symbol ♀ (check FEMALE before MALE!)
+            norm.contains("FEMALE") || norm.contains("GENITALIA FEMALE") -> {
+                drawVenusSymbol(tint, strokeWidth, w, h)
+            }
             // 19. MALE GENITALIA -> Mars symbol ♂
             norm.contains("MALE") || norm.contains("GENITALIA MALE") -> {
                 drawMarsSymbol(tint, strokeWidth, w, h)
-            }
-            // 20. FEMALE GENITALIA -> Venus symbol ♀
-            norm.contains("FEMALE") || norm.contains("GENITALIA FEMALE") -> {
-                drawVenusSymbol(tint, strokeWidth, w, h)
             }
             // 21. LARYNX AND TRACHEA -> Vocal box and ribbed airway
             norm.contains("LARYNX") || norm.contains("TRACHEA") -> {

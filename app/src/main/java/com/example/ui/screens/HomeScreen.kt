@@ -74,6 +74,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
 import com.example.data.CaseEntity
+import com.example.data.ClinicalFormData
 import com.example.ui.theme.CaseTypeBadge
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvoryText
@@ -125,8 +126,9 @@ fun HomeScreen(
         } else {
             val q = searchQuery.lowercase().trim()
             caseList.filter {
+                val complaintSummary = ClinicalFormData.formatChiefComplaintSummary(it).lowercase()
                 it.patientName.lowercase().contains(q) ||
-                it.chiefComplaint.lowercase().contains(q) ||
+                complaintSummary.contains(q) ||
                 it.prescribedRemedy.lowercase().contains(q) ||
                 it.prescribedRemedyFullName.lowercase().contains(q)
             }.take(10)
@@ -182,7 +184,7 @@ fun HomeScreen(
                                     .background(SageGreenPrimary)
                             )
                             Text(
-                                text = "Clinical Console • ${clinicianName.ifBlank { "Dr. Rudra" }}",
+                                text = "Clinical Console • ${clinicianName.ifBlank { "Clinician" }}",
                                 fontSize = 11.sp,
                                 color = subtextColor
                             )
@@ -769,10 +771,13 @@ private fun HomeCaseItem(
                     color = subtextColor
                 )
 
-                if (caseEntity.chiefComplaint.isNotBlank()) {
+                val complaintSummary = remember(caseEntity.chiefComplaint) {
+                    ClinicalFormData.formatChiefComplaintSummary(caseEntity)
+                }
+                if (complaintSummary.isNotBlank()) {
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = "Complaint: ${caseEntity.chiefComplaint}",
+                        text = "Complaint: $complaintSummary",
                         fontSize = 12.sp,
                         color = textColor,
                         maxLines = 1

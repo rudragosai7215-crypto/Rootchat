@@ -186,6 +186,39 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
         }
     }
 
+    fun updateCurrentProfile(name: String, role: String) {
+        val finalName = if (name.isBlank()) "Clinician" else name.trim()
+        val finalRole = if (role.isBlank()) "Doctor" else role
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val existingProfile = userProfileDao.getUserProfileSync()
+                val wsId = existingProfile?.workspaceId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
+                val currentDark = existingProfile?.isDarkMode ?: _isDarkTheme.value
+                val workspaceDao = db.workspaceDao()
+                workspaceDao.deleteByWorkspaceId(wsId)
+                workspaceDao.insertWorkspace(
+                    ClinicianWorkspaceEntity(
+                        clinicianName = finalName,
+                        workspaceId = wsId,
+                        role = finalRole
+                    )
+                )
+                db.caseDao().updateClinicianNameForWorkspace(wsId, finalName)
+                userProfileDao.insertProfile(
+                    UserProfile(
+                        id = 1,
+                        workspaceId = wsId,
+                        clinicianName = finalName,
+                        role = finalRole,
+                        isDarkMode = currentDark
+                    )
+                )
+            } catch (e: Exception) {
+                Log.e("RootChartVM", "Failed to update current profile", e)
+            }
+        }
+    }
+
     fun logout() {
         viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -276,9 +309,15 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
 
     fun closeActiveCase(saveDraft: CaseEntity? = null) {
         if (saveDraft != null) {
+            val currentWs = userProfile.value?.workspaceId ?: "default_workspace"
+            val toSave = if (saveDraft.workspaceId.isBlank() || saveDraft.workspaceId == "default_workspace") {
+                saveDraft.copy(workspaceId = currentWs)
+            } else {
+                saveDraft
+            }
             viewModelScope.launch {
                 try {
-                    caseRepository.saveCase(saveDraft)
+                    caseRepository.saveCase(toSave)
                 } catch (e: Exception) {
                     Log.e("RootChartVM", "Failed to save draft before closing", e)
                 } finally {

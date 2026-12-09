@@ -63,6 +63,7 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import com.example.data.CaseEntity
 import com.example.data.ClinicalFormData
+import com.example.data.MateriaMedicaRepository
 import com.example.data.RepertorizationScore
 import com.example.data.RepertoryRepository
 import com.example.data.SelectedRubric
@@ -119,6 +120,7 @@ fun CaseFlowScreen(
     onImportPrompt: () -> Unit,
     isDark: Boolean,
     modifier: Modifier = Modifier,
+    materiaMedicaRepository: MateriaMedicaRepository? = null,
     isSaving: Boolean = false,
     saveError: String? = null,
     onClearSaveError: () -> Unit = {}
@@ -360,7 +362,7 @@ fun CaseFlowScreen(
                                 )
                             }
                             Text(
-                                text = if (isSaving) "Saving..." else if (isAutosaving) "Saving" else "Autosaved",
+                                text = if (isSaving) "Saving..." else if (isAutosaving) "Saving..." else saveStatusText,
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isDark) SageGreenLight else SageGreenPrimary
@@ -426,11 +428,13 @@ fun CaseFlowScreen(
                     RenderAcuteStep(
                         step = currentStep,
                         formData = formData,
+                        caseEntity = caseData,
                         onUpdateForm = ::handleFormUpdate,
                         selectedRubrics = selectedRubrics,
                         onAddRubric = handleAddRubric,
                         onRemoveRubric = handleRemoveRubric,
                         repertoryRepository = repertoryRepository,
+                        materiaMedicaRepository = materiaMedicaRepository,
                         repertorizationResults = repertorizationResults,
                         rubricCount = rubricCount,
                         remedyCount = remedyCount,
@@ -441,11 +445,13 @@ fun CaseFlowScreen(
                     RenderChronicStep(
                         step = currentStep,
                         formData = formData,
+                        caseEntity = caseData,
                         onUpdateForm = ::handleFormUpdate,
                         selectedRubrics = selectedRubrics,
                         onAddRubric = handleAddRubric,
                         onRemoveRubric = handleRemoveRubric,
                         repertoryRepository = repertoryRepository,
+                        materiaMedicaRepository = materiaMedicaRepository,
                         repertorizationResults = repertorizationResults,
                         rubricCount = rubricCount,
                         remedyCount = remedyCount,
@@ -650,11 +656,13 @@ fun CaseFlowScreen(
 private fun RenderAcuteStep(
     step: Int,
     formData: ClinicalFormData,
+    caseEntity: CaseEntity,
     onUpdateForm: (ClinicalFormData) -> Unit,
     selectedRubrics: List<SelectedRubric>,
     onAddRubric: (SelectedRubric) -> Unit,
     onRemoveRubric: (Long) -> Unit,
     repertoryRepository: RepertoryRepository,
+    materiaMedicaRepository: MateriaMedicaRepository?,
     repertorizationResults: List<RepertorizationScore>,
     rubricCount: Int,
     remedyCount: Int,
@@ -679,7 +687,7 @@ private fun RenderAcuteStep(
         14 -> EvaluationOfSymptomsStep(formData, onUpdateForm, isDark)
         15 -> TotalityOfSymptomsStep(formData, onUpdateForm, selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, isDark)
         16 -> RepertorySelectionStep(formData, onUpdateForm, repertoryRepository, rubricCount, remedyCount, onNavigateNext, isDark)
-        17 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, repertoryType = formData.repertoryType, formData = formData)
+        17 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity, repertoryType = formData.repertoryType, formData = formData)
         18 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = true)
         19 -> ManagementStep(formData, onUpdateForm, isDark)
         20 -> FollowUpStep(formData, onUpdateForm, isDark)
@@ -693,11 +701,13 @@ private fun RenderAcuteStep(
 private fun RenderChronicStep(
     step: Int,
     formData: ClinicalFormData,
+    caseEntity: CaseEntity,
     onUpdateForm: (ClinicalFormData) -> Unit,
     selectedRubrics: List<SelectedRubric>,
     onAddRubric: (SelectedRubric) -> Unit,
     onRemoveRubric: (Long) -> Unit,
     repertoryRepository: RepertoryRepository,
+    materiaMedicaRepository: MateriaMedicaRepository?,
     repertorizationResults: List<RepertorizationScore>,
     rubricCount: Int,
     remedyCount: Int,
@@ -728,7 +738,7 @@ private fun RenderChronicStep(
         20 -> EvaluationOfSymptomsStep(formData, onUpdateForm, isDark)
         21 -> TotalityOfSymptomsStep(formData, onUpdateForm, selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, isDark)
         22 -> RepertorySelectionStep(formData, onUpdateForm, repertoryRepository, rubricCount, remedyCount, onNavigateNext, isDark)
-        23 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, repertoryType = formData.repertoryType, formData = formData)
+        23 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity, repertoryType = formData.repertoryType, formData = formData)
         24 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = false)
         25 -> ManagementStep(formData, onUpdateForm, isDark)
         26 -> FollowUpStep(formData, onUpdateForm, isDark)

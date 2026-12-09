@@ -8,7 +8,9 @@ import androidx.activity.viewModels
 import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -85,6 +87,7 @@ class MainActivity : ComponentActivity() {
                     CaseFlowScreen(
                         initialCase = activeCase!!,
                         repertoryRepository = viewModel.repertoryRepository,
+                        materiaMedicaRepository = viewModel.materiaMedicaRepository,
                         rubricCount = rubricCount,
                         remedyCount = remedyCount,
                         onSaveCase = { updated -> viewModel.saveActiveCase(updated) },
@@ -100,7 +103,7 @@ class MainActivity : ComponentActivity() {
                     // Main Dashboard Scaffold
                     MainDashboard(
                         viewModel = viewModel,
-                        clinicianName = userProfile?.clinicianName?.ifBlank { "Dr. Rudra Goswami" } ?: "Dr. Rudra Goswami",
+                        clinicianName = userProfile?.clinicianName?.ifBlank { "Clinician" } ?: "Clinician",
                         clinicianRole = userProfile?.role ?: "Doctor",
                         totalCases = totalCount,
                         acuteCases = acuteCount,
@@ -141,6 +144,7 @@ fun MainDashboard(
     GlassBackgroundScaffold(isDark = isDark) {
         Scaffold(
             containerColor = Color.Transparent,
+            contentWindowInsets = WindowInsets.safeDrawing,
             bottomBar = {
                 RootChartBottomBar(
                     currentTab = currentTab,
@@ -153,7 +157,8 @@ fun MainDashboard(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .windowInsetsPadding(WindowInsets.safeDrawing)
+                    .padding(top = innerPadding.calculateTopPadding())
+                    .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             ) {
                 Crossfade(targetState = currentTab, label = "TabCrossfade") { tab ->
                     when (tab) {
@@ -204,7 +209,7 @@ fun MainDashboard(
                             remedyCount = remedyCount,
                             isDark = isDark,
                             onToggleTheme = { viewModel.setDarkTheme(it) },
-                            onUpdateProfile = { name, role -> viewModel.saveUserProfile(name, role) },
+                            onUpdateProfile = { name, role -> viewModel.updateCurrentProfile(name, role) },
                             onImportRepertory = { viewModel.triggerRepertoryImport() },
                             importProgress = importProgress,
                             onLogout = { viewModel.logout() }

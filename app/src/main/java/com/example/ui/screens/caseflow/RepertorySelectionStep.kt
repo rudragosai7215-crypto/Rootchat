@@ -34,9 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ClinicalFormData
-import com.example.data.RemedyDao
 import com.example.data.RepertoryRepository
-import com.example.data.RubricDao
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvoryText
 import com.example.ui.theme.DarkBrownMuted
@@ -63,9 +61,7 @@ fun RepertorySelectionStep(
     rubricCount: Int,
     remedyCount: Int,
     onNavigateNext: () -> Unit,
-    isDark: Boolean,
-    rubricDao: RubricDao? = null,
-    remedyDao: RemedyDao? = null
+    isDark: Boolean
 ) {
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
