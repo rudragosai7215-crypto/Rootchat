@@ -64,9 +64,11 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.DarkGlassSurfaceVariant
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
 
@@ -182,9 +184,9 @@ fun MateriaMedicaBrowserScreen(
         Surface(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(8.dp))
-                .border(1.dp, tableBorderColor, RoundedCornerShape(8.dp)),
-            color = if (isDark) Color(0x22000000) else Color(0x0A000000)
+                .clip(RoundedCornerShape(10.dp))
+                .border(0.8.dp, tableBorderColor, RoundedCornerShape(10.dp)),
+            color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
         ) {
             Row(
                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -267,12 +269,14 @@ fun MateriaMedicaBrowserScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(50.dp),
-            shape = RoundedCornerShape(12.dp),
+            shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = if (isDark) TerracottaLight else TerracottaPrimary,
                 unfocusedBorderColor = tableBorderColor,
                 focusedTextColor = textColor,
-                unfocusedTextColor = textColor
+                unfocusedTextColor = textColor,
+                focusedContainerColor = cardBg,
+                unfocusedContainerColor = cardBg
             ),
             singleLine = true
         )
@@ -365,7 +369,7 @@ fun MateriaMedicaBrowserScreen(
                     .fillMaxWidth()
                     .weight(1f),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(bottom = 80.dp)
+                contentPadding = PaddingValues(bottom = 24.dp)
             ) {
                 items(filteredSummaries, key = { it.remedyAbbreviation }) { rem ->
                     RemedySummaryCard(
@@ -414,8 +418,8 @@ private fun RemedySummaryCard(
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .border(1.dp, tableBorderColor, RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(14.dp))
+            .border(0.8.dp, tableBorderColor, RoundedCornerShape(14.dp))
             .clickable(onClick = onClick),
         color = cardBg
     ) {
@@ -433,10 +437,9 @@ private fun RemedySummaryCard(
             ) {
                 Box(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(6.dp))
-                        .background(if (isDark) Color(0x33B5502F) else Color(0x18B5502F))
-                        .border(1.dp, if (isDark) TerracottaLight else TerracottaPrimary, RoundedCornerShape(6.dp))
-                        .padding(horizontal = 7.dp, vertical = 3.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (isDark) TerracottaLight.copy(alpha = 0.18f) else TerracottaPrimary.copy(alpha = 0.12f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
                         text = summary.remedyAbbreviation.uppercase(),
@@ -482,7 +485,7 @@ private fun LetterChip(
     isDark: Boolean
 ) {
     val activeBg = if (isDark) TerracottaLight else TerracottaPrimary
-    val inactiveBg = if (isDark) Color(0x1FFFFFFF) else Color(0x0C000000)
+    val inactiveBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
     val activeBorder = if (isDark) TerracottaLight else TerracottaPrimary
     val inactiveBorder = if (isDark) DarkGlassBorder else LightGlassBorder
 

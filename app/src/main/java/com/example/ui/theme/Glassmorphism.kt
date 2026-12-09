@@ -1,13 +1,11 @@
 package com.example.ui.theme
 
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -17,15 +15,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import com.example.R
+import androidx.compose.ui.unit.sp
 
 @Composable
 fun GlassBackgroundScaffold(
@@ -33,29 +28,13 @@ fun GlassBackgroundScaffold(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit
 ) {
-    val bgDrawable = if (isDark) R.drawable.img_dark_botanical else R.drawable.img_light_botanical
-    val overlayColor = if (isDark) {
-        Color(0xCC140F0D)
-    } else {
-        Color(0xBAF7F4EE)
-    }
+    val bgColor = if (isDark) DarkBgBase else LightBgBase
 
-    Box(modifier = modifier.fillMaxSize()) {
-        // Botanical background image
-        Image(
-            painter = painterResource(id = bgDrawable),
-            contentDescription = null,
-            modifier = Modifier.fillMaxSize(),
-            contentScale = ContentScale.Crop
-        )
-
-        // Soft ambient tint gradient
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .background(overlayColor)
-        )
-
+    Box(
+        modifier = modifier
+            .fillMaxSize()
+            .background(bgColor)
+    ) {
         content()
     }
 }
@@ -63,11 +42,11 @@ fun GlassBackgroundScaffold(
 @Composable
 fun GlassPanel(
     modifier: Modifier = Modifier,
-    shape: Shape = RoundedCornerShape(22.dp),
+    shape: Shape = RoundedCornerShape(16.dp),
     isDark: Boolean = false,
     borderColor: Color? = null,
     backgroundColor: Color? = null,
-    elevation: Dp = 4.dp,
+    elevation: Dp = 0.dp,
     onClick: (() -> Unit)? = null,
     content: @Composable () -> Unit
 ) {
@@ -78,14 +57,14 @@ fun GlassPanel(
 
     Surface(
         modifier = modifier
-            .shadow(elevation, shape, clip = false)
             .clip(shape)
-            .border(BorderStroke(1.dp, strokeColor), shape)
+            .border(BorderStroke(0.8.dp, strokeColor), shape)
             .then(
                 if (onClick != null) Modifier.clickable { onClick() } else Modifier
             ),
         color = surfaceColor,
-        shape = shape
+        shape = shape,
+        shadowElevation = elevation
     ) {
         content()
     }
@@ -98,25 +77,29 @@ fun CaseTypeBadge(
     isDark: Boolean = false
 ) {
     val isAcute = caseType.equals("ACUTE", ignoreCase = true)
-    val bgColor = if (isAcute) TerracottaPrimary.copy(alpha = 0.22f) else SageGreenPrimary.copy(alpha = 0.25f)
-    val textColor = if (isAcute) {
-        if (isDark) TerracottaLight else TerracottaPrimary
+    val bgColor = if (isAcute) {
+        if (isDark) TerracottaLight.copy(alpha = 0.18f) else TerracottaPrimary.copy(alpha = 0.12f)
     } else {
-        if (isDark) SageGreenLight else SageGreenPrimary
+        if (isDark) SageGreenLight.copy(alpha = 0.18f) else SageGreenPrimary.copy(alpha = 0.12f)
     }
-    val borderColor = if (isAcute) TerracottaPrimary.copy(alpha = 0.5f) else SageGreenPrimary.copy(alpha = 0.5f)
+    val textColor = if (isAcute) {
+        if (isDark) TerracottaLight else Color(0xFF9E3E1F)
+    } else {
+        if (isDark) SageGreenLight else Color(0xFF395C47)
+    }
 
     Box(
         modifier = modifier
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(999.dp))
             .background(bgColor)
-            .border(1.dp, borderColor, RoundedCornerShape(8.dp))
             .padding(horizontal = 8.dp, vertical = 3.dp)
     ) {
         Text(
-            text = if (isAcute) "ACUTE" else "CHRONIC",
+            text = if (isAcute) "Acute" else "Chronic",
             color = textColor,
-            style = MaterialTheme.typography.labelSmall
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            fontFamily = InterFontFamily
         )
     }
 }

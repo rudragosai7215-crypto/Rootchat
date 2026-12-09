@@ -53,11 +53,13 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.DarkGlassSurfaceVariant
 import com.example.ui.theme.GlassBackgroundScaffold
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.SageGreenContainer
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
@@ -176,19 +178,29 @@ fun EntryScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             knownClinicians.take(3).forEach { existingName ->
+                                val chipBg = if (clinicianName == existingName) {
+                                    if (isDark) TerracottaLight else TerracottaPrimary
+                                } else {
+                                    if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+                                }
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (clinicianName == existingName) TerracottaPrimary else if (isDark) Color(0x33FFFFFF) else Color(0x15000000))
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(chipBg)
+                                        .border(
+                                            0.8.dp,
+                                            if (clinicianName == existingName) Color.Transparent else inputBorderColor,
+                                            RoundedCornerShape(999.dp)
+                                        )
                                         .clickable {
                                             clinicianName = existingName
                                             errorText = null
                                         }
-                                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                                        .padding(horizontal = 12.dp, vertical = 7.dp)
                                 ) {
                                     Text(
                                         text = existingName,
-                                        fontSize = 11.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = if (clinicianName == existingName) Color.White else textColor
                                     )
@@ -216,12 +228,12 @@ fun EntryScreen(
                         singleLine = true,
                         shape = RoundedCornerShape(14.dp),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = TerracottaPrimary,
+                            focusedBorderColor = if (isDark) TerracottaLight else TerracottaPrimary,
                             unfocusedBorderColor = inputBorderColor,
                             focusedTextColor = textColor,
                             unfocusedTextColor = textColor,
-                            focusedContainerColor = if (isDark) Color(0x33000000) else Color(0x22FFFFFF),
-                            unfocusedContainerColor = if (isDark) Color(0x22000000) else Color(0x11FFFFFF)
+                            focusedContainerColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
+                            unfocusedContainerColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -338,9 +350,9 @@ private fun RoleOptionCard(
     }
 
     val bgColor = if (selected) {
-        TerracottaContainer.copy(alpha = 0.4f)
+        TerracottaContainer
     } else {
-        if (isDark) Color(0x22FFFFFF) else Color(0x15FFFFFF)
+        if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
     }
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText

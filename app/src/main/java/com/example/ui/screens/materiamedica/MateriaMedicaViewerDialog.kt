@@ -71,13 +71,17 @@ import com.example.data.RemedyNameEntity
 import com.example.data.SelectedRubric
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvoryText
+import com.example.ui.theme.DarkBgBase
 import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.DarkGlassSurfaceVariant
 import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LightBgBase
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
 import kotlinx.coroutines.launch
@@ -108,7 +112,7 @@ fun MateriaMedicaViewerDialog(
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
     val tableBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val surfaceBg = if (isDark) Color(0xFF1B1410) else Color(0xFFF9F6F1)
+    val surfaceBg = if (isDark) DarkBgBase else LightBgBase
     val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
 
     var sections by remember { mutableStateOf<List<MateriaMedicaEntity>>(emptyList()) }
@@ -278,9 +282,9 @@ fun MateriaMedicaViewerDialog(
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(1.dp, tableBorderColor, RoundedCornerShape(8.dp)),
-                    color = if (isDark) Color(0x22000000) else Color(0x0A000000)
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(0.8.dp, tableBorderColor, RoundedCornerShape(10.dp)),
+                    color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                 ) {
                     Row(
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
@@ -365,8 +369,8 @@ fun MateriaMedicaViewerDialog(
 
                             if (totalMatchesCount > 0) {
                                 Surface(
-                                    shape = RoundedCornerShape(6.dp),
-                                    color = if (showOnlyCaseMatches) (if (isDark) TerracottaLight else TerracottaPrimary) else (if (isDark) Color(0x33000000) else Color(0x18000000)),
+                                    shape = RoundedCornerShape(8.dp),
+                                    color = if (showOnlyCaseMatches) (if (isDark) TerracottaLight else TerracottaPrimary) else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant),
                                     modifier = Modifier.clickable {
                                         showOnlyCaseMatches = !showOnlyCaseMatches
                                     }

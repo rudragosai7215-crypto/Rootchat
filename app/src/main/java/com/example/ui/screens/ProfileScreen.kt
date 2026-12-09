@@ -66,9 +66,13 @@ import com.example.ui.theme.CreamIvoryText
 import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
+import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.DarkGlassSurfaceVariant
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.LightGlassSurface
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
 import com.example.ui.theme.TerracottaLight
@@ -102,7 +106,7 @@ fun ProfileScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Title
@@ -183,23 +187,24 @@ fun ProfileScreen(
                                     modifier = Modifier.fillMaxWidth()
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    val pillBgOff = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(if (editedRole == "Doctor") TerracottaPrimary else Color(0x22FFFFFF))
+                                            .background(if (editedRole == "Doctor") TerracottaPrimary else pillBgOff)
                                             .clickable { editedRole = "Doctor" }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                            .padding(horizontal = 12.dp, vertical = 7.dp)
                                     ) {
-                                        Text("Doctor", fontSize = 11.sp, color = if (editedRole == "Doctor") Color.White else textColor)
+                                        Text("Doctor", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (editedRole == "Doctor") Color.White else textColor)
                                     }
                                     Box(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(8.dp))
-                                            .background(if (editedRole == "Student") TerracottaPrimary else Color(0x22FFFFFF))
+                                            .background(if (editedRole == "Student") TerracottaPrimary else pillBgOff)
                                             .clickable { editedRole = "Student" }
-                                            .padding(horizontal = 10.dp, vertical = 6.dp)
+                                            .padding(horizontal = 12.dp, vertical = 7.dp)
                                     ) {
-                                        Text("Student", fontSize = 11.sp, color = if (editedRole == "Student") Color.White else textColor)
+                                        Text("Student", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = if (editedRole == "Student") Color.White else textColor)
                                     }
                                 }
                                 Button(
@@ -326,13 +331,13 @@ fun ProfileScreen(
                         Spacer(modifier = Modifier.width(12.dp))
                         Column {
                             Text(
-                                text = "Glassmorphic Dark Theme",
+                                text = "Dark Appearance",
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
                                 color = textColor
                             )
                             Text(
-                                text = if (isDark) "Moody dark botanical canvas" else "Warm cream botanical canvas",
+                                text = if (isDark) "Warm charcoal editorial canvas" else "Warm paper editorial canvas",
                                 fontSize = 11.5.sp,
                                 color = subtextColor
                             )
@@ -401,7 +406,7 @@ fun ProfileScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isDark) Color(0x22FFFFFF) else Color(0x15000000))
+                                .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                                 .padding(12.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -422,7 +427,7 @@ fun ProfileScreen(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isDark) Color(0x22FFFFFF) else Color(0x15000000))
+                                .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                                 .padding(12.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -580,7 +585,7 @@ fun ProfileScreen(
                     Text("Cancel", color = subtextColor)
                 }
             },
-            containerColor = if (isDark) Color(0xFF231B15) else Color(0xFFF9F6F0),
+            containerColor = if (isDark) DarkGlassSurface else LightGlassSurface,
             shape = RoundedCornerShape(18.dp)
         )
     }

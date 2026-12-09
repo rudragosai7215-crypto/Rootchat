@@ -71,10 +71,12 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.DarkGlassSurfaceVariant
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.TerracottaContainer
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
@@ -180,7 +182,7 @@ fun CaseLibraryScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // Library Title Header
@@ -230,14 +232,14 @@ fun CaseLibraryScreen(
                     }
                 },
                 singleLine = true,
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(14.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = TerracottaPrimary,
+                    focusedBorderColor = if (isDark) TerracottaLight else TerracottaPrimary,
                     unfocusedBorderColor = inputBorderColor,
                     focusedTextColor = textColor,
                     unfocusedTextColor = textColor,
-                    focusedContainerColor = if (isDark) Color(0x33000000) else Color(0x20FFFFFF),
-                    unfocusedContainerColor = if (isDark) Color(0x20000000) else Color(0x10FFFFFF)
+                    focusedContainerColor = if (isDark) DarkGlassSurface else LightGlassSurface,
+                    unfocusedContainerColor = if (isDark) DarkGlassSurface else LightGlassSurface
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -418,23 +420,17 @@ private fun LibraryCaseCard(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    // Patient Initials Avatar Circle
+                    // Patient Initials Avatar Square (Clean Editorial)
                     Box(
                         modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
+                            .size(38.dp)
+                            .clip(RoundedCornerShape(11.dp))
                             .background(
                                 if (isAcute) {
-                                    if (isDark) TerracottaLight.copy(alpha = 0.25f) else TerracottaPrimary.copy(alpha = 0.15f)
+                                    if (isDark) TerracottaLight.copy(alpha = 0.18f) else TerracottaPrimary.copy(alpha = 0.12f)
                                 } else {
-                                    if (isDark) Color(0x335B7E68) else Color(0x225B7E68)
+                                    if (isDark) Color(0x2E7AA88C) else Color(0x1F4E745D)
                                 }
-                            )
-                            .border(
-                                1.dp,
-                                if (isAcute) (if (isDark) TerracottaLight else TerracottaPrimary)
-                                else (if (isDark) Color(0xFF88B097) else Color(0xFF4A6B56)),
-                                CircleShape
                             ),
                         contentAlignment = Alignment.Center
                     ) {
@@ -576,8 +572,8 @@ private fun LibraryCaseCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(12.dp))
-                    .background(if (isDark) Color(0x25000000) else Color(0x18000000))
-                    .padding(horizontal = 12.dp, vertical = 8.dp)
+                    .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
+                    .padding(horizontal = 12.dp, vertical = 9.dp)
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     // Final Diagnosis

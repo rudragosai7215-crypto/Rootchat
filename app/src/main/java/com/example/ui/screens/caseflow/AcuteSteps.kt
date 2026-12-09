@@ -45,6 +45,8 @@ import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.DarkGlassSurfaceVariant
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
 
@@ -106,7 +108,7 @@ fun AcuteLsmcStep(
                 // Table Header
                 Row(
                     modifier = Modifier
-                        .background(if (isDark) Color(0x22FFFFFF) else Color(0x0E000000))
+                        .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                         .padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -152,7 +154,7 @@ fun AcuteLsmcStep(
                 formData.lsmcRows.forEachIndexed { index, row ->
                     Row(
                         modifier = Modifier
-                            .background(if (index % 2 == 1) (if (isDark) Color(0x15FFFFFF) else Color(0x0A000000)) else Color.Transparent)
+                            .background(if (index % 2 == 1) (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant) else Color.Transparent)
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -295,8 +297,8 @@ fun TableInputCell(
             unfocusedBorderColor = borderColor,
             focusedTextColor = textColor,
             unfocusedTextColor = textColor,
-            focusedContainerColor = if (isDark) Color(0x33000000) else Color(0x20FFFFFF),
-            unfocusedContainerColor = if (isDark) Color(0x20000000) else Color(0x10FFFFFF)
+            focusedContainerColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
+            unfocusedContainerColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
         ),
         modifier = modifier.testTag(testTag)
     )

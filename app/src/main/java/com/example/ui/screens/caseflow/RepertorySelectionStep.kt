@@ -42,6 +42,8 @@ import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.DarkGlassSurfaceVariant
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
 
@@ -141,7 +143,7 @@ fun RepertorySelectionStep(
                 color = if (isOriginalSelected) {
                     if (isDark) Color(0x22B5502F) else Color(0x0EB5502F)
                 } else {
-                    if (isDark) Color(0x10FFFFFF) else Color(0x06000000)
+                    if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                 }
             ) {
                 Row(
@@ -212,7 +214,7 @@ fun RepertorySelectionStep(
                 color = if (isExtendedSelected) {
                     if (isDark) Color(0x22B5502F) else Color(0x0EB5502F)
                 } else {
-                    if (isDark) Color(0x10FFFFFF) else Color(0x06000000)
+                    if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                 }
             ) {
                 Row(

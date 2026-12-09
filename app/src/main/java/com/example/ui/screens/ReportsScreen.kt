@@ -36,9 +36,11 @@ import com.example.ui.theme.CreamIvoryText
 import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
+import com.example.ui.theme.DarkGlassSurfaceVariant
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
 import com.example.ui.theme.TerracottaLight
@@ -81,7 +83,7 @@ fun ReportsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 96.dp),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 24.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Title
@@ -190,7 +192,7 @@ fun ReportsScreen(
                                             .height(5.dp)
                                             .clip(RoundedCornerShape(3.dp)),
                                         color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                        trackColor = if (isDark) Color(0x33FFFFFF) else Color(0x22000000)
+                                        trackColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                                     )
                                 }
                             }
@@ -225,8 +227,8 @@ fun ReportsScreen(
                             topPotencies.forEach { (potency, count) ->
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isDark) Color(0x22FFFFFF) else Color(0x15000000))
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                                         .padding(horizontal = 14.dp, vertical = 8.dp),
                                     contentAlignment = Alignment.Center
                                 ) {

@@ -98,12 +98,16 @@ import com.example.data.SymptomRubricGroup
 import com.example.ui.screens.materiamedica.MateriaMedicaViewerDialog
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvoryText
+import com.example.ui.theme.DarkBgBase
 import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LightBgBase
 import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.DarkGlassSurfaceVariant
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
 import com.example.ui.theme.TerracottaContainer
@@ -283,7 +287,7 @@ fun TotalityOfSymptomsStep(
                                 Surface(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) TerracottaPrimary else (if (isDark) Color(0x33000000) else Color(0x30FFFFFF)))
+                                        .background(if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
                                         .clickable {
                                             if (isSelected) {
                                                 onRemoveRubric(rub.id)
@@ -469,7 +473,7 @@ fun AiSuggestedRubricsSectionA(
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(8.dp))
                                 .border(0.8.dp, tableBorderColor, RoundedCornerShape(8.dp)),
-                            color = if (isDark) Color(0x14000000) else Color(0x0A000000)
+                            color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                         ) {
                             Column(modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                 Text(
@@ -583,7 +587,7 @@ fun AiSuggestedRubricsSectionA(
                                                             )
                                                             if (group.normalizedEnglish.isNotBlank() && !group.normalizedEnglish.equals(group.symptomText, ignoreCase = true)) {
                                                                 Surface(
-                                                                    color = if (isDark) Color(0x22FFFFFF) else Color(0x15000000),
+                                                                    color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
                                                                     shape = RoundedCornerShape(4.dp)
                                                                 ) {
                                                                     Text(
@@ -658,7 +662,7 @@ fun AiSuggestedRubricsSectionA(
                                                 }
                                             } else {
                                                 Surface(
-                                                    color = if (isDark) Color(0x18000000) else Color(0x0C000000),
+                                                    color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
                                                     shape = RoundedCornerShape(6.dp),
                                                     border = BorderStroke(0.6.dp, tableBorderColor),
                                                     modifier = Modifier.fillMaxWidth()
@@ -848,7 +852,7 @@ fun AiSuggestedRubricsSectionA(
                                                                             .width(26.dp)
                                                                             .height(4.dp)
                                                                             .clip(RoundedCornerShape(2.dp))
-                                                                            .background(if (isDark) Color(0x33FFFFFF) else Color(0x22000000))
+                                                                            .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                                                                     ) {
                                                                         Box(
                                                                             modifier = Modifier
@@ -1054,7 +1058,7 @@ fun RepertorizationStep(
                 },
                 divider = {
                     HorizontalDivider(
-                        color = if (isDark) Color(0x18FFFFFF) else Color(0x10000000),
+                        color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
                         thickness = 0.8.dp
                     )
                 }
@@ -1145,7 +1149,7 @@ fun RepertorizationStep(
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
                         .border(1.dp, if (isDark) Color(0x1FFFFFFF) else Color(0x14000000), RoundedCornerShape(12.dp)),
-                    color = if (isDark) Color(0x14FFFFFF) else Color(0x0A000000)
+                    color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                 ) {
                     Column(modifier = Modifier.fillMaxWidth().padding(12.dp)) {
                         Row(
@@ -1273,7 +1277,7 @@ fun RepertorizationStep(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .border(1.dp, tableBorderColor, RoundedCornerShape(12.dp))
-                            .background(if (isDark) Color(0x33000000) else Color(0x18000000))
+                            .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                             .padding(8.dp),
                         color = Color.Transparent
                     ) {
@@ -1628,7 +1632,7 @@ fun RepertorizationStep(
                                                         when (maxGrade) {
                                                             3 -> if (isDark) Color(0x33B5502F) else Color(0x20B5502F)
                                                             2 -> if (isDark) Color(0x334A6B56) else Color(0x204A6B56)
-                                                            else -> if (isDark) Color(0x22FFFFFF) else Color(0x10000000)
+                                                            else -> if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                                                         }
                                                     )
                                                     .border(
@@ -1851,7 +1855,7 @@ fun RepertorizationStep(
                                                     .fillMaxWidth()
                                                     .padding(top = 12.dp)
                                                     .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (isDark) Color(0x22000000) else Color(0x0A000000))
+                                                    .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                                                     .padding(12.dp),
                                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                                             ) {
@@ -2112,9 +2116,9 @@ fun TiedGroupListDialog(
                 .fillMaxWidth(0.92f)
                 .fillMaxHeight(0.82f)
                 .clip(RoundedCornerShape(20.dp)),
-            color = if (isDark) Color(0xFF1E1B18) else Color(0xFFFAF7F2),
+            color = if (isDark) DarkBgBase else LightBgBase,
             shape = RoundedCornerShape(20.dp),
-            tonalElevation = 6.dp
+            tonalElevation = 0.dp
         ) {
             Column(modifier = Modifier.padding(20.dp)) {
                 Row(
@@ -2170,7 +2174,7 @@ fun TiedGroupListDialog(
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(12.dp),
-                            color = if (isDark) Color(0x22FFFFFF) else Color(0x10000000),
+                            color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
                             border = BorderStroke(1.dp, tableBorderColor)
                         ) {
                             Row(
@@ -2591,7 +2595,7 @@ fun RemedyDifferentiationDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .background(if (isDark) Color(0x15FFFFFF) else Color(0x0A000000))
+                            .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                             .padding(10.dp),
                         color = Color.Transparent
                     ) {
@@ -2711,7 +2715,7 @@ fun RemedyDifferentiationDialog(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .background(
-                                            if (idx % 2 == 1) (if (isDark) Color(0x0CFFFFFF) else Color(0x06000000))
+                                            if (idx % 2 == 1) (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                                             else Color.Transparent
                                         )
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
@@ -2785,7 +2789,7 @@ fun RemedyDifferentiationDialog(
                                                     g2 > 0 && g1 == 0 -> if (isDark) Color(0x335B7E68) else Color(0x205B7E68)
                                                     g1 > g2 -> if (isDark) Color(0x22B5502F) else Color(0x14B5502F)
                                                     g2 > g1 -> if (isDark) Color(0x225B7E68) else Color(0x145B7E68)
-                                                    g1 > 0 && g1 == g2 -> if (isDark) Color(0x18FFFFFF) else Color(0x0E000000)
+                                                    g1 > 0 && g1 == g2 -> if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                                                     else -> Color.Transparent
                                                 }
                                             )
@@ -2921,7 +2925,7 @@ fun PrescriptionStep(
                         Surface(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) TerracottaPrimary.copy(alpha = 0.35f) else Color(0x22FFFFFF))
+                                .background(if (isSelected) TerracottaPrimary.copy(alpha = 0.20f) else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
                                 .border(1.dp, if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassBorder else LightGlassBorder), RoundedCornerShape(12.dp))
                                 .clickable {
                                     onUpdateForm(
@@ -2989,7 +2993,7 @@ fun PrescriptionStep(
                     Box(
                         modifier = Modifier
                             .clip(RoundedCornerShape(8.dp))
-                            .background(if (isPotencySelected) TerracottaPrimary else (if (isDark) Color(0x22FFFFFF) else Color(0x15000000)))
+                            .background(if (isPotencySelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
                             .clickable { onUpdateForm(formData.copy(potency = p)) }
                             .padding(horizontal = 10.dp, vertical = 5.dp)
                     ) {

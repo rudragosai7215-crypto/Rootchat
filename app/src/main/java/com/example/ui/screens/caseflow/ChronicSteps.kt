@@ -42,6 +42,8 @@ import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.DarkGlassSurfaceVariant
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
 
@@ -171,7 +173,7 @@ fun PastHistoryTableStep(
                 // Table Header
                 Row(
                     modifier = Modifier
-                        .background(if (isDark) Color(0x22FFFFFF) else Color(0x0E000000))
+                        .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                         .padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -210,7 +212,7 @@ fun PastHistoryTableStep(
                 formData.pastHistoryRows.forEachIndexed { index, row ->
                     Row(
                         modifier = Modifier
-                            .background(if (index % 2 == 1) (if (isDark) Color(0x15FFFFFF) else Color(0x0A000000)) else Color.Transparent)
+                            .background(if (index % 2 == 1) (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant) else Color.Transparent)
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -337,7 +339,7 @@ fun FamilyHistoryTableStep(
                 // Table Header
                 Row(
                     modifier = Modifier
-                        .background(if (isDark) Color(0x22FFFFFF) else Color(0x0E000000))
+                        .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                         .padding(horizontal = 8.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -376,7 +378,7 @@ fun FamilyHistoryTableStep(
                 formData.familyHistoryRows.forEachIndexed { index, row ->
                     Row(
                         modifier = Modifier
-                            .background(if (index % 2 == 1) (if (isDark) Color(0x15FFFFFF) else Color(0x0A000000)) else Color.Transparent)
+                            .background(if (index % 2 == 1) (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant) else Color.Transparent)
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {

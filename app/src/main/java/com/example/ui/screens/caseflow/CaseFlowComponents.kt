@@ -93,15 +93,21 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvoryText
+import com.example.ui.theme.DarkBgBase
 import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
+import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.DarkGlassSurfaceVariant
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.Grade1Color
 import com.example.ui.theme.Grade2Color
 import com.example.ui.theme.Grade3Color
 import com.example.ui.theme.InterFontFamily
+import com.example.ui.theme.LightBgBase
 import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.LightGlassSurface
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
 import com.example.ui.theme.TerracottaLight
@@ -159,12 +165,12 @@ fun ClinicalTextField(
             readOnly = readOnly,
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedBorderColor = TerracottaPrimary,
+                focusedBorderColor = if (isDark) TerracottaLight else TerracottaPrimary,
                 unfocusedBorderColor = inputBorderColor,
                 focusedTextColor = textColor,
                 unfocusedTextColor = textColor,
-                focusedContainerColor = if (isDark) Color(0x33000000) else Color(0x20FFFFFF),
-                unfocusedContainerColor = if (isDark) Color(0x20000000) else Color(0x10FFFFFF)
+                focusedContainerColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
+                unfocusedContainerColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
             ),
             modifier = Modifier
                 .fillMaxWidth()
@@ -211,12 +217,12 @@ fun ClinicalDropdown(
                 shape = RoundedCornerShape(10.dp),
                 textStyle = androidx.compose.ui.text.TextStyle(fontSize = 13.sp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = TerracottaPrimary,
+                    focusedBorderColor = if (isDark) TerracottaLight else TerracottaPrimary,
                     unfocusedBorderColor = inputBorderColor,
                     focusedTextColor = textColor,
                     unfocusedTextColor = textColor,
-                    focusedContainerColor = if (isDark) Color(0x33000000) else Color(0x20FFFFFF),
-                    unfocusedContainerColor = if (isDark) Color(0x20000000) else Color(0x10FFFFFF)
+                    focusedContainerColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
+                    unfocusedContainerColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                 ),
                 modifier = Modifier
                     .menuAnchor()
@@ -312,8 +318,8 @@ fun RubricDetailDialog(
     val remediesMap = remember(remediesJson) { RepertoryRepository.parseRubricRemedies(remediesJson) }
 
     // RootChart Design System Palette
-    val tomeBgColor = if (isDark) Color(0xFF1E1B18) else Color(0xFFFAF7F2)
-    val tomeCardBg = if (isDark) Color(0x22FFFFFF) else Color(0x0C000000)
+    val tomeBgColor = if (isDark) DarkBgBase else LightBgBase
+    val tomeCardBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
     val goldAccent = if (isDark) TerracottaLight else TerracottaPrimary
     val tomeBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
@@ -408,7 +414,7 @@ fun RubricDetailDialog(
                         modifier = Modifier
                             .size(32.dp)
                             .clip(CircleShape)
-                            .background(if (isDark) Color(0x33FFFFFF) else Color(0x15000000))
+                            .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                     ) {
                         Icon(Icons.Default.Close, contentDescription = "Close", tint = textColor, modifier = Modifier.size(18.dp))
                     }
@@ -610,7 +616,7 @@ fun RubricDetailDialog(
                                         Surface(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(6.dp))
-                                                .background(if (isDark) Color(0x22FFFFFF) else Color(0x10000000))
+                                                .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                                                 .border(1.dp, tomeBorderColor.copy(alpha = 0.6f), RoundedCornerShape(6.dp))
                                                 .clickable { selectedRemedyAbbr = rem }
                                                 .padding(horizontal = 7.dp, vertical = 3.dp),
@@ -736,7 +742,7 @@ fun RepertoryBrowseDialog(
     var previewRubric by remember { mutableStateOf<RubricEntity?>(null) }
 
     // Repertory Palette aligned with RootChart Design System
-    val tomeBgColor = if (isDark) Color(0xFF181513) else Color(0xFFFAF7F2)
+    val tomeBgColor = if (isDark) Color(0xFF181513) else LightBgBase
     val tomeSurfaceColor = if (isDark) Color(0xFF221E1B) else Color(0xFFF3ECE0)
     val goldAccent = if (isDark) TerracottaLight else TerracottaPrimary
     val tomeBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
@@ -871,7 +877,7 @@ fun RepertoryBrowseDialog(
                                 modifier = Modifier
                                     .size(32.dp)
                                     .clip(CircleShape)
-                                    .background(if (isDark) Color(0x33FFFFFF) else Color(0x15000000))
+                                    .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                             ) {
                                 Icon(Icons.Default.Close, contentDescription = "Close", tint = textColor, modifier = Modifier.size(18.dp))
                             }
@@ -1027,7 +1033,7 @@ fun RepertoryBrowseDialog(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
                                         .background(
-                                            if (isSubSelected) goldAccent.copy(alpha = 0.25f) else (if (isDark) Color(0x33000000) else Color(0x15000000))
+                                            if (isSubSelected) goldAccent.copy(alpha = 0.25f) else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                                         )
                                         .border(
                                             1.dp,
@@ -1288,7 +1294,7 @@ fun RepertoryBrowseDialog(
                                             modifier = Modifier
                                                 .clip(RoundedCornerShape(8.dp))
                                                 .background(
-                                                    if (isSelected) TerracottaPrimary else (if (isDark) Color(0x33FFFFFF) else Color(0x15000000))
+                                                    if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                                                 )
                                                 .border(
                                                     1.dp,
@@ -1506,12 +1512,12 @@ fun ClassicalIndexDialog(
     onDismiss: () -> Unit,
     isDark: Boolean
 ) {
-    val tomeBgColor = if (isDark) Color(0xFF1B130E) else Color(0xFFFAF6EE)
-    val tomeSurfaceColor = if (isDark) Color(0xFF261B14) else Color(0xFFF3ECE0)
-    val goldAccent = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
-    val tomeBorderColor = if (isDark) Color(0xFF8B5A2B) else Color(0xFFC4A482)
-    val textColor = if (isDark) Color(0xFFF7EFE6) else Color(0xFF2B1D16)
-    val subtextColor = if (isDark) Color(0xFFC7B8A8) else Color(0xFF755B49)
+    val tomeBgColor = if (isDark) DarkBgBase else LightBgBase
+    val tomeSurfaceColor = if (isDark) DarkGlassSurface else LightGlassSurface
+    val goldAccent = if (isDark) TerracottaLight else TerracottaPrimary
+    val tomeBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val textColor = if (isDark) CreamIvoryText else DarkBrownText
+    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -1566,7 +1572,7 @@ fun ClassicalIndexDialog(
                             modifier = Modifier
                                 .size(30.dp)
                                 .clip(CircleShape)
-                                .background(if (isDark) Color(0x33FFFFFF) else Color(0x15000000))
+                                .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                         ) {
                             Icon(Icons.Default.Close, contentDescription = "Close", tint = textColor, modifier = Modifier.size(16.dp))
                         }
@@ -1585,7 +1591,7 @@ fun ClassicalIndexDialog(
                     // SECTION 1 Header
                     item {
                         Surface(
-                            color = if (isDark) Color(0xFF332216) else Color(0xFFE8DCCD),
+                            color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
                             border = BorderStroke(1.dp, goldAccent.copy(alpha = 0.6f)),
                             shape = RoundedCornerShape(8.dp),
                             modifier = Modifier

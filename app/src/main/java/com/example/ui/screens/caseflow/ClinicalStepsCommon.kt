@@ -58,6 +58,8 @@ import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.DarkGlassSurfaceVariant
+import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.SageGreenPrimary
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
@@ -366,7 +368,7 @@ fun PersonalHistoryStep(
                             modifier = Modifier
                                 .weight(1f)
                                 .clip(RoundedCornerShape(8.dp))
-                                .background(if (isSelected) TerracottaPrimary else (if (isDark) Color(0x22FFFFFF) else Color(0x10000000)))
+                                .background(if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
                                 .clickable { onUpdateForm(formData.copy(thermalState = state)) }
                                 .padding(vertical = 8.dp),
                             contentAlignment = Alignment.Center
@@ -590,7 +592,7 @@ fun MenstrualHistoryStep(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (formData.cycleRegular) TerracottaPrimary else (if (isDark) Color(0x22FFFFFF) else Color(0x10000000)))
+                                        .background(if (formData.cycleRegular) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
                                         .clickable { onUpdateForm(formData.copy(cycleRegular = true)) }
                                         .padding(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
@@ -606,7 +608,7 @@ fun MenstrualHistoryStep(
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
-                                        .background(if (!formData.cycleRegular) TerracottaPrimary else (if (isDark) Color(0x22FFFFFF) else Color(0x10000000)))
+                                        .background(if (!formData.cycleRegular) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
                                         .clickable { onUpdateForm(formData.copy(cycleRegular = false)) }
                                         .padding(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
@@ -1291,7 +1293,7 @@ fun AnalysisOfSymptomsStep(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-                            .background(if (isDark) Color(0x15FFFFFF) else Color(0x0A000000))
+                            .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                             .padding(12.dp),
                         color = Color.Transparent
                     ) {
@@ -1369,7 +1371,7 @@ fun AnalysisOfSymptomsStep(
                                                 modifier = Modifier
                                                     .weight(1f)
                                                     .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (isSelected) TerracottaPrimary else (if (isDark) Color(0x22FFFFFF) else Color(0x10000000)))
+                                                    .background(if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
                                                     .clickable {
                                                         val updated = formData.symptomAnalysisList.toMutableList()
                                                         updated[index] = item.copy(frequency = freq)
@@ -1478,7 +1480,7 @@ fun EvaluationOfSymptomsStep(
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
                             .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-                            .background(if (isDark) Color(0x15FFFFFF) else Color(0x0A000000))
+                            .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
                             .padding(12.dp),
                         color = Color.Transparent
                     ) {
@@ -1535,7 +1537,7 @@ fun EvaluationOfSymptomsStep(
                                                 modifier = Modifier
                                                     .defaultMinSize(minWidth = 28.dp)
                                                     .clip(RoundedCornerShape(8.dp))
-                                                    .background(if (isSelected) TerracottaPrimary else (if (isDark) Color(0x22FFFFFF) else Color(0x10000000)))
+                                                    .background(if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
                                                     .clickable {
                                                         val updated = formData.symptomEvaluationList.toMutableList()
                                                         updated[index] = item.copy(grade = g)

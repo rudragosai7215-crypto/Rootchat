@@ -1,7 +1,6 @@
 package com.example.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -12,43 +11,41 @@ import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Person
-import androidx.compose.material.icons.outlined.BarChart
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Home
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Person
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.DarkGlassBorder
-import com.example.ui.theme.DarkGlassSurface
-import com.example.ui.theme.LightGlassBorder
-import com.example.ui.theme.LightGlassSurface
+import com.example.ui.theme.CreamIvorySubtle
+import com.example.ui.theme.CreamIvoryText
+import com.example.ui.theme.DarkBrownSubtle
+import com.example.ui.theme.DarkBrownText
+import com.example.ui.theme.EditorialDividerDark
+import com.example.ui.theme.EditorialDividerLight
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
 
@@ -68,30 +65,29 @@ fun RootChartBottomBar(
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
-    val barBg = if (isDark) DarkGlassSurface else LightGlassSurface
-    val barBorder = if (isDark) DarkGlassBorder else LightGlassBorder
-    val activeColor = if (isDark) TerracottaLight else TerracottaPrimary
-    val inactiveColor = if (isDark) Color(0xFF9E928A) else Color(0xFF7A6A61)
+    val barBg = if (isDark) Color(0xFF15161A) else Color(0xFFFFFFFF)
+    val dividerColor = if (isDark) EditorialDividerDark else EditorialDividerLight
+    val activeColor = if (isDark) CreamIvoryText else DarkBrownText
+    val inactiveColor = if (isDark) CreamIvorySubtle else DarkBrownSubtle
+    val plusBg = if (isDark) TerracottaLight else TerracottaPrimary
+    val plusTint = if (isDark) Color(0xFF111214) else Color.White
 
-    Box(
-        modifier = modifier
-            .fillMaxWidth()
-            .windowInsetsPadding(WindowInsets.navigationBars)
-            .padding(horizontal = 16.dp, vertical = 6.dp),
-        contentAlignment = Alignment.BottomCenter
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        color = barBg,
+        shadowElevation = 0.dp
     ) {
-        // Main quiet clinical bar
-        Surface(
+        Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(60.dp)
-                .shadow(4.dp, RoundedCornerShape(20.dp))
-                .clip(RoundedCornerShape(20.dp))
-                .border(1.dp, barBorder, RoundedCornerShape(20.dp)),
-            color = barBg
+                .windowInsetsPadding(WindowInsets.navigationBars)
         ) {
+            HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
             Row(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(60.dp)
+                    .padding(horizontal = 6.dp),
                 horizontalArrangement = Arrangement.SpaceAround,
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -103,22 +99,44 @@ fun RootChartBottomBar(
                     activeColor = activeColor,
                     inactiveColor = inactiveColor,
                     testTag = "nav_home",
+                    modifier = Modifier.weight(1f),
                     onClick = { onTabSelected(NavTab.HOME) }
                 )
 
                 BottomNavItem(
-                    label = "Library",
+                    label = "Cases",
                     selected = currentTab == NavTab.LIBRARY,
                     iconSelected = Icons.Filled.CollectionsBookmark,
                     iconUnselected = Icons.Outlined.CollectionsBookmark,
                     activeColor = activeColor,
                     inactiveColor = inactiveColor,
                     testTag = "nav_library",
+                    modifier = Modifier.weight(1f),
                     onClick = { onTabSelected(NavTab.LIBRARY) }
                 )
 
-                // Space for centered button
-                Spacer(modifier = Modifier.size(48.dp))
+                // Integrated Classic "+" Pill (Instagram / YouTube style)
+                Box(
+                    modifier = Modifier.weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(width = 44.dp, height = 32.dp)
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(plusBg)
+                            .clickable { onNewCaseClicked() }
+                            .testTag("new_case_fab"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Add,
+                            contentDescription = "Start New Case",
+                            tint = plusTint,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
 
                 BottomNavItem(
                     label = "Materia",
@@ -128,6 +146,7 @@ fun RootChartBottomBar(
                     activeColor = activeColor,
                     inactiveColor = inactiveColor,
                     testTag = "nav_materia_medica",
+                    modifier = Modifier.weight(1f),
                     onClick = { onTabSelected(NavTab.MATERIA_MEDICA) }
                 )
 
@@ -139,30 +158,10 @@ fun RootChartBottomBar(
                     activeColor = activeColor,
                     inactiveColor = inactiveColor,
                     testTag = "nav_profile",
+                    modifier = Modifier.weight(1f),
                     onClick = { onTabSelected(NavTab.PROFILE) }
                 )
             }
-        }
-
-        // Central "+" New Case Action Button (Quiet hairline, zero glow)
-        Box(
-            modifier = Modifier
-                .offset(y = (-10).dp)
-                .size(50.dp)
-                .shadow(4.dp, CircleShape)
-                .clip(CircleShape)
-                .background(TerracottaPrimary)
-                .border(1.dp, if (isDark) Color(0x33FFFFFF) else Color(0x22000000), CircleShape)
-                .clickable { onNewCaseClicked() }
-                .testTag("new_case_fab"),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Filled.Add,
-                contentDescription = "Start New Case",
-                tint = Color.White,
-                modifier = Modifier.size(24.dp)
-            )
         }
     }
 }
@@ -176,12 +175,14 @@ private fun BottomNavItem(
     activeColor: Color,
     inactiveColor: Color,
     testTag: String,
+    modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Column(
-        modifier = Modifier
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
             .clickable { onClick() }
-            .padding(horizontal = 8.dp, vertical = 4.dp)
+            .padding(vertical = 6.dp)
             .testTag(testTag),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
@@ -190,15 +191,16 @@ private fun BottomNavItem(
             imageVector = if (selected) iconSelected else iconUnselected,
             contentDescription = label,
             tint = if (selected) activeColor else inactiveColor,
-            modifier = Modifier.size(20.dp)
+            modifier = Modifier.size(21.dp)
         )
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
             color = if (selected) activeColor else inactiveColor,
             fontSize = 11.sp,
+            fontFamily = InterFontFamily,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            style = MaterialTheme.typography.labelSmall
+            maxLines = 1
         )
     }
 }

@@ -36,6 +36,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -99,6 +100,8 @@ import com.example.ui.theme.CreamIvoryText
 import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
+import com.example.ui.theme.EditorialDividerDark
+import com.example.ui.theme.EditorialDividerLight
 import com.example.ui.theme.GlassBackgroundScaffold
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
@@ -228,6 +231,8 @@ fun CaseFlowScreen(
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val barBg = if (isDark) Color(0xFF15161A) else Color(0xFFFFFFFF)
+    val dividerColor = if (isDark) EditorialDividerDark else EditorialDividerLight
 
     // Helper to persist current form state and rubrics state into caseData
     fun updateCaseWithRubrics(): CaseEntity {
@@ -270,15 +275,15 @@ fun CaseFlowScreen(
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
-            // Header Bar
+            // Editorial Top Header Bar
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 6.dp),
-                color = Color.Transparent
+                modifier = Modifier.fillMaxWidth(),
+                color = barBg
             ) {
                 Row(
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -378,9 +383,9 @@ fun CaseFlowScreen(
                 progress = { (currentStep + 1).toFloat() / totalSteps },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(3.dp),
+                    .height(2.5.dp),
                 color = accentColor,
-                trackColor = if (isDark) Color(0x33FFFFFF) else Color(0x22000000)
+                trackColor = dividerColor
             )
 
             // Step Content Area (Scrollable)
@@ -465,19 +470,21 @@ fun CaseFlowScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // Bottom Navigation Actions (Back / Continue)
+            // Sticky Editorial Bottom Action Bar (Back / Continue)
             Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 20.dp, vertical = 12.dp),
-                color = Color.Transparent
+                modifier = Modifier.fillMaxWidth(),
+                color = barBg
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(14.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .padding(horizontal = 20.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                     // Back Button
                     if (currentStep > 0) {
                         OutlinedButton(
@@ -547,6 +554,7 @@ fun CaseFlowScreen(
                             )
                         }
                     }
+                }
                 }
             }
 
