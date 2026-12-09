@@ -100,6 +100,7 @@ import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.Grade1Color
 import com.example.ui.theme.Grade2Color
 import com.example.ui.theme.Grade3Color
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
@@ -146,7 +147,7 @@ fun ClinicalTextField(
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (isDark) TerracottaLight else TerracottaPrimary,
-            fontFamily = FontFamily.Default
+            fontFamily = InterFontFamily
         )
         Spacer(modifier = Modifier.height(4.dp))
         OutlinedTextField(
@@ -193,7 +194,7 @@ fun ClinicalDropdown(
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
             color = if (isDark) TerracottaLight else TerracottaPrimary,
-            fontFamily = FontFamily.Default
+            fontFamily = InterFontFamily
         )
         Spacer(modifier = Modifier.height(4.dp))
         ExposedDropdownMenuBox(
@@ -274,7 +275,7 @@ fun RubricRemovableChip(
             Text(
                 text = rubric.chapter,
                 fontWeight = FontWeight.Bold,
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
             )
             Text(
@@ -363,8 +364,8 @@ fun RubricDetailDialog(
                         val cleanRubric = rubricText.split(',').firstOrNull()?.trim() ?: rubricText
                         Text(
                             text = "${chapter.toClinicalTitle()} > $cleanRubric > Medicines",
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 10.sp,
+                            fontFamily = InterFontFamily,
+                            fontSize = 11.sp,
                             letterSpacing = 0.2.sp,
                             color = goldAccent.copy(alpha = 0.85f),
                             maxLines = 1,
@@ -377,7 +378,7 @@ fun RubricDetailDialog(
                         ) {
                             Text(
                                 text = "Chapter · ${chapter.toClinicalTitle()}",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.sp,
                                 color = goldAccent
@@ -386,7 +387,7 @@ fun RubricDetailDialog(
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
                             text = rubricText,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
                             lineHeight = 22.sp,
@@ -395,7 +396,7 @@ fun RubricDetailDialog(
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
                             text = "${remediesMap.size} medicines listed in Kent's Repertorium Homoeopathicum",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                             fontSize = 11.sp,
                             color = subtextColor
@@ -427,7 +428,7 @@ fun RubricDetailDialog(
                     ) {
                         Text(
                             text = "Materia Medica Grades",
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = goldAccent
                         )
@@ -453,14 +454,14 @@ fun RubricDetailDialog(
                             Column {
                                 Text(
                                     text = selectedRemedyFullName ?: selectedRemedyAbbr!!.uppercase(),
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.5.sp,
                                     color = textColor
                                 )
                                 Text(
                                     text = "Abbreviation: ${selectedRemedyAbbr} · Grade: ${remediesMap[selectedRemedyAbbr] ?: 1} pts",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     color = subtextColor
                                 )
                             }
@@ -488,7 +489,7 @@ fun RubricDetailDialog(
                                             )
                                             Text(
                                                 text = "View MM",
-                                                fontSize = 10.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = goldAccent
                                             )
@@ -518,7 +519,7 @@ fun RubricDetailDialog(
                                     text = "Grade 3 · Characteristic (3 points):",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     color = Color(0xFFC0392B)
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -539,7 +540,7 @@ fun RubricDetailDialog(
                                             Text(
                                                 text = rem.uppercase(),
                                                 fontWeight = FontWeight.Bold,
-                                                fontFamily = FontFamily.Serif,
+                                                fontFamily = InterFontFamily,
                                                 fontSize = 11.5.sp,
                                                 color = Color(0xFFC0392B)
                                             )
@@ -557,7 +558,7 @@ fun RubricDetailDialog(
                                     text = "Grade 2 · Proven (2 points):",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     color = Color(0xFF386641)
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -578,7 +579,7 @@ fun RubricDetailDialog(
                                             Text(
                                                 text = rem.lowercase().replaceFirstChar { it.uppercase() },
                                                 fontWeight = FontWeight.SemiBold,
-                                                fontFamily = FontFamily.Serif,
+                                                fontFamily = InterFontFamily,
                                                 fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                                                 fontSize = 11.5.sp,
                                                 color = Color(0xFF386641)
@@ -597,7 +598,7 @@ fun RubricDetailDialog(
                                     text = "Grade 1 · Clinical (1 point):",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     color = subtextColor
                                 )
                                 Spacer(modifier = Modifier.height(4.dp))
@@ -618,7 +619,7 @@ fun RubricDetailDialog(
                                             Text(
                                                 text = rem.lowercase(),
                                                 fontSize = 11.sp,
-                                                fontFamily = FontFamily.Serif,
+                                                fontFamily = InterFontFamily,
                                                 color = textColor
                                             )
                                         }
@@ -642,7 +643,7 @@ fun RubricDetailDialog(
                         shape = RoundedCornerShape(10.dp),
                         border = androidx.compose.foundation.BorderStroke(1.dp, tomeBorderColor)
                     ) {
-                        Text("Close", color = subtextColor, fontFamily = FontFamily.Serif, fontSize = 11.5.sp)
+                        Text("Close", color = subtextColor, fontFamily = InterFontFamily, fontSize = 11.5.sp)
                     }
 
                     if (onOpenMateriaMedica != null && remediesMap.isNotEmpty()) {
@@ -666,7 +667,7 @@ fun RubricDetailDialog(
                             Text(
                                 text = "View MM",
                                 color = goldAccent,
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 11.5.sp
                             )
@@ -692,7 +693,7 @@ fun RubricDetailDialog(
                         Spacer(modifier = Modifier.width(5.dp))
                         Text(
                             text = if (isSelected) "Remove from Totality" else "+ Add to Totality",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 12.sp
                         )
@@ -846,7 +847,7 @@ fun RepertoryBrowseDialog(
                                 Column {
                                     Text(
                                         text = "Browse Repertory",
-                                        fontFamily = FontFamily.Serif,
+                                        fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 18.sp,
                                         color = textColor
@@ -857,7 +858,7 @@ fun RepertoryBrowseDialog(
                                         } else {
                                             "Kent's Repertory (Extended) · 41 Chapters"
                                         },
-                                        fontFamily = FontFamily.Serif,
+                                        fontFamily = InterFontFamily,
                                         fontStyle = FontStyle.Italic,
                                         fontSize = 11.5.sp,
                                         color = goldAccent
@@ -924,7 +925,7 @@ fun RepertoryBrowseDialog(
                         ) {
                             Text(
                                 text = "Classical Chapters (${classicalChapters.size})",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = if (selectedCategoryTab == 0) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 11.sp,
                                 color = if (selectedCategoryTab == 0) Color.White else textColor,
@@ -951,7 +952,7 @@ fun RepertoryBrowseDialog(
                         ) {
                             Text(
                                 text = "Additional Chapters (${additionalChapters.size})",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = if (selectedCategoryTab == 1) FontWeight.Bold else FontWeight.Medium,
                                 fontSize = 11.sp,
                                 color = if (selectedCategoryTab == 1) (if (isDark) SageGreenLight else SageGreenPrimary) else textColor,
@@ -968,7 +969,7 @@ fun RepertoryBrowseDialog(
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
                             text = "Index",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 11.5.sp,
                             color = goldAccent
@@ -1013,9 +1014,9 @@ fun RepertoryBrowseDialog(
                     ) {
                         Text(
                             text = "Sub-sections:",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontStyle = FontStyle.Italic,
-                            fontSize = 10.sp,
+                            fontSize = 11.sp,
                             color = subtextColor
                         )
 
@@ -1042,9 +1043,9 @@ fun RepertoryBrowseDialog(
                                 ) {
                                     Text(
                                         text = sub.title,
-                                        fontFamily = FontFamily.Serif,
+                                        fontFamily = InterFontFamily,
                                         fontWeight = if (isSubSelected) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.5.sp,
                                         color = if (isSubSelected) (if (isDark) Color.White else DarkBrownText) else textColor
                                     )
                                 }
@@ -1060,7 +1061,7 @@ fun RepertoryBrowseDialog(
                     placeholder = {
                         Text(
                             text = "Search rubrics in ${selectedItem?.title ?: "Kent's Repertory"}...",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontStyle = FontStyle.Italic,
                             fontSize = 11.5.sp,
                             color = subtextColor
@@ -1115,7 +1116,7 @@ fun RepertoryBrowseDialog(
                         )
                         Text(
                             text = "${selectedItem?.orderNumber?.let { "$it. " } ?: ""}${selectedItem?.title?.toClinicalTitle() ?: ""}${if (selectedSubSection != null) " · ${selectedSubSection?.title}" else ""}",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
                             color = if (isDark) goldAccent else TerracottaPrimary
@@ -1124,7 +1125,7 @@ fun RepertoryBrowseDialog(
 
                     Text(
                         text = "$totalRubricCount rubrics →",
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = InterFontFamily,
                         fontStyle = FontStyle.Italic,
                         fontSize = 11.5.sp,
                         color = subtextColor
@@ -1143,7 +1144,7 @@ fun RepertoryBrowseDialog(
                             Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(
                                     text = "Searching classical pages...",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                                     fontSize = 13.sp,
                                     color = subtextColor
@@ -1159,14 +1160,14 @@ fun RepertoryBrowseDialog(
                             ) {
                                 Text(
                                     text = "No rubrics found in section",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 14.sp,
                                     color = textColor
                                 )
                                 Text(
                                     text = "Try clearing the search query or selecting another chapter above.",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontSize = 12.sp,
                                     color = subtextColor
                                 )
@@ -1180,7 +1181,7 @@ fun RepertoryBrowseDialog(
                             item {
                                 Text(
                                     text = "Showing ${chapterRubrics.size} of $totalRubricCount rubrics in [${selectedItem?.title ?: ""}${if (selectedSubSection != null) " → ${selectedSubSection?.title}" else ""}]",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontSize = 11.sp,
                                     color = subtextColor,
                                     modifier = Modifier.padding(vertical = 2.dp)
@@ -1231,7 +1232,7 @@ fun RepertoryBrowseDialog(
                                                     highlightColor = if (isDark) Color(0xFFFFCC80) else Color(0xFFBF360C),
                                                     fontSize = 13.5.sp,
                                                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    fontFamily = FontFamily.Serif
+                                                    fontFamily = InterFontFamily
                                                 )
                                             }
 
@@ -1247,7 +1248,7 @@ fun RepertoryBrowseDialog(
                                                 ) {
                                                     Text(
                                                         text = rub.chapter,
-                                                        fontSize = 9.5.sp,
+                                                        fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = TerracottaPrimary,
                                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
@@ -1260,7 +1261,7 @@ fun RepertoryBrowseDialog(
                                                 ) {
                                                     Text(
                                                         text = "Kent's Repertory",
-                                                        fontSize = 9.5.sp,
+                                                        fontSize = 11.sp,
                                                         color = goldAccent,
                                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
                                                     )
@@ -1268,15 +1269,15 @@ fun RepertoryBrowseDialog(
 
                                                 Text(
                                                     text = "·",
-                                                    fontSize = 10.sp,
+                                                    fontSize = 11.sp,
                                                     color = subtextColor
                                                 )
 
                                                 Text(
                                                     text = "${remMap.size} remedies",
-                                                    fontFamily = FontFamily.Serif,
+                                                    fontFamily = InterFontFamily,
                                                     fontStyle = FontStyle.Italic,
-                                                    fontSize = 10.sp,
+                                                    fontSize = 11.sp,
                                                     color = subtextColor
                                                 )
                                             }
@@ -1323,7 +1324,7 @@ fun RepertoryBrowseDialog(
                                                 )
                                                 Text(
                                                     text = if (isSelected) "Selected" else "Add",
-                                                    fontFamily = FontFamily.Serif,
+                                                    fontFamily = InterFontFamily,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 11.sp,
                                                     color = if (isSelected) Color.White else textColor
@@ -1363,7 +1364,7 @@ fun RepertoryBrowseDialog(
                                                     )
                                                     Text(
                                                         text = "Loading next rubrics...",
-                                                        fontFamily = FontFamily.Serif,
+                                                        fontFamily = InterFontFamily,
                                                         fontSize = 11.sp,
                                                         color = subtextColor
                                                     )
@@ -1371,7 +1372,7 @@ fun RepertoryBrowseDialog(
                                             } else {
                                                 Text(
                                                     text = "Load More (${(totalRubricCount - chapterRubrics.size).coerceAtLeast(0)} remaining) ▾",
-                                                    fontFamily = FontFamily.Serif,
+                                                    fontFamily = InterFontFamily,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 11.sp,
                                                     color = TerracottaPrimary
@@ -1400,14 +1401,14 @@ fun RepertoryBrowseDialog(
                         Column {
                             Text(
                                 text = "Totality selection",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.sp,
                                 color = goldAccent
                             )
                             Text(
                                 text = "${selectedRubrics.size} rubrics selected for case",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
                                 color = textColor
@@ -1423,7 +1424,7 @@ fun RepertoryBrowseDialog(
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
                                 text = "Done Repertorizing",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.5.sp
                             )
@@ -1540,21 +1541,21 @@ fun ClassicalIndexDialog(
                         Column {
                             Text(
                                 text = "Index Repertorii",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.sp,
                                 color = goldAccent
                             )
                             Text(
                                 text = "Classical Chapter Catalog",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 16.sp,
                                 color = textColor
                             )
                             Text(
                                 text = "${classicalChapters.size} Classical Chapters • ${additionalChapters.size} Additional Chapters",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontSize = 11.sp,
                                 color = subtextColor
                             )
@@ -1594,16 +1595,16 @@ fun ClassicalIndexDialog(
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
                                     text = "Section 1 — Kent's Repertory (${classicalChapters.size} Classical Chapters)",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 12.sp,
                                     color = goldAccent
                                 )
                                 Text(
                                     text = "Displaying chapters in Dr. Kent's classical hierarchy (1. Mind to 33. Generalities)",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontStyle = FontStyle.Italic,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     color = subtextColor
                                 )
                             }
@@ -1662,14 +1663,14 @@ fun ClassicalIndexDialog(
                                         ) {
                                             Text(
                                                 text = "${chItem.orderNumber}.",
-                                                fontFamily = FontFamily.Serif,
+                                                fontFamily = InterFontFamily,
                                                 fontWeight = FontWeight.Bold,
                                                 fontSize = 13.5.sp,
                                                 color = if (isSelected) TerracottaPrimary else goldAccent
                                             )
                                             Text(
                                                 text = chItem.title,
-                                                fontFamily = FontFamily.Serif,
+                                                fontFamily = InterFontFamily,
                                                 fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                                 fontSize = 13.5.sp,
                                                 color = if (isSelected) TerracottaPrimary else textColor
@@ -1679,9 +1680,9 @@ fun ClassicalIndexDialog(
                                         if (chItem.isComposite) {
                                             Text(
                                                 text = "Sub-sections: ${chItem.subSections.joinToString(", ") { it.title }}",
-                                                fontFamily = FontFamily.Serif,
+                                                fontFamily = InterFontFamily,
                                                 fontStyle = FontStyle.Italic,
-                                                fontSize = 10.sp,
+                                                fontSize = 11.sp,
                                                 color = subtextColor
                                             )
                                         }
@@ -1714,16 +1715,16 @@ fun ClassicalIndexDialog(
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
                                     text = "Section 2 — Additional Rubrics (${additionalChapters.size} Chapters)",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 12.sp,
                                     color = if (isDark) SageGreenLight else SageGreenPrimary
                                 )
                                 Text(
                                     text = "Additional / Extended Rubrics (not part of Kent's original 37 chapters)",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontStyle = FontStyle.Italic,
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     color = subtextColor
                                 )
                             }
@@ -1778,16 +1779,16 @@ fun ClassicalIndexDialog(
                                     Column {
                                         Text(
                                             text = addChItem.title,
-                                            fontFamily = FontFamily.Serif,
+                                            fontFamily = InterFontFamily,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
                                             fontSize = 13.5.sp,
                                             color = if (isSelected) (if (isDark) SageGreenLight else SageGreenPrimary) else textColor
                                         )
                                         Text(
                                             text = "Supplementary clinical section",
-                                            fontFamily = FontFamily.Serif,
+                                            fontFamily = InterFontFamily,
                                             fontStyle = FontStyle.Italic,
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             color = subtextColor
                                         )
                                     }

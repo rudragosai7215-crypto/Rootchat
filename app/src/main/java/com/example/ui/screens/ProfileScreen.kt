@@ -55,7 +55,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -68,6 +67,7 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
@@ -110,15 +110,16 @@ fun ProfileScreen(
             Column {
                 Text(
                     text = "Clinician Settings",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isDark) TerracottaLight else TerracottaPrimary
                 )
                 Text(
                     text = "Practitioner Profile",
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
+                    fontSize = 26.sp,
+                    letterSpacing = (-0.35).sp,
                     color = textColor
                 )
             }
@@ -154,14 +155,15 @@ fun ProfileScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = userProfile.clinicianName,
-                                    fontFamily = FontFamily.Serif,
-                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
                                     fontSize = 18.sp,
+                                    letterSpacing = (-0.2).sp,
                                     color = textColor
                                 )
                                 Text(
                                     text = "${userProfile.role} • Offline Local Profile",
-                                    fontSize = 12.sp,
+                                    fontSize = 13.sp,
                                     color = subtextColor
                                 )
                             }
@@ -244,9 +246,9 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
                                 text = "Clinician session & continuity",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
+                                fontSize = 14.sp,
                                 color = if (isDark) TerracottaLight else TerracottaPrimary
                             )
                         }
@@ -259,7 +261,7 @@ fun ProfileScreen(
                         ) {
                             Text(
                                 text = "Isolated session",
-                                fontSize = 9.5.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isDark) SageGreenLight else SageGreenPrimary
                             )
@@ -369,9 +371,9 @@ fun ProfileScreen(
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = "Kent repertory database",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.sp,
+                                fontSize = 14.sp,
                                 color = if (isDark) TerracottaLight else TerracottaPrimary
                             )
                         }
@@ -384,8 +386,8 @@ fun ProfileScreen(
                         ) {
                             Text(
                                 text = if (rubricCount > 0) "READY" else "UNINITIALIZED",
-                                fontSize = 9.5.sp,
-                                fontWeight = FontWeight.Bold,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
                                 color = if (rubricCount > 0) (if (isDark) SageGreenLight else SageGreenPrimary) else Color(0xFFE53935)
                             )
                         }
@@ -406,12 +408,13 @@ fun ProfileScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     text = "$rubricCount",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
+                                    fontSize = 20.sp,
+                                    letterSpacing = (-0.25).sp,
                                     color = textColor
                                 )
-                                Text("Rubrics", fontSize = 10.5.sp, color = subtextColor)
+                                Text("Rubrics", fontSize = 11.5.sp, color = subtextColor)
                             }
                         }
 
@@ -426,12 +429,13 @@ fun ProfileScreen(
                             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                                 Text(
                                     text = "$remedyCount",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
+                                    fontSize = 20.sp,
+                                    letterSpacing = (-0.25).sp,
                                     color = textColor
                                 )
-                                Text("Remedy Names", fontSize = 10.5.sp, color = subtextColor)
+                                Text("Remedy Names", fontSize = 11.5.sp, color = subtextColor)
                             }
                         }
                     }
@@ -503,19 +507,19 @@ fun ProfileScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = "Organon of Medicine · § 153",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.sp,
+                            fontSize = 12.sp,
                             color = if (isDark) SageGreenLight else SageGreenPrimary
                         )
                     }
                     Spacer(modifier = Modifier.height(8.dp))
                     Text(
                         text = "“In searching after a specific homoeopathic remedy... the more striking, singular, uncommon and peculiar (characteristic) signs and symptoms of the case of disease are chiefly and almost solely to be kept in view.”",
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = InterFontFamily,
                         fontStyle = FontStyle.Italic,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
+                        fontSize = 13.5.sp,
+                        lineHeight = 20.sp,
                         color = textColor
                     )
                     Spacer(modifier = Modifier.height(6.dp))
@@ -536,7 +540,7 @@ fun ProfileScreen(
             title = {
                 Text(
                     text = "Log Out Clinician?",
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Bold,
                     color = textColor
                 )

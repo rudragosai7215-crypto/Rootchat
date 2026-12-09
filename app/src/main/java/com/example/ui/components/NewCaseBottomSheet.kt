@@ -33,7 +33,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -43,6 +42,7 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
 import com.example.ui.theme.SageGreenContainer
@@ -87,9 +87,10 @@ fun NewCaseBottomSheet(
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = "Select Protocol Type",
-                fontSize = 18.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
-                fontFamily = FontFamily.Serif,
+                letterSpacing = (-0.25).sp,
+                fontFamily = InterFontFamily,
                 color = textColor
             )
             Spacer(modifier = Modifier.height(14.dp))
@@ -193,9 +194,10 @@ private fun ProtocolCard(
                     ) {
                         Text(
                             text = title,
-                            fontFamily = FontFamily.Serif,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 15.sp,
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 16.sp,
+                            letterSpacing = (-0.15).sp,
                             color = textColor
                         )
                         Box(
@@ -206,7 +208,7 @@ private fun ProtocolCard(
                         ) {
                             Text(
                                 text = badge,
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = accentColor
                             )
@@ -215,8 +217,8 @@ private fun ProtocolCard(
                     Spacer(modifier = Modifier.height(3.dp))
                     Text(
                         text = description,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
                         color = subtextColor
                     )
                 }

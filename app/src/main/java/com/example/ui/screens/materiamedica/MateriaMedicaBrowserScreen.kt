@@ -52,7 +52,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -65,6 +64,7 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
 import com.example.ui.theme.TerracottaLight
@@ -130,9 +130,10 @@ fun MateriaMedicaBrowserScreen(
                     )
                     Text(
                         text = "Materia Medica",
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 22.sp,
+                        fontSize = 24.sp,
+                        letterSpacing = (-0.35).sp,
                         color = textColor
                     )
                 }
@@ -330,9 +331,10 @@ fun MateriaMedicaBrowserScreen(
 
                     Text(
                         text = "Accessing Boericke Materia Medica...",
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 16.sp,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 17.sp,
+                        letterSpacing = (-0.2).sp,
                         color = textColor
                     )
 
@@ -447,14 +449,15 @@ private fun RemedySummaryCard(
                 Column {
                     Text(
                         text = summary.remedyFullName,
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = InterFontFamily,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 14.5.sp,
+                        fontSize = 15.5.sp,
+                        letterSpacing = (-0.15).sp,
                         color = textColor
                     )
                     Text(
                         text = "${summary.sectionCount} sections · Boericke (1906)",
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         color = subtextColor
                     )
                 }
@@ -492,8 +495,8 @@ private fun LetterChip(
     ) {
         Text(
             text = label,
-            fontSize = 10.5.sp,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+            fontSize = 11.5.sp,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             color = if (isSelected) Color.White else (if (hasRemedies) (if (isDark) CreamIvoryText else DarkBrownText) else (if (isDark) Color(0x44FFFFFF) else Color(0x44000000))),
             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
         )

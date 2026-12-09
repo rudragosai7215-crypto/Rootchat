@@ -27,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -38,6 +37,7 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
@@ -89,20 +89,21 @@ fun ReportsScreen(
             Column {
                 Text(
                     text = "Clinical Analytics",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isDark) TerracottaLight else TerracottaPrimary
                 )
                 Text(
                     text = "Practice Reports",
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
+                    fontSize = 26.sp,
+                    letterSpacing = (-0.35).sp,
                     color = textColor
                 )
                 Text(
                     text = "Prescription patterns & clinical case distributions",
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = subtextColor,
                     modifier = Modifier.padding(top = 2.dp)
                 )
@@ -115,9 +116,10 @@ fun ReportsScreen(
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
                         text = "Case Ratio Distribution",
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        letterSpacing = (-0.15).sp,
                         color = textColor
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -158,9 +160,10 @@ fun ReportsScreen(
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
                         text = "Most Prescribed Similimums",
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        letterSpacing = (-0.15).sp,
                         color = textColor
                     )
                     Spacer(modifier = Modifier.height(10.dp))
@@ -203,9 +206,10 @@ fun ReportsScreen(
                 Column(modifier = Modifier.padding(14.dp)) {
                     Text(
                         text = "Potency Preferences",
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 13.sp,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        letterSpacing = (-0.15).sp,
                         color = textColor
                     )
                     Spacer(modifier = Modifier.height(10.dp))

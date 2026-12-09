@@ -56,7 +56,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -73,6 +72,7 @@ import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkGlassSurface
 import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
 import com.example.ui.theme.TerracottaContainer
@@ -150,7 +150,7 @@ fun CaseLibraryScreen(
             title = {
                 Text(
                     text = "Delete Case Record?",
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -188,20 +188,21 @@ fun CaseLibraryScreen(
             Column {
                 Text(
                     text = "Clinical Records",
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isDark) TerracottaLight else TerracottaPrimary
                 )
                 Text(
                     text = "Case Library",
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = InterFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 22.sp,
+                    fontSize = 26.sp,
+                    letterSpacing = (-0.35).sp,
                     color = textColor
                 )
                 Text(
                     text = "${filteredCases.size} of ${caseList.size} cases available offline",
-                    fontSize = 12.sp,
+                    fontSize = 13.sp,
                     color = subtextColor,
                     modifier = Modifier.padding(top = 2.dp)
                 )
@@ -306,7 +307,7 @@ fun CaseLibraryScreen(
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
                             text = if (searchQuery.isNotEmpty()) "No cases matching filter" else "No clinical cases found",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 16.sp,
                             color = textColor
@@ -439,7 +440,7 @@ private fun LibraryCaseCard(
                     ) {
                         Text(
                             text = patientInitial,
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 16.sp,
                             color = if (isAcute) (if (isDark) TerracottaLight else TerracottaPrimary)
@@ -454,9 +455,10 @@ private fun LibraryCaseCard(
                         ) {
                             Text(
                                 text = caseEntity.patientName.ifBlank { "Unnamed Patient" },
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold,
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
                                 fontSize = 16.sp,
+                                letterSpacing = (-0.15).sp,
                                 color = textColor
                             )
                             val demographic = buildString {
@@ -490,7 +492,7 @@ private fun LibraryCaseCard(
                                 ) {
                                     Text(
                                         text = "Completed",
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isDark) Color(0xFF88B097) else Color(0xFF385542)
                                     )
@@ -586,15 +588,15 @@ private fun LibraryCaseCard(
                     ) {
                         Text(
                             text = "DIAGNOSIS:",
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.2.sp,
                             color = subtextColor,
-                            fontFamily = FontFamily.Serif
+                            fontFamily = InterFontFamily
                         )
                         Text(
                             text = finalDiagnosisText,
-                            fontSize = 12.sp,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = textColor,
                             maxLines = 1
@@ -609,16 +611,16 @@ private fun LibraryCaseCard(
                     ) {
                         Text(
                             text = "SIMILIMUM:",
-                            fontSize = 9.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.8.sp,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.2.sp,
                             color = accentColor,
-                            fontFamily = FontFamily.Serif
+                            fontFamily = InterFontFamily
                         )
                         Text(
                             text = remedyText,
-                            fontSize = 12.5.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
                             color = accentColor
                         )
                     }
@@ -633,7 +635,7 @@ private fun LibraryCaseCard(
             ) {
                 Text(
                     text = "Updated $dateStr",
-                    fontSize = 10.5.sp,
+                    fontSize = 11.5.sp,
                     color = subtextColor
                 )
 
@@ -643,9 +645,9 @@ private fun LibraryCaseCard(
                 ) {
                     Text(
                         text = "Open Case",
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 12.sp,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
                         color = accentColor
                     )
                     Icon(

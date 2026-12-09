@@ -196,8 +196,8 @@ private fun BottomNavItem(
         Text(
             text = label,
             color = if (selected) activeColor else inactiveColor,
-            fontSize = 10.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            fontSize = 11.sp,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
             style = MaterialTheme.typography.labelSmall
         )
     }

@@ -67,7 +67,6 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -83,6 +82,7 @@ import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkGlassSurface
 import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
 import com.example.ui.theme.SageGreenContainer
@@ -168,9 +168,10 @@ fun HomeScreen(
                     Column {
                         Text(
                             text = "RootChart",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 19.sp,
+                            fontSize = 22.sp,
+                            letterSpacing = (-0.35).sp,
                             color = textColor
                         )
                         Row(
@@ -216,9 +217,10 @@ fun HomeScreen(
         item {
             Text(
                 text = "New Consultation",
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                letterSpacing = (-0.2).sp,
                 color = textColor
             )
         }
@@ -261,9 +263,10 @@ fun HomeScreen(
         item {
             Text(
                 text = "Clinical Overview",
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 16.sp,
+                letterSpacing = (-0.2).sp,
                 color = textColor
             )
         }
@@ -311,9 +314,10 @@ fun HomeScreen(
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
                     text = "Workspace Modules",
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    letterSpacing = (-0.2).sp,
                     color = textColor
                 )
 
@@ -385,17 +389,18 @@ fun HomeScreen(
                 ) {
                     Text(
                         text = "Recent Consultations",
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        letterSpacing = (-0.2).sp,
                         color = textColor
                     )
 
                     if (caseList.isNotEmpty()) {
                         Text(
                             text = "View All (${caseList.size}) →",
-                            fontFamily = FontFamily.Serif,
-                            fontSize = 12.sp,
+                            fontFamily = InterFontFamily,
+                            fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
                             color = if (isDark) TerracottaLight else TerracottaPrimary,
                             modifier = Modifier
@@ -467,9 +472,9 @@ fun HomeScreen(
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = if (searchQuery.isNotEmpty()) "No matching cases found" else "No cases recorded yet",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
+                            fontSize = 16.sp,
                             color = textColor
                         )
                         Spacer(modifier = Modifier.height(4.dp))
@@ -502,9 +507,9 @@ fun HomeScreen(
             ) {
                 Text(
                     text = "\"Homeopathy is choosing you.\" — Dr. Samuel Hahnemann",
-                    fontFamily = FontFamily.Serif,
+                    fontFamily = InterFontFamily,
                     fontStyle = FontStyle.Italic,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = subtextColor.copy(alpha = 0.75f),
                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                 )
@@ -590,15 +595,16 @@ private fun StatPill(
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "$count",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 20.sp,
+                fontSize = 22.sp,
+                letterSpacing = (-0.3).sp,
                 color = if (isDark) CreamIvoryText else DarkBrownText
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = label,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.Medium,
                 color = if (isDark) CreamIvoryMuted else DarkBrownMuted,
                 maxLines = 1
@@ -667,9 +673,10 @@ private fun StartCaseBigCard(
 
                     Text(
                         text = title,
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp,
+                        letterSpacing = (-0.15).sp,
                         color = textColor
                     )
                 }
@@ -679,7 +686,7 @@ private fun StartCaseBigCard(
                 Text(
                     text = subtitle,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp,
+                    fontSize = 12.sp,
                     color = accentColor
                 )
 
@@ -687,8 +694,8 @@ private fun StartCaseBigCard(
 
                 Text(
                     text = description,
-                    fontSize = 10.sp,
-                    lineHeight = 14.sp,
+                    fontSize = 11.5.sp,
+                    lineHeight = 15.sp,
                     color = subtextColor,
                     maxLines = 2
                 )
@@ -746,9 +753,10 @@ private fun HomeCaseItem(
                 ) {
                     Text(
                         text = caseEntity.patientName.ifEmpty { "Unnamed Patient" },
-                        fontFamily = FontFamily.Serif,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 16.sp,
+                        letterSpacing = (-0.15).sp,
                         color = textColor
                     )
                     CaseTypeBadge(caseType = caseEntity.caseType, isDark = isDark)
@@ -850,13 +858,13 @@ private fun WorkspaceQuickPill(
                 Text(
                     text = title,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp,
+                    fontSize = 12.5.sp,
                     color = if (isDark) CreamIvoryText else DarkBrownText,
                     maxLines = 1
                 )
                 Text(
                     text = subtitle,
-                    fontSize = 9.5.sp,
+                    fontSize = 11.sp,
                     color = if (isDark) CreamIvoryMuted else DarkBrownMuted,
                     maxLines = 1
                 )

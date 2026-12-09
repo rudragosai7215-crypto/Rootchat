@@ -32,7 +32,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -44,6 +43,7 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
@@ -62,14 +62,14 @@ fun AcuteLsmcStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
                 text = "Chief complaints (LSMC with O.D.P.)",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
             )
             Text(
                 text = "Record complaints in complete homeopathic 4-dimensional symptomatology: Location with extension, Sensation/character, Modalities (< Aggravation / > Amelioration), and Concomitant phenomena.",
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 color = subtextColor
             )
 
@@ -88,10 +88,10 @@ fun AcuteLsmcStep(
 
             Text(
                 text = "LSMC complaint analysis",
-                fontSize = 11.5.sp,
+                fontSize = 13.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isDark) TerracottaLight else TerracottaPrimary,
-                fontFamily = FontFamily.Serif
+                fontFamily = InterFontFamily
             )
 
             // Scrollable 4-column Table

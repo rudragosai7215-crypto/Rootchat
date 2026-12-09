@@ -81,7 +81,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -103,6 +102,7 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
@@ -229,7 +229,7 @@ fun TotalityOfSymptomsStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
                 text = "Totality of symptoms",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -267,7 +267,7 @@ fun TotalityOfSymptomsStep(
                             Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = if (isDark) TerracottaLight else TerracottaPrimary, modifier = Modifier.size(16.dp))
                             Text(
                                 text = "Suggested rubrics from totality (tap to add)",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 11.5.sp,
                                 color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -409,11 +409,11 @@ fun AiSuggestedRubricsSectionA(
                             fontSize = 13.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = accentColor,
-                            fontFamily = FontFamily.Serif
+                            fontFamily = InterFontFamily
                         )
                         Text(
                             text = "Section-A-rubrics suggested according to totality of symptoms",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = subtextColor
                         )
@@ -480,7 +480,7 @@ fun AiSuggestedRubricsSectionA(
                                 )
                                 Text(
                                     text = "Record evaluated symptoms in the Totality of Symptoms step (${if (isAcute) "Step 16" else "Step 22"}) to generate Section A rubric suggestions here.",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     color = subtextColor
                                 )
                             }
@@ -513,7 +513,7 @@ fun AiSuggestedRubricsSectionA(
                                             ) {
                                                 Text(
                                                     text = "SYMPTOM ${group.symptomIndex}",
-                                                    fontSize = 8.5.sp,
+                                                    fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = accentColor,
                                                     modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
@@ -534,7 +534,7 @@ fun AiSuggestedRubricsSectionA(
                                                 ) {
                                                     Text(
                                                         text = "Clarified",
-                                                        fontSize = 8.sp,
+                                                        fontSize = 11.sp,
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = accentColor,
                                                         modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
@@ -545,7 +545,7 @@ fun AiSuggestedRubricsSectionA(
 
                                         Text(
                                             text = if (group.isAmbiguous) "Needs detail" else "${group.candidates.size}/3",
-                                            fontSize = 9.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = if (group.isAmbiguous) FontWeight.SemiBold else FontWeight.Normal,
                                             color = if (group.isAmbiguous) (if (isDark) Color(0xFFFFB74D) else Color(0xFFD97706)) else subtextColor,
                                             modifier = Modifier.padding(start = 4.dp)
@@ -588,7 +588,7 @@ fun AiSuggestedRubricsSectionA(
                                                                 ) {
                                                                     Text(
                                                                         text = "Clinical: ${group.normalizedEnglish}",
-                                                                        fontSize = 9.sp,
+                                                                        fontSize = 11.sp,
                                                                         color = textColor,
                                                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp)
                                                                     )
@@ -607,7 +607,7 @@ fun AiSuggestedRubricsSectionA(
                                                         if (group.clarificationOptions.isNotEmpty()) {
                                                             Text(
                                                                 text = "Tap to choose interpretation:",
-                                                                fontSize = 9.5.sp,
+                                                                fontSize = 11.sp,
                                                                 fontWeight = FontWeight.SemiBold,
                                                                 color = subtextColor
                                                             )
@@ -645,7 +645,7 @@ fun AiSuggestedRubricsSectionA(
                                                                     ) {
                                                                         Text(
                                                                             text = "👉 ${opt.label}",
-                                                                            fontSize = 10.sp,
+                                                                            fontSize = 11.sp,
                                                                             fontWeight = FontWeight.SemiBold,
                                                                             color = accentColor,
                                                                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
@@ -676,7 +676,7 @@ fun AiSuggestedRubricsSectionA(
                                                         )
                                                         Text(
                                                             text = group.note ?: "No suitable matching rubric found.",
-                                                            fontSize = 10.5.sp,
+                                                            fontSize = 11.5.sp,
                                                             fontWeight = FontWeight.Medium,
                                                             color = subtextColor,
                                                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic
@@ -697,7 +697,7 @@ fun AiSuggestedRubricsSectionA(
                                                 placeholder = {
                                                     Text(
                                                         text = "Explain in English, Hindi, Gujarati, or Hinglish (e.g. sir dard dhoop se, mathe dukhava, nausea after cold drinks)...",
-                                                        fontSize = 10.sp,
+                                                        fontSize = 11.sp,
                                                         color = subtextColor
                                                     )
                                                 },
@@ -761,11 +761,11 @@ fun AiSuggestedRubricsSectionA(
                                                             color = Color.White
                                                         )
                                                         Spacer(modifier = Modifier.width(4.dp))
-                                                        Text("Re-analysing...", fontSize = 10.sp, color = Color.White)
+                                                        Text("Re-analysing...", fontSize = 11.sp, color = Color.White)
                                                     } else {
                                                         Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(11.dp), tint = Color.White)
                                                         Spacer(modifier = Modifier.width(3.dp))
-                                                        Text("Re-analyse Symptom", fontSize = 10.sp, color = Color.White)
+                                                        Text("Re-analyse Symptom", fontSize = 11.sp, color = Color.White)
                                                     }
                                                 }
                                             }
@@ -816,7 +816,7 @@ fun AiSuggestedRubricsSectionA(
                                                                 }
                                                                 Text(
                                                                     text = "$rankPrefix ${candidate.rankLabel}",
-                                                                    fontSize = 10.sp,
+                                                                    fontSize = 11.sp,
                                                                     fontWeight = FontWeight.Bold,
                                                                     color = rankBadgeColor,
                                                                     maxLines = 1,
@@ -859,7 +859,7 @@ fun AiSuggestedRubricsSectionA(
                                                                     }
                                                                     Text(
                                                                         text = "${candidate.confidencePercent}%",
-                                                                        fontSize = 10.sp,
+                                                                        fontSize = 11.sp,
                                                                         fontWeight = FontWeight.Bold,
                                                                         color = meterColor
                                                                     )
@@ -876,7 +876,7 @@ fun AiSuggestedRubricsSectionA(
                                                             Column(modifier = Modifier.weight(1f)) {
                                                                 Text(
                                                                     text = candidate.rubric.chapter.uppercase(),
-                                                                    fontSize = 8.5.sp,
+                                                                    fontSize = 11.sp,
                                                                     fontWeight = FontWeight.Bold,
                                                                     color = accentColor
                                                                 )
@@ -898,7 +898,7 @@ fun AiSuggestedRubricsSectionA(
                                                                     ) {
                                                                         Text(
                                                                             text = candidate.relevanceGrade,
-                                                                            fontSize = 8.5.sp,
+                                                                            fontSize = 11.sp,
                                                                             fontWeight = FontWeight.SemiBold,
                                                                             color = accentColor,
                                                                             modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
@@ -912,7 +912,7 @@ fun AiSuggestedRubricsSectionA(
                                                                     if (cleanExp.isNotBlank()) {
                                                                         Text(
                                                                             text = "• $cleanExp",
-                                                                            fontSize = 9.sp,
+                                                                            fontSize = 11.sp,
                                                                             color = subtextColor,
                                                                             maxLines = 1,
                                                                             overflow = TextOverflow.Ellipsis
@@ -936,7 +936,7 @@ fun AiSuggestedRubricsSectionA(
                                                                 ) {
                                                                     Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color.White)
                                                                     Spacer(modifier = Modifier.width(3.dp))
-                                                                    Text("Selected", fontSize = 10.5.sp, color = Color.White)
+                                                                    Text("Selected", fontSize = 11.5.sp, color = Color.White)
                                                                 }
                                                             } else {
                                                                 OutlinedButton(
@@ -959,7 +959,7 @@ fun AiSuggestedRubricsSectionA(
                                                                 ) {
                                                                     Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(13.dp), tint = accentColor)
                                                                     Spacer(modifier = Modifier.width(3.dp))
-                                                                    Text("Select", fontSize = 10.5.sp, color = textColor)
+                                                                    Text("Select", fontSize = 11.5.sp, color = textColor)
                                                                 }
                                                             }
                                                         }
@@ -1110,7 +1110,7 @@ fun RepertorizationStep(
                             } else {
                                 "Homoeopathic Repertory · Extended Kent"
                             },
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
                             color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -1164,7 +1164,7 @@ fun RepertorizationStep(
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                    fontFamily = FontFamily.Serif
+                                    fontFamily = InterFontFamily
                                 )
                                 Surface(
                                     color = if (isDark) Color(0x2B401E17) else Color(0x14B5502F),
@@ -1172,7 +1172,7 @@ fun RepertorizationStep(
                                 ) {
                                     Text(
                                         text = "${selectedRubrics.size} rubrics",
-                                        fontSize = 10.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isDark) TerracottaLight else TerracottaPrimary,
                                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp)
@@ -1186,7 +1186,7 @@ fun RepertorizationStep(
                             ) {
                                 Text(
                                     text = "Immediate recalculation active",
-                                    fontSize = 9.5.sp,
+                                    fontSize = 11.sp,
                                     fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                                     color = subtextColor
                                 )
@@ -1300,7 +1300,7 @@ fun RepertorizationStep(
                                                 query = searchQuery,
                                                 baseColor = if (isDark) TerracottaLight else TerracottaPrimary,
                                                 highlightColor = if (isDark) Color(0xFFFFCC80) else Color(0xFFBF360C),
-                                                fontSize = 9.5.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold
                                             )
                                             HighlightedRubricText(
@@ -1401,10 +1401,10 @@ fun RepertorizationStep(
                             )
                             Text(
                                 text = "NO RUBRICS SELECTED YET",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 12.sp,
-                                letterSpacing = 1.sp,
+                                letterSpacing = 0.2.sp,
                                 color = if (isDark) TerracottaLight else TerracottaPrimary
                             )
                             Text(
@@ -1462,9 +1462,9 @@ fun RepertorizationStep(
                                         ) {
                                             Text(
                                                 text = "TIE GROUP",
-                                                fontSize = 9.5.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
-                                                letterSpacing = 1.sp,
+                                                letterSpacing = 0.2.sp,
                                                 color = if (isDark) TerracottaLight else TerracottaPrimary
                                             )
                                         }
@@ -1481,7 +1481,7 @@ fun RepertorizationStep(
 
                                     Text(
                                         text = "${highestTiedGroup.size} remedies at $highestTiedScore pts",
-                                        fontFamily = FontFamily.Serif,
+                                        fontFamily = InterFontFamily,
                                         fontWeight = FontWeight.Bold,
                                         fontSize = 16.sp,
                                         color = textColor
@@ -1536,9 +1536,9 @@ fun RepertorizationStep(
                             text = "REMEDY RANKINGS",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            letterSpacing = 1.2.sp,
+                            letterSpacing = 0.2.sp,
                             color = if (isDark) TerracottaLight else TerracottaPrimary,
-                            fontFamily = FontFamily.Serif
+                            fontFamily = InterFontFamily
                         )
                         Text(
                             text = "${repertorizationResults.size} candidates",
@@ -1606,14 +1606,14 @@ fun RepertorizationStep(
                                             ) {
                                                 Text(
                                                     text = "#${index + 1}",
-                                                    fontFamily = FontFamily.Serif,
+                                                    fontFamily = InterFontFamily,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 15.sp,
                                                     color = if (isDark) TerracottaLight else TerracottaPrimary
                                                 )
                                                 Text(
                                                     text = rem.abbreviation.uppercase(),
-                                                    fontFamily = FontFamily.Serif,
+                                                    fontFamily = InterFontFamily,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 18.sp,
                                                     color = textColor
@@ -1644,7 +1644,7 @@ fun RepertorizationStep(
                                             ) {
                                                 Text(
                                                     text = "Grade $maxGrade",
-                                                    fontSize = 10.sp,
+                                                    fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = when (maxGrade) {
                                                         3 -> if (isDark) TerracottaLight else TerracottaPrimary
@@ -1674,14 +1674,14 @@ fun RepertorizationStep(
                                             Column {
                                                 Text(
                                                     text = "SCORE",
-                                                    fontSize = 9.5.sp,
+                                                    fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    letterSpacing = 0.8.sp,
+                                                    letterSpacing = 0.2.sp,
                                                     color = subtextColor
                                                 )
                                                 Text(
                                                     text = "${rem.score}",
-                                                    fontFamily = FontFamily.Serif,
+                                                    fontFamily = InterFontFamily,
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 21.sp,
                                                     color = if (isTop3) (if (isDark) TerracottaLight else TerracottaPrimary) else textColor
@@ -1693,9 +1693,9 @@ fun RepertorizationStep(
                                             Column {
                                                 Text(
                                                     text = "COVERAGE",
-                                                    fontSize = 9.5.sp,
+                                                    fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    letterSpacing = 0.8.sp,
+                                                    letterSpacing = 0.2.sp,
                                                     color = subtextColor
                                                 )
                                                 Text(
@@ -1865,15 +1865,15 @@ fun RepertorizationStep(
                                                 ) {
                                                     Text(
                                                         text = "MATCHED RUBRICS (${matchedRubrics.size})",
-                                                        fontFamily = FontFamily.Serif,
+                                                        fontFamily = InterFontFamily,
                                                         fontWeight = FontWeight.Bold,
-                                                        fontSize = 10.sp,
-                                                        letterSpacing = 1.sp,
+                                                        fontSize = 11.sp,
+                                                        letterSpacing = 0.2.sp,
                                                         color = if (isDark) TerracottaLight else TerracottaPrimary
                                                     )
                                                     Text(
                                                         text = "${rem.score} pts total",
-                                                        fontSize = 10.sp,
+                                                        fontSize = 11.sp,
                                                         fontWeight = FontWeight.Bold,
                                                         color = subtextColor
                                                     )
@@ -1927,7 +1927,7 @@ fun RepertorizationStep(
                                                                 ) {
                                                                     Text(
                                                                         text = gradeLabel,
-                                                                        fontSize = 9.5.sp,
+                                                                        fontSize = 11.sp,
                                                                         fontWeight = FontWeight.Bold,
                                                                         color = gradeBadgeColor
                                                                     )
@@ -1953,7 +1953,7 @@ fun RepertorizationStep(
                                                         Spacer(modifier = Modifier.width(4.dp))
                                                         Text(
                                                             text = "Unmatched: ${unmatchedRubrics.joinToString("; ") { it.rubricText.take(30) }}",
-                                                            fontSize = 10.sp,
+                                                            fontSize = 11.sp,
                                                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                                                             color = subtextColor,
                                                             maxLines = 2
@@ -2125,7 +2125,7 @@ fun TiedGroupListDialog(
                     Column {
                         Text(
                             text = "Tied Remedies Group",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 18.sp,
                             color = textColor
@@ -2187,7 +2187,7 @@ fun TiedGroupListDialog(
                                     ) {
                                         Text(
                                             text = rem.abbreviation.uppercase(),
-                                            fontFamily = FontFamily.Serif,
+                                            fontFamily = InterFontFamily,
                                             fontWeight = FontWeight.Bold,
                                             fontSize = 14.sp,
                                             color = textColor
@@ -2200,7 +2200,7 @@ fun TiedGroupListDialog(
                                         ) {
                                             Text(
                                                 text = "Grade $maxGrade",
-                                                fontSize = 9.sp,
+                                                fontSize = 11.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 color = subtextColor
                                             )
@@ -2228,7 +2228,7 @@ fun TiedGroupListDialog(
                                     ) {
                                         Text(
                                             text = "MM",
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
                                         )
@@ -2242,7 +2242,7 @@ fun TiedGroupListDialog(
                                     ) {
                                         Text(
                                             text = "Diff",
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Bold,
                                             maxLines = 1
                                         )
@@ -2341,10 +2341,10 @@ fun RemedyDifferentiationDialog(
                         Column {
                             Text(
                                 text = "REMEDY DIFFERENTIATION & TIE-BREAKING",
-                                fontFamily = FontFamily.Serif,
+                                fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
                                 fontSize = 13.sp,
-                                letterSpacing = 1.1.sp,
+                                letterSpacing = 0.2.sp,
                                 color = if (isDark) TerracottaLight else TerracottaPrimary
                             )
                             Text(
@@ -2385,15 +2385,15 @@ fun RemedyDifferentiationDialog(
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
                                     text = "REMEDY A",
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp,
+                                    letterSpacing = 0.2.sp,
                                     color = if (isDark) TerracottaLight else TerracottaPrimary
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = rem1.abbreviation.uppercase(),
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 17.sp,
                                     color = textColor
@@ -2445,7 +2445,7 @@ fun RemedyDifferentiationDialog(
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = "View MM",
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
                                         )
@@ -2465,15 +2465,15 @@ fun RemedyDifferentiationDialog(
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
                                     text = "REMEDY B",
-                                    fontSize = 9.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.sp,
+                                    letterSpacing = 0.2.sp,
                                     color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
                                 )
                                 Spacer(modifier = Modifier.height(2.dp))
                                 Text(
                                     text = rem2.abbreviation.uppercase(),
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 17.sp,
                                     color = textColor
@@ -2525,7 +2525,7 @@ fun RemedyDifferentiationDialog(
                                         Spacer(modifier = Modifier.width(4.dp))
                                         Text(
                                             text = "View MM",
-                                            fontSize = 10.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
                                         )
@@ -2540,9 +2540,9 @@ fun RemedyDifferentiationDialog(
                         Column {
                             Text(
                                 text = "SWITCH COMPARISON CANDIDATES:",
-                                fontSize = 9.sp,
+                                fontSize = 11.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.8.sp,
+                                letterSpacing = 0.2.sp,
                                 color = subtextColor
                             )
                             Spacer(modifier = Modifier.height(4.dp))
@@ -2574,7 +2574,7 @@ fun RemedyDifferentiationDialog(
                                     ) {
                                         Text(
                                             text = "${cand.abbreviation.uppercase()} (${cand.score}p)",
-                                            fontSize = 10.5.sp,
+                                            fontSize = 11.5.sp,
                                             fontWeight = if (isA || isB) FontWeight.Bold else FontWeight.Normal,
                                             color = if (isA) (if (isDark) TerracottaLight else TerracottaPrimary)
                                             else if (isB) (if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32))
@@ -2609,7 +2609,7 @@ fun RemedyDifferentiationDialog(
                                 )
                                 Text(
                                     text = "${rem1.abbreviation.uppercase()} Leads",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     color = subtextColor
                                 )
                             }
@@ -2622,7 +2622,7 @@ fun RemedyDifferentiationDialog(
                                 )
                                 Text(
                                     text = "Equal Grade",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     color = subtextColor
                                 )
                             }
@@ -2635,7 +2635,7 @@ fun RemedyDifferentiationDialog(
                                 )
                                 Text(
                                     text = "${rem2.abbreviation.uppercase()} Leads",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     color = subtextColor
                                 )
                             }
@@ -2645,10 +2645,10 @@ fun RemedyDifferentiationDialog(
                     // Side-by-Side Rubric Coverage Table
                     Text(
                         text = "RUBRIC COVERAGE & GRADE HIERARCHY MATRIX",
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 10.5.sp,
-                        letterSpacing = 1.sp,
+                        fontSize = 11.5.sp,
+                        letterSpacing = 0.2.sp,
                         color = if (isDark) TerracottaLight else TerracottaPrimary
                     )
 
@@ -2671,28 +2671,28 @@ fun RemedyDifferentiationDialog(
                             ) {
                                 Text(
                                     text = "RUBRIC / SYMPTOM",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = textColor,
                                     modifier = Modifier.weight(1.8f)
                                 )
                                 Text(
                                     text = rem1.abbreviation.uppercase(),
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isDark) TerracottaLight else TerracottaPrimary,
                                     modifier = Modifier.width(64.dp)
                                 )
                                 Text(
                                     text = rem2.abbreviation.uppercase(),
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
                                     modifier = Modifier.width(64.dp)
                                 )
                                 Text(
                                     text = "DIFFERENTIAL",
-                                    fontSize = 10.sp,
+                                    fontSize = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = textColor,
                                     modifier = Modifier.width(74.dp)
@@ -2729,7 +2729,7 @@ fun RemedyDifferentiationDialog(
                                         )
                                         Text(
                                             text = rubric.chapter.uppercase(),
-                                            fontSize = 9.sp,
+                                            fontSize = 11.sp,
                                             color = subtextColor
                                         )
                                     }
@@ -2801,7 +2801,7 @@ fun RemedyDifferentiationDialog(
                                                 g1 > 0 && g1 == g2 -> "Equal (${g1})"
                                                 else -> "Neither"
                                             },
-                                            fontSize = 9.5.sp,
+                                            fontSize = 11.sp,
                                             fontWeight = FontWeight.Bold,
                                             color = when {
                                                 g1 > 0 && g2 == 0 || g1 > g2 -> if (isDark) TerracottaLight else TerracottaPrimary
@@ -2834,10 +2834,10 @@ fun RemedyDifferentiationDialog(
                                 )
                                 Text(
                                     text = "KENTIAN PRINCIPLE FOR TIE-BREAKING",
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 11.sp,
-                                    letterSpacing = 0.8.sp,
+                                    letterSpacing = 0.2.sp,
                                     color = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
                                 )
                             }
@@ -2896,7 +2896,7 @@ fun PrescriptionStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
                 text = if (isAcute) "Selection of acute similimum" else "Selection of constitutional similimum",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -2909,7 +2909,7 @@ fun PrescriptionStep(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = subtextColor,
-                    fontFamily = FontFamily.Serif
+                    fontFamily = InterFontFamily
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -2944,7 +2944,7 @@ fun PrescriptionStep(
                                 )
                                 Text(
                                     text = "(${rem.score} pts)",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     color = subtextColor
                                 )
                             }
@@ -2977,7 +2977,7 @@ fun PrescriptionStep(
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = subtextColor,
-                fontFamily = FontFamily.Serif
+                fontFamily = InterFontFamily
             )
             FlowRow(
                 modifier = Modifier.fillMaxWidth(),

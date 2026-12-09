@@ -28,7 +28,6 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -38,6 +37,7 @@ import com.example.ui.screens.caseflow.BrowseChapterItem
 import com.example.ui.theme.CreamIvoryText
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
@@ -265,9 +265,9 @@ fun CircularChapterItem(
 
         Text(
             text = item.title,
-            fontSize = 11.sp,
-            fontFamily = FontFamily.Serif,
-            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+            fontSize = 11.5.sp,
+            fontFamily = InterFontFamily,
+            fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             color = labelColor,
             textAlign = TextAlign.Center,
             maxLines = 1,

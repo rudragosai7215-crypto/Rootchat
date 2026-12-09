@@ -42,7 +42,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -56,6 +55,7 @@ import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkGlassSurface
 import com.example.ui.theme.GlassBackgroundScaffold
 import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
 import com.example.ui.theme.SageGreenContainer
@@ -111,23 +111,24 @@ fun EntryScreen(
 
             Text(
                 text = "RootChart",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 30.sp,
+                fontSize = 32.sp,
+                letterSpacing = (-0.5).sp,
                 color = textColor
             )
 
             Text(
                 text = "Clinical Repertorization Studio",
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
             )
 
             Text(
                 text = "Classical Wisdom. Modern Practice.",
-                fontFamily = FontFamily.Serif,
-                fontSize = 13.sp,
+                fontFamily = InterFontFamily,
+                fontSize = 14.sp,
                 color = subtextColor,
                 modifier = Modifier.padding(top = 4.dp)
             )
@@ -147,9 +148,10 @@ fun EntryScreen(
                 ) {
                     Text(
                         text = "Clinician Registration",
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = InterFontFamily,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp,
+                        fontSize = 20.sp,
+                        letterSpacing = (-0.25).sp,
                         color = textColor
                     )
                     Text(
@@ -198,10 +200,10 @@ fun EntryScreen(
                     // Clinician Name Input
                     Text(
                         text = "Clinician name",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isDark) TerracottaLight else TerracottaPrimary,
-                        fontFamily = FontFamily.Serif
+                        fontFamily = InterFontFamily
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     OutlinedTextField(
@@ -228,9 +230,9 @@ fun EntryScreen(
 
                     Text(
                         text = "Name-based continuity: entering an existing clinician name restores all associated cases; entering a new name starts a fresh workspace.",
-                        fontSize = 10.5.sp,
+                        fontSize = 11.5.sp,
                         color = subtextColor,
-                        lineHeight = 14.sp,
+                        lineHeight = 16.sp,
                         modifier = Modifier.padding(top = 4.dp)
                     )
 
@@ -239,10 +241,10 @@ fun EntryScreen(
                     // Role Selector (Doctor / Student)
                     Text(
                         text = "Clinical role",
-                        fontSize = 12.sp,
+                        fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isDark) TerracottaLight else TerracottaPrimary,
-                        fontFamily = FontFamily.Serif
+                        fontFamily = InterFontFamily
                     )
                     Spacer(modifier = Modifier.height(8.dp))
 
@@ -374,7 +376,7 @@ private fun RoleOptionCard(
             )
             Text(
                 text = subtitle,
-                fontSize = 10.sp,
+                fontSize = 11.sp,
                 color = if (isDark) CreamIvoryMuted else DarkBrownMuted,
                 textAlign = TextAlign.Center,
                 maxLines = 1,

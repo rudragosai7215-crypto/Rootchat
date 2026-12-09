@@ -28,7 +28,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -41,6 +40,7 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
@@ -149,14 +149,14 @@ fun PastHistoryTableStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
                 text = "Past medical & surgical history",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
+                fontSize = 14.sp,
                 color = if (isDark) SageGreenLight else SageGreenPrimary
             )
             Text(
                 text = "Record past childhood diseases, eruptions, suppressions, surgeries, hospitalizations, and treatments (Allopathic, Ayurvedic, etc.).",
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 color = subtextColor
             )
 
@@ -314,16 +314,15 @@ fun FamilyHistoryTableStep(
     GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
             Text(
-                text = "FAMILY HISTORY TABLE",
-                fontFamily = FontFamily.Serif,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.5.sp,
-                letterSpacing = 1.4.sp,
+                text = "Family history table",
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
                 color = if (isDark) SageGreenLight else SageGreenPrimary
             )
             Text(
                 text = "Trace hereditary diathesis and familial tendencies: Diabetes, Hypertension, Cancer, Tuberculosis, Asthma, Psychiatric disorders.",
-                fontSize = 12.sp,
+                fontSize = 13.sp,
                 color = subtextColor
             )
 

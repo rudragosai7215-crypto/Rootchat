@@ -44,7 +44,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -57,6 +56,7 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassPanel
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.SageGreenPrimary
 import com.example.ui.theme.TerracottaLight
@@ -242,7 +242,7 @@ fun PersonalHistoryStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
                 text = "Personal characteristics & generals",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -353,7 +353,7 @@ fun PersonalHistoryStep(
                     fontSize = 11.5.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = if (isDark) TerracottaLight else TerracottaPrimary,
-                    fontFamily = FontFamily.Serif
+                    fontFamily = InterFontFamily
                 )
                 Spacer(modifier = Modifier.height(6.dp))
                 Row(
@@ -454,7 +454,7 @@ fun VitalExaminationStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
                 text = "Clinical vital signs",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -529,7 +529,7 @@ fun MenstrualHistoryStep(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Menstrual history (if applicable)",
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = InterFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
                         color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -583,7 +583,7 @@ fun MenstrualHistoryStep(
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
                                 color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                fontFamily = FontFamily.Serif
+                                fontFamily = InterFontFamily
                             )
                             Spacer(modifier = Modifier.height(4.dp))
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -685,7 +685,7 @@ fun MenstrualHistoryStep(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isDark) TerracottaLight else TerracottaPrimary,
-                        fontFamily = FontFamily.Serif
+                        fontFamily = InterFontFamily
                     )
 
                     val scroll = rememberScrollState()
@@ -751,7 +751,7 @@ fun MenstrualHistoryStep(
                         fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = if (isDark) TerracottaLight else TerracottaPrimary,
-                        fontFamily = FontFamily.Serif
+                        fontFamily = InterFontFamily
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                         ClinicalTextField(
@@ -809,7 +809,7 @@ fun ObstetricHistoryStep(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = "Obstetric history (if applicable)",
-                        fontFamily = FontFamily.Serif,
+                        fontFamily = InterFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
                         color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -859,7 +859,7 @@ fun GeneralPhysicalExamStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 text = "General physical examination (G.P.E.)",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -986,7 +986,7 @@ fun SystemicExamStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(
                 text = "Systemic examination",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -1048,7 +1048,7 @@ fun InvestigationStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
                 text = "Clinical investigations & laboratory findings",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -1264,7 +1264,7 @@ fun AnalysisOfSymptomsStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
                 text = "Analysis of symptoms",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -1303,7 +1303,7 @@ fun AnalysisOfSymptomsStep(
                             ) {
                                 Text(
                                     text = "SYMPTOM #${index + 1}",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = if (isDark) TerracottaLight else TerracottaPrimary
                                 )
@@ -1356,7 +1356,7 @@ fun AnalysisOfSymptomsStep(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                        fontFamily = FontFamily.Serif
+                                        fontFamily = InterFontFamily
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Row(
@@ -1432,7 +1432,7 @@ fun EvaluationOfSymptomsStep(
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Text(
                 text = "Evaluation of symptoms (Kent's hierarchy)",
-                fontFamily = FontFamily.Serif,
+                fontFamily = InterFontFamily,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = 12.sp,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -1493,7 +1493,7 @@ fun EvaluationOfSymptomsStep(
                             ) {
                                 Text(
                                     text = item.displayLabel(),
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
                                     fontSize = 12.5.sp,
                                     color = if (isDark) TerracottaLight else TerracottaPrimary
@@ -1525,7 +1525,7 @@ fun EvaluationOfSymptomsStep(
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                        fontFamily = FontFamily.Serif
+                                        fontFamily = InterFontFamily
                                     )
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {

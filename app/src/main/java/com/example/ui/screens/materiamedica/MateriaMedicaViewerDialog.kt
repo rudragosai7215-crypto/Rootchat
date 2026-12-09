@@ -57,7 +57,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,6 +75,7 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
 import com.example.ui.theme.TerracottaLight
@@ -232,9 +232,10 @@ fun MateriaMedicaViewerDialog(
                             ) {
                                 Text(
                                     text = remedyDisplayName,
-                                    fontFamily = FontFamily.Serif,
+                                    fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 18.sp,
+                                    fontSize = 20.sp,
+                                    letterSpacing = (-0.25).sp,
                                     color = textColor
                                 )
                                 Box(
@@ -246,7 +247,7 @@ fun MateriaMedicaViewerDialog(
                                 ) {
                                     Text(
                                         text = remedyAbbreviation.uppercase(),
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
                                         color = if (isDark) TerracottaLight else TerracottaPrimary
                                     )
@@ -294,7 +295,7 @@ fun MateriaMedicaViewerDialog(
                         )
                         Text(
                             text = "Source: Boericke's Pocket Manual of Homoeopathic Materia Medica (1906, Public Domain)",
-                            fontSize = 10.5.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = subtextColor
                         )
@@ -372,8 +373,8 @@ fun MateriaMedicaViewerDialog(
                                 ) {
                                     Text(
                                         text = if (showOnlyCaseMatches) "Show All" else "Matches Only",
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
                                         color = if (showOnlyCaseMatches) Color.White else (if (isDark) TerracottaLight else TerracottaPrimary),
                                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                                     )
@@ -505,9 +506,10 @@ fun MateriaMedicaViewerDialog(
                             )
                             Text(
                                 text = "No Materia Medica Entry Available",
-                                fontFamily = FontFamily.Serif,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 17.sp,
+                                letterSpacing = (-0.2).sp,
                                 color = textColor
                             )
                             Text(
@@ -582,9 +584,9 @@ fun MateriaMedicaViewerDialog(
                                     ) {
                                         Text(
                                             text = sec.section.lowercase().replaceFirstChar { it.uppercase() },
-                                            fontFamily = FontFamily.Serif,
+                                            fontFamily = InterFontFamily,
                                             fontWeight = FontWeight.SemiBold,
-                                            fontSize = 12.sp,
+                                            fontSize = 13.5.sp,
                                             color = if (isDark) TerracottaLight else TerracottaPrimary
                                         )
 
@@ -601,7 +603,7 @@ fun MateriaMedicaViewerDialog(
                                                 ) {
                                                     Text(
                                                         text = "$exactMatchCount exact match${if (exactMatchCount > 1) "es" else ""}",
-                                                        fontSize = 9.sp,
+                                                        fontSize = 11.sp,
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = if (isDark) Color(0xFFFFE082) else Color(0xFFBF360C)
                                                     )
@@ -616,7 +618,7 @@ fun MateriaMedicaViewerDialog(
                                                 ) {
                                                     Text(
                                                         text = "$wordMatchCount word match${if (wordMatchCount > 1) "es" else ""}",
-                                                        fontSize = 9.sp,
+                                                        fontSize = 11.sp,
                                                         fontWeight = FontWeight.Medium,
                                                         color = if (isDark) Color(0xFFFFD54F) else Color(0xFF8A4700)
                                                     )
@@ -627,8 +629,8 @@ fun MateriaMedicaViewerDialog(
 
                                     Text(
                                         text = annotatedText,
-                                        fontSize = 13.sp,
-                                        lineHeight = 19.sp,
+                                        fontSize = 14.sp,
+                                        lineHeight = 20.sp,
                                         color = textColor
                                     )
                                 }

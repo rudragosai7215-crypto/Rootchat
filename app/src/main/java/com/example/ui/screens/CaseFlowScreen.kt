@@ -56,7 +56,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -101,6 +100,7 @@ import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
 import com.example.ui.theme.GlassBackgroundScaffold
+import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
@@ -305,10 +305,11 @@ fun CaseFlowScreen(
                     ) {
                         Text(
                             text = if (isAcute) "Acute Protocol" else "Chronic Protocol",
-                            fontSize = 15.sp,
-                            fontWeight = FontWeight.Bold,
+                            fontSize = 16.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = (-0.2).sp,
                             color = textColor,
-                            fontFamily = FontFamily.Serif
+                            fontFamily = InterFontFamily
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -415,9 +416,10 @@ fun CaseFlowScreen(
                 Spacer(modifier = Modifier.height(6.dp))
                 Text(
                     text = stepTitles[currentStep],
-                    fontFamily = FontFamily.Serif,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 20.sp,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 22.sp,
+                    letterSpacing = (-0.3).sp,
                     color = textColor
                 )
 
@@ -554,9 +556,10 @@ fun CaseFlowScreen(
                     title = {
                         Text(
                             text = "Protocol steps",
-                            fontFamily = FontFamily.Serif,
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 18.sp,
+                            letterSpacing = (-0.2).sp,
                             color = textColor
                         )
                     },
@@ -633,7 +636,7 @@ fun CaseFlowScreen(
                 AlertDialog(
                     onDismissRequest = onClearSaveError,
                     title = {
-                        Text("Storage Error", fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+                        Text("Storage Error", fontFamily = InterFontFamily, fontWeight = FontWeight.Bold)
                     },
                     text = {
                         Text(saveError)
