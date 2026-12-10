@@ -3,9 +3,13 @@ package com.example
 import com.example.data.CaseEntity
 import com.example.data.ClinicalFormData
 import com.example.data.FamilyHistoryRow
+import com.example.data.FollowUpVisitItem
 import com.example.data.KentHierarchyHelper
+import com.example.data.KentObservationsCatalog
 import com.example.data.LsmcRow
+import com.example.data.MateriaMedicaEntity
 import com.example.data.PastHistoryRow
+import com.example.data.RemedyRelationshipRepository
 import com.example.data.RepertoryRepository
 import com.example.data.SelectedRubric
 import com.example.data.SymptomAnalysisItem
@@ -124,5 +128,54 @@ class ExampleUnitTest {
         assertEquals("+++", roundTrip[0].evaluationGrade)
         assertEquals("Mental General", roundTrip[0].symptomType)
         assertTrue(roundTrip[0].isEliminating)
+    }
+
+    @Test
+    fun testRemedyRelationshipsAndFollowUpTimeline() {
+        val bellRels = RemedyRelationshipRepository.getStaticRelationships("Bell.")
+        assertTrue(bellRels.complementary.contains("CALC"))
+        assertTrue(bellRels.antidotes.contains("CAMPH"))
+
+        val (apisRhusConflict, msg) = RemedyRelationshipRepository.checkInimicalConflict("Apis", "Rhus-t")
+        assertTrue(apisRhusConflict)
+        assertTrue(msg != null && msg.contains("inimical", ignoreCase = true))
+
+        val (bellCalcConflict, _) = RemedyRelationshipRepository.checkInimicalConflict("Bell", "Calc")
+        assertFalse(bellCalcConflict)
+
+        val parsed = RemedyRelationshipRepository.parseBoerickeRelationships(
+            listOf(
+                MateriaMedicaEntity(
+                    id = 1L,
+                    remedyAbbreviation = "nux-v",
+                    remedyFullName = "Nux Vomica",
+                    section = "Relationship",
+                    symptomText = "Complementary: Sulphur; Sepia.\nInimical: Zinc.\nAntidotes: Coff; Ignat."
+                )
+            )
+        )
+        assertTrue(parsed.complementary.contains("SULPH"))
+        assertTrue(parsed.inimical.contains("ZINC"))
+        assertTrue(parsed.antidotes.contains("COFF"))
+
+        assertEquals(12, KentObservationsCatalog.observations.size)
+        val obs11 = KentObservationsCatalog.getById(11)
+        assertTrue(obs11 != null && obs11.title.contains("Old symptoms", ignoreCase = true))
+
+        val visit = FollowUpVisitItem(
+            date = "10 Dec 2026",
+            symptoms = "Old skin eruption briefly returned; joint pain 80% better",
+            kentObservationId = 11,
+            improvementStatus = "Hering's Law of Cure",
+            secondPrescriptionAction = "Wait & Watch (Sac Lac)",
+            remedy = "SAC-L",
+            potency = "30C"
+        )
+        val form = ClinicalFormData(followUpVisits = listOf(visit))
+        val saved = form.toCaseEntity(CaseEntity(caseType = "CHRONIC"))
+        val restored = ClinicalFormData.fromCaseEntity(saved)
+        assertEquals(1, restored.followUpVisits.size)
+        assertEquals(11, restored.followUpVisits[0].kentObservationId)
+        assertEquals("Wait & Watch (Sac Lac)", restored.followUpVisits[0].secondPrescriptionAction)
     }
 }

@@ -516,20 +516,30 @@ object PdfExporter {
             drawField("Management Advice", form.managementAdvices)
         }
 
-        // 23. FOLLOW-UP PLAN
+        // 23. FOLLOW-UP PLAN & TIMELINE
         val fuDate = form.followUpDate.ifBlank { case.followUpDate }
         val fuSymptoms = form.followUpCurrentSymptoms
         val fuStatus = form.followUpImprovementStatus
         val fuNextRx = form.followUpNextPrescription
         val fuRaw = if (!case.followUpNotes.startsWith("{")) case.followUpNotes else ""
-        if (fuDate.isNotBlank() || fuSymptoms.isNotBlank() || fuStatus.isNotBlank() || fuNextRx.isNotBlank() || fuRaw.isNotBlank()) {
-            drawSectionHeader("23. Follow-Up Plan", accentColor)
+        if (fuDate.isNotBlank() || fuSymptoms.isNotBlank() || fuStatus.isNotBlank() || fuNextRx.isNotBlank() || fuRaw.isNotBlank() || form.followUpVisits.isNotEmpty()) {
+            drawSectionHeader("23. Follow-Up Plan & Kent Observations", accentColor)
             drawField("Follow-up Date", fuDate)
             drawField("Current Symptoms", fuSymptoms)
             drawField("Improvement Status", fuStatus)
             drawField("Next Prescription / Plan", fuNextRx)
             if (fuRaw.isNotBlank()) {
                 drawField("Follow-up Observations", fuRaw)
+            }
+            form.followUpVisits.forEachIndexed { idx, v ->
+                val obsTitle = KentObservationsCatalog.getById(v.kentObservationId)?.title ?: ""
+                val visitSummary = buildString {
+                    if (v.symptoms.isNotBlank()) append(v.symptoms)
+                    if (obsTitle.isNotBlank()) append(" | Kent #${v.kentObservationId}: $obsTitle")
+                    if (v.secondPrescriptionAction.isNotBlank()) append(" -> ${v.secondPrescriptionAction}")
+                    if (v.remedy.isNotBlank()) append(" (${v.remedy} ${v.potency})")
+                }
+                drawField("Visit #${idx + 1} (${v.date.ifBlank { "Scheduled" }})", visitSummary)
             }
         }
 
@@ -678,11 +688,15 @@ private fun buildFallbackReport(
         sb.appendLine("\nManagement & Advice: ${form.managementAdvices}")
     }
 
-    if (form.followUpDate.isNotBlank() || case.followUpDate.isNotBlank() || form.followUpNextPrescription.isNotBlank()) {
-        sb.appendLine("\nFollow-Up Plan:")
+    if (form.followUpDate.isNotBlank() || case.followUpDate.isNotBlank() || form.followUpNextPrescription.isNotBlank() || form.followUpVisits.isNotEmpty()) {
+        sb.appendLine("\nFollow-Up Plan & Timeline:")
         if (form.followUpDate.isNotBlank() || case.followUpDate.isNotBlank()) sb.appendLine("Date: ${form.followUpDate.ifBlank { case.followUpDate }}")
         if (form.followUpCurrentSymptoms.isNotBlank()) sb.appendLine("Symptoms: ${form.followUpCurrentSymptoms}")
         if (form.followUpNextPrescription.isNotBlank()) sb.appendLine("Plan: ${form.followUpNextPrescription}")
+        form.followUpVisits.forEachIndexed { idx, v ->
+            val obsTitle = KentObservationsCatalog.getById(v.kentObservationId)?.title ?: ""
+            sb.appendLine("- Visit #${idx + 1} [${v.date}]: ${v.symptoms} | Kent #${v.kentObservationId}: $obsTitle -> ${v.secondPrescriptionAction} ${v.remedy} ${v.potency}")
+        }
     }
 
     return sb.toString()

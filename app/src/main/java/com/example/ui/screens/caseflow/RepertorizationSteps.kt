@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.window.Dialog
@@ -88,16 +89,25 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AiRubricSuggester
+import com.example.data.AiSourceMode
 import com.example.data.CandidateRubricSuggestion
 import com.example.data.CaseEntity
 import com.example.data.ClinicalFormData
+import com.example.data.FollowUpVisitItem
 import com.example.data.KentHierarchyHelper
+import com.example.data.KentObservationsCatalog
 import com.example.data.MateriaMedicaRepository
+import com.example.data.RemedyRelationshipRepository
+import com.example.data.RemedyRelationshipSet
 import com.example.data.RepertorizationScore
 import com.example.data.RepertoryRepository
 import com.example.data.RubricEntity
 import com.example.data.SelectedRubric
 import com.example.data.SymptomRubricGroup
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
 import com.example.ui.screens.materiamedica.MateriaMedicaViewerDialog
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvorySubtle
@@ -164,79 +174,56 @@ fun TotalityOfSymptomsStep(
         }
     }
 
-    // Live Rubric Suggestions based on Totality & Symptoms text
+    // Live Rubric Suggestions validated with clinical guardrails
+    val liveAiSuggester = remember(repertoryRepository) { AiRubricSuggester(repertoryRepository) }
     var liveSuggestions by remember { mutableStateOf<List<RubricEntity>>(emptyList()) }
     var searchJob by remember { mutableStateOf<Job?>(null) }
 
-    LaunchedEffect(formData.totalityNotes, formData.symptomEvaluationList, formData.symptomAnalysisList) {
+    LaunchedEffect(formData.totalityNotes, formData.symptomEvaluationList, formData.symptomAnalysisList, formData.repertoryType) {
         searchJob?.cancel()
         searchJob = coroutineScope.launch {
             delay(350)
 
-            // 1. Extract complete symptom phrases from Totality
-            val exactPhrases = mutableListOf<String>()
-
-            // From symptom evaluation list
+            val candidateItems = mutableListOf<Pair<String, String>>() // phrase -> category
             formData.symptomEvaluationList.forEach { item ->
-                val phrase = item.symptomText.trim()
-                if (phrase.length >= 3) exactPhrases.add(phrase)
+                val clean = liveAiSuggester.cleanSymptomText(item.symptomText)
+                if (clean.length >= 3) candidateItems.add(clean to item.type)
             }
-
-            // From symptom analysis list if evaluation list is empty
-            if (exactPhrases.isEmpty()) {
+            if (candidateItems.isEmpty()) {
                 formData.symptomAnalysisList.forEach { item ->
-                    val phrase = item.symptomText.trim()
-                    if (phrase.length >= 3) exactPhrases.add(phrase)
+                    val clean = liveAiSuggester.cleanSymptomText(item.symptomText)
+                    if (clean.length >= 3) candidateItems.add(clean to item.type)
                 }
             }
-
-            // From totalityNotes lines (e.g. "1. Throbbing headache morning", "Anxiety night")
-            formData.totalityNotes.lines().forEach { line ->
-                val cleanedLine = line.replace("^\\s*(\\d+[.)\\-\\s]+|[-*•]\\s*)".toRegex(), "").trim()
-                if (cleanedLine.length >= 3 && !cleanedLine.startsWith("//")) {
-                    exactPhrases.add(cleanedLine)
-                }
-            }
-
-            // 2. Extract individual related words from those phrases
-            val relatedWords = mutableListOf<String>()
-            exactPhrases.forEach { phrase ->
-                val words = phrase.split("[^a-zA-Z0-9]+".toRegex())
-                    .map { it.lowercase().trim() }
-                    .filter { it.length >= 4 && it !in MateriaMedicaHighlightUtils.STOP_WORDS }
-                relatedWords.addAll(words)
-            }
-
-            val exactPhraseMatches = mutableListOf<RubricEntity>()
-            val wordLevelMatches = mutableListOf<RubricEntity>()
-
-            // Priority 1 (Highest): Search exact phrases from Totality
-            for (phrase in exactPhrases.distinct().take(5)) {
-                val results = repertoryRepository.searchRubrics(phrase)
-                val cleanPhrase = phrase.lowercase().replace("[-:,;./>]".toRegex(), " ").replace("\\s+".toRegex(), " ").trim()
-                for (rub in results) {
-                    val rubClean = rub.rubricText.lowercase().replace("[-:,;./>]".toRegex(), " ").replace("\\s+".toRegex(), " ").trim()
-                    if (rubClean.contains(cleanPhrase) || rub.rubricText.contains(phrase, ignoreCase = true)) {
-                        exactPhraseMatches.add(rub)
-                    } else {
-                        wordLevelMatches.add(rub)
+            if (candidateItems.isEmpty() && formData.totalityNotes.isNotBlank()) {
+                formData.totalityNotes.lines().forEach { line ->
+                    val stripped = line.replace("^\\s*(\\d+[.)\\-\\s]+|[-*•]\\s*)".toRegex(), "").trim()
+                    val clean = liveAiSuggester.cleanSymptomText(stripped)
+                    if (clean.length >= 3 && !clean.startsWith("//")) {
+                        candidateItems.add(clean to "")
                     }
                 }
             }
 
-            // Priority 2 (Lower priority): Search individual related words
-            for (word in relatedWords.distinct().take(6)) {
-                val results = repertoryRepository.searchRubrics(word)
-                wordLevelMatches.addAll(results.take(3))
+            val collected = LinkedHashMap<Long, RubricEntity>()
+            for ((phrase, cat) in candidateItems.distinctBy { it.first.lowercase() }.take(5)) {
+                val targetChaps = liveAiSuggester.getTargetChaptersForCategory(cat, phrase)
+                val results = if (targetChaps.isNotEmpty()) {
+                    repertoryRepository.searchRubricsInChapters(targetChaps, phrase, limit = 15)
+                } else {
+                    repertoryRepository.searchRubrics(phrase, formData.repertoryType)
+                }
+                for (rub in results) {
+                    val (passes, _) = liveAiSuggester.verifyCandidateClinicalMatchLocal(phrase, cat, rub)
+                    if (passes && !collected.containsKey(rub.id)) {
+                        collected[rub.id] = rub
+                        if (collected.size >= 12) break
+                    }
+                }
+                if (collected.size >= 12) break
             }
 
-            // Reorder/reprioritize so exact phrase matches always come before word-level matches
-            val finalExact = exactPhraseMatches.distinctBy { it.id }
-            val finalWord = wordLevelMatches
-                .filter { wRub -> finalExact.none { it.id == wRub.id } }
-                .distinctBy { it.id }
-
-            liveSuggestions = (finalExact + finalWord).take(12)
+            liveSuggestions = collected.values.take(10).toList()
         }
     }
 
@@ -389,6 +376,7 @@ fun AiSuggestedRubricsSectionA(
             symptomGroups = emptyList()
             return@LaunchedEffect
         }
+        delay(450) // Debounce keystrokes in Quick Repertorization note
         isLoading = true
         try {
             symptomGroups = aiSuggester.generateSuggestionsForTotality(formData, repertoryType)
@@ -396,6 +384,21 @@ fun AiSuggestedRubricsSectionA(
             symptomGroups = emptyList()
         } finally {
             isLoading = false
+        }
+    }
+
+    val topUnselectedPairs = remember(symptomGroups, selectedRubrics, formData) {
+        symptomGroups.orEmpty().mapNotNull { g ->
+            val first = g.candidates.firstOrNull() ?: return@mapNotNull null
+            if (selectedRubrics.any { it.id == first.rubric.id }) return@mapNotNull null
+            first to g
+        }
+    }
+    val detectedSourceMode = remember(symptomGroups) {
+        if (symptomGroups.orEmpty().any { it.aiSourceMode == AiSourceMode.CLOUD_GEMINI }) {
+            AiSourceMode.CLOUD_GEMINI
+        } else {
+            AiSourceMode.OFFLINE_ENGINE
         }
     }
 
@@ -430,24 +433,84 @@ fun AiSuggestedRubricsSectionA(
                         tint = accentColor,
                         modifier = Modifier.size(18.dp)
                     )
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "AI Suggested Rubrics",
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor,
+                                fontFamily = InterFontFamily
+                            )
+                            if (symptomGroups != null && symptomGroups!!.isNotEmpty()) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(6.dp))
+                                        .background(accentColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                ) {
+                                    Text(
+                                        text = detectedSourceMode.label,
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentColor,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
                         Text(
-                            text = "Ai suggested rubrics",
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = accentColor,
-                            fontFamily = InterFontFamily
-                        )
-                        Text(
-                            text = "Section-A-rubrics suggested according to totality of symptoms",
+                            text = "Mapped to totality & ranked by Kent confidence",
                             fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
+                            fontWeight = FontWeight.Normal,
                             color = subtextColor
                         )
                     }
                 }
 
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (topUnselectedPairs.isNotEmpty() && !isLoading) {
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable {
+                                    topUnselectedPairs.forEach { (cand, _) ->
+                                        val remMap = RepertoryRepository.parseRubricRemedies(cand.rubric.remediesJson)
+                                        val (mGrade, mType) = KentHierarchyHelper.matchEvaluationForRubric(
+                                            cand.rubric.chapter,
+                                            cand.rubric.rubricText,
+                                            formData?.symptomEvaluationList.orEmpty(),
+                                            formData?.symptomAnalysisList.orEmpty()
+                                        )
+                                        onAddRubric(
+                                            SelectedRubric(
+                                                id = cand.rubric.id,
+                                                chapter = cand.rubric.chapter,
+                                                rubricText = cand.rubric.rubricText,
+                                                remedies = remMap,
+                                                evaluationGrade = mGrade,
+                                                symptomType = mType
+                                            )
+                                        )
+                                    }
+                                }
+                                .testTag("btn_add_all_top1_ai"),
+                            color = accentColor,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = "Add #1 (${topUnselectedPairs.size})",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
                     IconButton(
                         onClick = { refreshTrigger++ },
                         modifier = Modifier.size(28.dp).testTag("btn_refresh_ai_rubrics")
@@ -539,11 +602,12 @@ fun AiSuggestedRubricsSectionA(
                                                 shape = RoundedCornerShape(4.dp)
                                             ) {
                                                 Text(
-                                                    text = "SYMPTOM ${group.symptomIndex}",
+                                                    text = "Symptom ${group.symptomIndex}",
                                                     fontSize = 11.sp,
-                                                    fontWeight = FontWeight.Bold,
+                                                    fontWeight = FontWeight.SemiBold,
                                                     color = accentColor,
-                                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                                    maxLines = 1
                                                 )
                                             }
                                             Text(
@@ -796,6 +860,85 @@ fun AiSuggestedRubricsSectionA(
                                                     }
                                                 }
                                             }
+
+                                            // Interactive recovery options when no candidates were found
+                                            if (!group.isAmbiguous && group.candidates.isEmpty()) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                ) {
+                                                    Surface(
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .border(0.8.dp, accentColor.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                                            .clickable {
+                                                                coroutineScope.launch {
+                                                                    reanalysingIndices = reanalysingIndices + group.symptomIndex
+                                                                    try {
+                                                                        val updatedGroup = aiSuggester.generateCandidatesForSymptom(
+                                                                            symptomIndex = group.symptomIndex,
+                                                                            symptomText = group.symptomText,
+                                                                            repertoryType = repertoryType,
+                                                                            clarification = currentClarification,
+                                                                            category = group.category,
+                                                                            broadenSearch = true
+                                                                        )
+                                                                        symptomGroups = symptomGroups?.map {
+                                                                            if (it.symptomIndex == group.symptomIndex) updatedGroup else it
+                                                                        }
+                                                                    } finally {
+                                                                        reanalysingIndices = reanalysingIndices - group.symptomIndex
+                                                                    }
+                                                                }
+                                                            },
+                                                        color = accentColor.copy(alpha = 0.1f),
+                                                        shape = RoundedCornerShape(8.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "Broaden Search",
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            color = accentColor,
+                                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                                        )
+                                                    }
+                                                    Surface(
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(8.dp))
+                                                            .border(0.8.dp, tableBorderColor, RoundedCornerShape(8.dp))
+                                                            .clickable {
+                                                                coroutineScope.launch {
+                                                                    reanalysingIndices = reanalysingIndices + group.symptomIndex
+                                                                    try {
+                                                                        val updatedGroup = aiSuggester.generateCandidatesForSymptom(
+                                                                            symptomIndex = group.symptomIndex,
+                                                                            symptomText = group.symptomText,
+                                                                            repertoryType = repertoryType,
+                                                                            clarification = currentClarification,
+                                                                            category = group.category,
+                                                                            forcedChapterOverride = listOf("GENERALITIES")
+                                                                        )
+                                                                        symptomGroups = symptomGroups?.map {
+                                                                            if (it.symptomIndex == group.symptomIndex) updatedGroup else it
+                                                                        }
+                                                                    } finally {
+                                                                        reanalysingIndices = reanalysingIndices - group.symptomIndex
+                                                                    }
+                                                                }
+                                                            },
+                                                        color = Color.Transparent,
+                                                        shape = RoundedCornerShape(8.dp)
+                                                    ) {
+                                                        Text(
+                                                            text = "Try Generalities",
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Medium,
+                                                            color = textColor,
+                                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
                                         }
                                     } else {
                                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -934,11 +1077,13 @@ fun AiSuggestedRubricsSectionA(
                                                                         .trim()
                                                                     if (cleanExp.isNotBlank()) {
                                                                         Text(
-                                                                            text = "• $cleanExp",
+                                                                            text = cleanExp,
                                                                             fontSize = 11.sp,
+                                                                            lineHeight = 14.sp,
                                                                             color = subtextColor,
-                                                                            maxLines = 1,
-                                                                            overflow = TextOverflow.Ellipsis
+                                                                            maxLines = 2,
+                                                                            overflow = TextOverflow.Ellipsis,
+                                                                            modifier = Modifier.weight(1f, fill = false)
                                                                         )
                                                                     }
                                                                 }
@@ -3700,163 +3845,325 @@ fun PrescriptionStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     repertorizationResults: List<RepertorizationScore>,
     isDark: Boolean,
-    isAcute: Boolean
+    isAcute: Boolean,
+    materiaMedicaRepository: MateriaMedicaRepository? = null
 ) {
     val top3 = remember(repertorizationResults) { repertorizationResults.take(3) }
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
+    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
     val potencies = listOf("30C", "200C", "1M", "10M", "LM 1", "6X", "Q")
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = if (isAcute) "Selection of acute similimum" else "Selection of constitutional similimum",
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = if (isDark) TerracottaLight else TerracottaPrimary
-            )
+    val focusRemedyAbbr = remember(formData.prescribedRemedy, top3) {
+        formData.prescribedRemedy.ifBlank { top3.firstOrNull()?.abbreviation.orEmpty() }
+    }
+    var relSet by remember { mutableStateOf<RemedyRelationshipSet?>(null) }
+    var viewingRelationshipRemedy by remember { mutableStateOf<String?>(null) }
 
-            // Top-3 quick-select chips
-            if (top3.isNotEmpty()) {
+    LaunchedEffect(focusRemedyAbbr) {
+        relSet = if (focusRemedyAbbr.isNotBlank()) {
+            RemedyRelationshipRepository.getRelationshipsForRemedy(focusRemedyAbbr, materiaMedicaRepository)
+        } else null
+    }
+
+    // Check Inimical conflict against previous follow-up visits or other top candidates
+    val inimicalWarning = remember(formData.prescribedRemedy, formData.followUpVisits) {
+        val current = formData.prescribedRemedy
+        if (current.isBlank()) {
+            null
+        } else {
+            val prevRemedies = formData.followUpVisits.map { it.remedy }.filter { it.isNotBlank() }
+            prevRemedies.firstNotNullOfOrNull { prev ->
+                val (hasConflict, msg) = RemedyRelationshipRepository.checkInimicalConflict(current, prev)
+                if (hasConflict) msg else null
+            }
+        }
+    }
+
+    if (viewingRelationshipRemedy != null && materiaMedicaRepository != null) {
+        MateriaMedicaViewerDialog(
+            remedyAbbreviation = viewingRelationshipRemedy!!,
+            materiaMedicaRepository = materiaMedicaRepository,
+            onDismiss = { viewingRelationshipRemedy = null },
+            isDark = isDark
+        )
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        if (inimicalWarning != null) {
+            val warnColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(1.dp, warnColor.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
+                color = warnColor.copy(alpha = 0.12f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(Icons.Default.Warning, contentDescription = null, tint = warnColor, modifier = Modifier.size(18.dp))
+                    Text(
+                        text = inimicalWarning,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = warnColor,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
+        }
+
+        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
                 Text(
-                    text = "Top repertorized candidates (tap to select)",
-                    fontSize = 11.sp,
+                    text = if (isAcute) "Selection of acute similimum" else "Selection of constitutional similimum",
+                    fontFamily = InterFontFamily,
                     fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.5.sp,
+                    color = accentTerracotta
+                )
+
+                // Top-3 quick-select chips
+                if (top3.isNotEmpty()) {
+                    Text(
+                        text = "Top repertorized candidates (tap to select)",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = subtextColor,
+                        fontFamily = InterFontFamily
+                    )
+                    FlowRow(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        top3.forEachIndexed { idx, rem ->
+                            val isSelected = formData.prescribedRemedy.equals(rem.abbreviation, ignoreCase = true)
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .border(0.8.dp, if (isSelected) accentTerracotta else borderColor, RoundedCornerShape(10.dp))
+                                    .clickable {
+                                        onUpdateForm(
+                                            formData.copy(
+                                                prescribedRemedy = rem.abbreviation.uppercase(),
+                                                prescribedRemedyFullName = rem.fullName
+                                            )
+                                        )
+                                    }
+                                    .testTag("chip_top_${idx + 1}_remedy"),
+                                color = if (isSelected) accentTerracotta.copy(alpha = 0.16f) else pillBg,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "#${idx + 1} ${rem.abbreviation.uppercase()}",
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp,
+                                        color = if (isSelected) accentTerracotta else textColor
+                                    )
+                                    Text(
+                                        text = "(${rem.score} pts)",
+                                        fontSize = 11.5.sp,
+                                        color = subtextColor
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                ClinicalTextField(
+                    label = "Prescribed remedy (Abbreviation) *",
+                    value = formData.prescribedRemedy,
+                    onValueChange = { onUpdateForm(formData.copy(prescribedRemedy = it)) },
+                    placeholder = "e.g. Acon, Bell, Ars, Puls, Nux-v",
+                    testTag = "input_prescribed_remedy",
+                    isDark = isDark
+                )
+
+                ClinicalTextField(
+                    label = "Remedy full scientific name",
+                    value = formData.prescribedRemedyFullName,
+                    onValueChange = { onUpdateForm(formData.copy(prescribedRemedyFullName = it)) },
+                    placeholder = "e.g. Aconitum Napellus",
+                    testTag = "input_prescribed_remedy_fullname",
+                    isDark = isDark
+                )
+
+                // Potency Quick Chips
+                Text(
+                    text = "Potency quick select",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
                     color = subtextColor,
                     fontFamily = InterFontFamily
                 )
                 FlowRow(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    top3.forEachIndexed { idx, rem ->
-                        val isSelected = formData.prescribedRemedy.equals(rem.abbreviation, ignoreCase = true)
-                        Surface(
+                    potencies.forEach { p ->
+                        val isPotencySelected = formData.potency.equals(p, ignoreCase = true)
+                        Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(if (isSelected) TerracottaPrimary.copy(alpha = 0.20f) else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
-                                .border(1.dp, if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassBorder else LightGlassBorder), RoundedCornerShape(12.dp))
-                                .clickable {
-                                    onUpdateForm(
-                                        formData.copy(
-                                            prescribedRemedy = rem.abbreviation.uppercase(),
-                                            prescribedRemedyFullName = rem.fullName
-                                        )
-                                    )
-                                }
-                                .padding(horizontal = 12.dp, vertical = 8.dp)
-                                .testTag("chip_top_${idx + 1}_remedy"),
-                            color = Color.Transparent
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(if (isPotencySelected) accentTerracotta else pillBg)
+                                .clickable { onUpdateForm(formData.copy(potency = p)) }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
                         ) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Text(
-                                    text = "#${idx + 1} ${rem.abbreviation.uppercase()}",
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.sp,
-                                    color = if (isSelected) TerracottaPrimary else textColor
-                                )
-                                Text(
-                                    text = "(${rem.score} pts)",
-                                    fontSize = 11.5.sp,
-                                    color = subtextColor
-                                )
-                            }
+                            Text(
+                                text = p,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (isPotencySelected) Color.White else textColor
+                            )
                         }
                     }
                 }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ClinicalTextField(
+                        label = "Potency",
+                        value = formData.potency,
+                        onValueChange = { onUpdateForm(formData.copy(potency = it)) },
+                        placeholder = "e.g. 200C / 1M / LM 1",
+                        testTag = "input_potency",
+                        isDark = isDark,
+                        modifier = Modifier.weight(1f)
+                    )
+                    ClinicalTextField(
+                        label = "Dose",
+                        value = formData.dose,
+                        onValueChange = { onUpdateForm(formData.copy(dose = it)) },
+                        placeholder = "e.g. 4 pills / 2 drops in water",
+                        testTag = "input_dose",
+                        isDark = isDark,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                ClinicalTextField(
+                    label = "Repetition",
+                    value = formData.repetition,
+                    onValueChange = { onUpdateForm(formData.copy(repetition = it)) },
+                    placeholder = "e.g. Stat single dose / Every 4 hours / Weekly once",
+                    testTag = "input_repetition",
+                    isDark = isDark
+                )
+
+                ClinicalTextField(
+                    label = "Clinical instructions & dietary regimen",
+                    value = formData.instructions,
+                    onValueChange = { onUpdateForm(formData.copy(instructions = it)) },
+                    placeholder = "Avoid strong coffee, camphor, raw onion; clean mouth before dose; report any aggravation.",
+                    minLines = 3,
+                    testTag = "input_instructions",
+                    isDark = isDark
+                )
             }
+        }
 
-            ClinicalTextField(
-                label = "PRESCRIBED REMEDY (ABBREVIATION) *",
-                value = formData.prescribedRemedy,
-                onValueChange = { onUpdateForm(formData.copy(prescribedRemedy = it)) },
-                placeholder = "e.g. ACON, BELL, ARS, PULS, NUX-V",
-                testTag = "input_prescribed_remedy",
-                isDark = isDark
-            )
-
-            ClinicalTextField(
-                label = "REMEDY FULL SCIENTIFIC NAME",
-                value = formData.prescribedRemedyFullName,
-                onValueChange = { onUpdateForm(formData.copy(prescribedRemedyFullName = it)) },
-                placeholder = "e.g. Aconitum Napellus",
-                testTag = "input_prescribed_remedy_fullname",
-                isDark = isDark
-            )
-
-            // Potency Quick Chips
-            Text(
-                text = "Potency quick select",
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = subtextColor,
-                fontFamily = InterFontFamily
-            )
-            FlowRow(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                potencies.forEach { p ->
-                    val isPotencySelected = formData.potency.equals(p, ignoreCase = true)
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .background(if (isPotencySelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
-                            .clickable { onUpdateForm(formData.copy(potency = p)) }
-                            .padding(horizontal = 10.dp, vertical = 5.dp)
+        // Clinical Remedy Relationships Card (Complementary, Follows Well, Antidotes, Inimical)
+        val activeRels = relSet
+        if (activeRels != null && !activeRels.isEmpty) {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = p,
-                            fontSize = 11.sp,
+                            text = "Remedy relationships (${activeRels.remedyAbbreviation})",
+                            fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            color = if (isPotencySelected) Color.White else textColor
+                            fontSize = 13.5.sp,
+                            color = accentTerracotta,
+                            modifier = Modifier.weight(1f)
                         )
+                        if (materiaMedicaRepository != null) {
+                            Text(
+                                text = "Tap to read MM",
+                                fontSize = 11.sp,
+                                color = subtextColor
+                            )
+                        }
+                    }
+
+                    val onChipClick: (String) -> Unit = { abbr ->
+                        if (materiaMedicaRepository != null) {
+                            viewingRelationshipRemedy = abbr
+                        } else {
+                            onUpdateForm(formData.copy(prescribedRemedy = abbr, prescribedRemedyFullName = ""))
+                        }
+                    }
+
+                    if (activeRels.complementary.isNotEmpty()) {
+                        PrescriptionRelRow("Complementary (Acute → Chronic)", activeRels.complementary, accentSage, onChipClick)
+                    }
+                    if (activeRels.followsWell.isNotEmpty()) {
+                        PrescriptionRelRow("Follows well", activeRels.followsWell, accentTerracotta, onChipClick)
+                    }
+                    if (activeRels.antidotes.isNotEmpty()) {
+                        PrescriptionRelRow("Antidotes", activeRels.antidotes, if (isDark) Color(0xFFFFB74D) else Color(0xFFB76E00), onChipClick)
+                    }
+                    if (activeRels.inimical.isNotEmpty()) {
+                        PrescriptionRelRow("Inimical (Do not follow)", activeRels.inimical, if (isDark) Color(0xFFF07171) else Color(0xFFC62828), onChipClick)
                     }
                 }
             }
+        }
+    }
+}
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "POTENCY",
-                    value = formData.potency,
-                    onValueChange = { onUpdateForm(formData.copy(potency = it)) },
-                    placeholder = "e.g. 200C / 1M / LM 1",
-                    testTag = "input_potency",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "DOSE",
-                    value = formData.dose,
-                    onValueChange = { onUpdateForm(formData.copy(dose = it)) },
-                    placeholder = "e.g. 4 pills / 2 drops in water",
-                    testTag = "input_dose",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PrescriptionRelRow(
+    title: String,
+    items: List<String>,
+    tint: Color,
+    onTap: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(text = title, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = tint)
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            items.forEach { abbr ->
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(0.8.dp, tint.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
+                        .clickable { onTap(abbr) },
+                    color = tint.copy(alpha = 0.1f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = abbr.uppercase(),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tint,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        maxLines = 1
+                    )
+                }
             }
-
-            ClinicalTextField(
-                label = "REPETITION",
-                value = formData.repetition,
-                onValueChange = { onUpdateForm(formData.copy(repetition = it)) },
-                placeholder = "e.g. Stat single dose / Every 4 hours for 2 days / Weekly once",
-                testTag = "input_repetition",
-                isDark = isDark
-            )
-
-            ClinicalTextField(
-                label = "CLINICAL INSTRUCTIONS & DIETARY REGIMEN",
-                value = formData.instructions,
-                onValueChange = { onUpdateForm(formData.copy(instructions = it)) },
-                placeholder = "Avoid strong coffee, camphor, raw onion; Clean mouth before dose; Report if aggravation occurs...",
-                minLines = 3,
-                testTag = "input_instructions",
-                isDark = isDark
-            )
         }
     }
 }
@@ -3871,7 +4178,7 @@ fun ManagementStep(
     isDark: Boolean
 ) {
     GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             ClinicalTextField(
                 label = "Management (Advices, diet & auxiliary measures) *",
                 value = formData.managementAdvices,
@@ -3886,54 +4193,429 @@ fun ManagementStep(
 }
 
 // -------------------------------------------------------------------------------------------------
-// Follow Up Step
+// Follow Up Step (Kent's 12 Observations + Second Prescription Guide + Visit Timeline)
 // -------------------------------------------------------------------------------------------------
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun FollowUpStep(
     formData: ClinicalFormData,
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ClinicalTextField(
-                label = "Scheduled follow-up date",
-                value = formData.followUpDate,
-                onValueChange = { onUpdateForm(formData.copy(followUpDate = it)) },
-                placeholder = "e.g. In 7 days / In 14 days / In 1 month",
-                testTag = "input_follow_up_date",
-                isDark = isDark
-            )
+    val textColor = if (isDark) CreamIvoryText else DarkBrownText
+    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
+    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
-            ClinicalTextField(
-                label = "Current symptoms at follow-up",
-                value = formData.followUpCurrentSymptoms,
-                onValueChange = { onUpdateForm(formData.copy(followUpCurrentSymptoms = it)) },
-                placeholder = "Record status of presenting symptoms, new complaints, or sensations...",
-                minLines = 3,
-                testTag = "input_follow_up_symptoms",
-                isDark = isDark
-            )
+    val fmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
+    var draftVisitDate by remember { mutableStateOf(fmt.format(Date())) }
+    var draftVisitSymptoms by remember { mutableStateOf("") }
+    var draftObservationId by remember { mutableIntStateOf(0) }
+    var draftAction by remember { mutableStateOf("") }
+    var draftRemedy by remember { mutableStateOf("") }
+    var draftPotency by remember { mutableStateOf("") }
+    var showKentPicker by remember { mutableStateOf(false) }
 
-            ClinicalTextField(
-                label = "Improvement status (Hahnemannian prognosis & Hering's law)",
-                value = formData.followUpImprovementStatus,
-                onValueChange = { onUpdateForm(formData.copy(followUpImprovementStatus = it)) },
-                placeholder = "Assess improvement: General well-being, energy, sleep, appetite; Direction of cure (from above downwards, within outwards, more important to less important organs); Homeopathic aggravation vs disease aggravation...",
-                minLines = 3,
-                testTag = "input_follow_up_status",
-                isDark = isDark
-            )
+    val previousRemedy = remember(formData.followUpVisits, formData.prescribedRemedy) {
+        formData.followUpVisits.lastOrNull { it.remedy.isNotBlank() }?.remedy
+            ?: formData.prescribedRemedy
+    }
+    val draftInimicalAlert = remember(draftRemedy, previousRemedy) {
+        if (draftRemedy.isNotBlank() && previousRemedy.isNotBlank()) {
+            RemedyRelationshipRepository.checkInimicalConflict(previousRemedy, draftRemedy).second
+        } else null
+    }
+    val selectedObs = remember(draftObservationId) {
+        KentObservationsCatalog.getById(draftObservationId)
+    }
 
-            ClinicalTextField(
-                label = "Next prescription (Placebo / Repeat / Second similimum)",
-                value = formData.followUpNextPrescription,
-                onValueChange = { onUpdateForm(formData.copy(followUpNextPrescription = it)) },
-                placeholder = "e.g. Placebo / Sac Lac 30 daily morning; Wait and watch; Or repeat remedy in water potencies if improvement ceases...",
-                minLines = 3,
-                testTag = "input_follow_up_next_rx",
-                isDark = isDark
-            )
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // 1. Add Follow-Up Visit + Kent's 12 Observations Card
+        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Follow-up visit & Kent's 12 observations",
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
+                        color = accentTerracotta,
+                        modifier = Modifier.weight(1f)
+                    )
+                    Text(
+                        text = "${formData.followUpVisits.size} visit(s)",
+                        fontSize = 11.5.sp,
+                        color = subtextColor
+                    )
+                }
+
+                // Quick date chips
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("Today" to 0, "+7 days" to 7, "+14 days" to 14, "+1 month" to 30).forEach { (lbl, days) ->
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(0.8.dp, borderColor, RoundedCornerShape(8.dp))
+                                .clickable {
+                                    val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, days) }
+                                    draftVisitDate = fmt.format(cal.time)
+                                },
+                            color = pillBg,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = lbl,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = textColor,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+
+                ClinicalTextField(
+                    label = "Visit date",
+                    value = draftVisitDate,
+                    onValueChange = { draftVisitDate = it },
+                    placeholder = "e.g. 12 Dec 2026",
+                    isDark = isDark
+                )
+
+                ClinicalTextField(
+                    label = "Symptom reaction since last prescription",
+                    value = draftVisitSymptoms,
+                    onValueChange = { draftVisitSymptoms = it },
+                    placeholder = "e.g. Joint pain worsened briefly on day 1, now 70% better and sleeping deeply.",
+                    minLines = 2,
+                    isDark = isDark
+                )
+
+                // Kent's 12 Observations Picker Toggle
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(0.8.dp, if (draftObservationId > 0) accentSage else borderColor, RoundedCornerShape(10.dp))
+                        .clickable { showKentPicker = !showKentPicker },
+                    color = if (draftObservationId > 0) accentSage.copy(alpha = 0.1f) else pillBg,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = if (selectedObs != null) {
+                                    "Kent #${selectedObs.id}: ${selectedObs.title}"
+                                } else {
+                                    "Select Kent's observation (1–12)"
+                                },
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (selectedObs != null) accentSage else textColor
+                            )
+                            Text(
+                                text = selectedObs?.let { "${it.prognosis} · ${it.secondPrescriptionAction}" }
+                                    ?: "Evaluates reaction to guide 2nd prescription",
+                                fontSize = 11.5.sp,
+                                color = subtextColor
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showKentPicker) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                            contentDescription = null,
+                            tint = subtextColor
+                        )
+                    }
+                }
+
+                AnimatedVisibility(visible = showKentPicker) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(0.8.dp, borderColor, RoundedCornerShape(10.dp))
+                            .padding(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        KentObservationsCatalog.observations.forEach { obs ->
+                            val isChosen = draftObservationId == obs.id
+                            Surface(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(0.8.dp, if (isChosen) accentSage else borderColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        draftObservationId = obs.id
+                                        draftAction = obs.secondPrescriptionAction
+                                        showKentPicker = false
+                                    },
+                                color = if (isChosen) accentSage.copy(alpha = 0.14f) else Color.Transparent,
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                    Text(
+                                        text = "${obs.id}. ${obs.title}",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isChosen) accentSage else textColor
+                                    )
+                                    Text(
+                                        text = "${obs.prognosis} -> ${obs.secondPrescriptionAction}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = accentTerracotta
+                                    )
+                                    Text(
+                                        text = obs.clinicalGuidance,
+                                        fontSize = 11.sp,
+                                        color = subtextColor
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (selectedObs != null) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .border(0.8.dp, accentSage.copy(alpha = 0.4f), RoundedCornerShape(10.dp)),
+                        color = accentSage.copy(alpha = 0.08f)
+                    ) {
+                        Text(
+                            text = "Guidance: ${selectedObs.clinicalGuidance}",
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            color = textColor,
+                            modifier = Modifier.padding(10.dp)
+                        )
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    ClinicalTextField(
+                        label = "Second Rx / Action",
+                        value = draftAction,
+                        onValueChange = { draftAction = it },
+                        placeholder = "Sac Lac / Repeat / Remedy",
+                        isDark = isDark,
+                        modifier = Modifier.weight(1.3f)
+                    )
+                    ClinicalTextField(
+                        label = "Remedy (if changed)",
+                        value = draftRemedy,
+                        onValueChange = { draftRemedy = it },
+                        placeholder = "e.g. Calc / Sac Lac",
+                        isDark = isDark,
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+
+                if (draftInimicalAlert != null) {
+                    val warnColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(0.8.dp, warnColor, RoundedCornerShape(8.dp)),
+                        color = warnColor.copy(alpha = 0.12f)
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(Icons.Default.Warning, contentDescription = null, tint = warnColor, modifier = Modifier.size(16.dp))
+                            Text(text = draftInimicalAlert, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = warnColor)
+                        }
+                    }
+                }
+
+                Button(
+                    onClick = {
+                        val newVisit = FollowUpVisitItem(
+                            date = draftVisitDate.trim().ifBlank { fmt.format(Date()) },
+                            symptoms = draftVisitSymptoms.trim(),
+                            kentObservationId = draftObservationId,
+                            improvementStatus = selectedObs?.prognosis.orEmpty(),
+                            secondPrescriptionAction = draftAction.trim(),
+                            remedy = draftRemedy.trim().uppercase(),
+                            potency = draftPotency.trim()
+                        )
+                        val updatedVisits = formData.followUpVisits + newVisit
+                        onUpdateForm(
+                            formData.copy(
+                                followUpVisits = updatedVisits,
+                                followUpDate = newVisit.date,
+                                followUpCurrentSymptoms = newVisit.symptoms.ifBlank { formData.followUpCurrentSymptoms },
+                                followUpImprovementStatus = selectedObs?.let { "Kent #${it.id}: ${it.title} (${it.prognosis})" }
+                                    ?: formData.followUpImprovementStatus,
+                                followUpNextPrescription = buildString {
+                                    if (newVisit.secondPrescriptionAction.isNotBlank()) append(newVisit.secondPrescriptionAction)
+                                    if (newVisit.remedy.isNotBlank()) {
+                                        if (isNotEmpty()) append(" — ")
+                                        append(newVisit.remedy)
+                                    }
+                                }.ifBlank { formData.followUpNextPrescription }
+                            )
+                        )
+                        draftVisitSymptoms = ""
+                        draftObservationId = 0
+                        draftAction = ""
+                        draftRemedy = ""
+                        draftPotency = ""
+                    },
+                    enabled = draftVisitSymptoms.isNotBlank() || draftObservationId > 0 || draftAction.isNotBlank() || draftRemedy.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = accentTerracotta),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 44.dp)
+                        .testTag("btn_add_followup_visit")
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Record Visit to Timeline", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                }
+            }
+        }
+
+        // 2. Chronological Visit Timeline
+        if (formData.followUpVisits.isNotEmpty()) {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Follow-up visit timeline",
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.5.sp,
+                        color = accentSage
+                    )
+
+                    formData.followUpVisits.forEachIndexed { idx, visit ->
+                        val obs = KentObservationsCatalog.getById(visit.kentObservationId)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(0.8.dp, borderColor, RoundedCornerShape(10.dp)),
+                            color = pillBg,
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = "Visit #${idx + 1} · ${visit.date.ifBlank { "Scheduled" }}",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = textColor,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    IconButton(
+                                        onClick = {
+                                            val remaining = formData.followUpVisits.filterNot { it.id == visit.id }
+                                            onUpdateForm(formData.copy(followUpVisits = remaining))
+                                        },
+                                        modifier = Modifier.size(26.dp)
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = "Remove visit", tint = subtextColor, modifier = Modifier.size(15.dp))
+                                    }
+                                }
+                                if (obs != null) {
+                                    Text(
+                                        text = "Kent #${obs.id}: ${obs.title} (${obs.prognosis})",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = accentSage
+                                    )
+                                }
+                                if (visit.symptoms.isNotBlank()) {
+                                    Text(text = visit.symptoms, fontSize = 12.sp, color = textColor)
+                                }
+                                if (visit.secondPrescriptionAction.isNotBlank() || visit.remedy.isNotBlank()) {
+                                    Text(
+                                        text = "Plan: ${visit.secondPrescriptionAction} ${visit.remedy}".trim(),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentTerracotta
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 3. Summary Notes Card (Preserves compatibility with direct proforma notes)
+        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Overall follow-up summary",
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.5.sp,
+                    color = subtextColor
+                )
+
+                ClinicalTextField(
+                    label = "Scheduled follow-up date",
+                    value = formData.followUpDate,
+                    onValueChange = { onUpdateForm(formData.copy(followUpDate = it)) },
+                    placeholder = "e.g. In 7 days / In 14 days / In 1 month",
+                    testTag = "input_follow_up_date",
+                    isDark = isDark
+                )
+
+                ClinicalTextField(
+                    label = "Current symptoms at follow-up",
+                    value = formData.followUpCurrentSymptoms,
+                    onValueChange = { onUpdateForm(formData.copy(followUpCurrentSymptoms = it)) },
+                    placeholder = "Record status of presenting symptoms, new complaints, or sensations...",
+                    minLines = 3,
+                    testTag = "input_follow_up_symptoms",
+                    isDark = isDark
+                )
+
+                ClinicalTextField(
+                    label = "Improvement status (Hering's law)",
+                    value = formData.followUpImprovementStatus,
+                    onValueChange = { onUpdateForm(formData.copy(followUpImprovementStatus = it)) },
+                    placeholder = "General well-being, energy, sleep, direction of cure (above downward, within outward).",
+                    minLines = 2,
+                    testTag = "input_follow_up_status",
+                    isDark = isDark
+                )
+
+                ClinicalTextField(
+                    label = "Next prescription (Placebo / Repeat / Complementary)",
+                    value = formData.followUpNextPrescription,
+                    onValueChange = { onUpdateForm(formData.copy(followUpNextPrescription = it)) },
+                    placeholder = "e.g. Sac Lac / Wait and watch; or repeat potency when improvement ceases.",
+                    minLines = 2,
+                    testTag = "input_follow_up_next_rx",
+                    isDark = isDark
+                )
+            }
         }
     }
 }

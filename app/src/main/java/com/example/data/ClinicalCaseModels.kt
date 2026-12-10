@@ -45,6 +45,45 @@ data class SymptomEvaluationItem(
     }
 }
 
+data class FollowUpVisitItem(
+    val id: String = java.util.UUID.randomUUID().toString(),
+    val date: String = "",
+    val symptoms: String = "",
+    val kentObservationId: Int = 0, // 0 = unset, 1..12 = Kent's 12 Observations
+    val improvementStatus: String = "",
+    val secondPrescriptionAction: String = "",
+    val remedy: String = "",
+    val potency: String = "",
+    val notes: String = ""
+)
+
+data class KentObservationInfo(
+    val id: Int,
+    val title: String,
+    val prognosis: String,
+    val secondPrescriptionAction: String,
+    val clinicalGuidance: String
+)
+
+object KentObservationsCatalog {
+    val observations: List<KentObservationInfo> = listOf(
+        KentObservationInfo(1, "Prolonged aggravation then steady decline", "Grave / Poor", "Antidote immediately", "Tissue pathology too deep or wrong potency too high; antidote and step down."),
+        KentObservationInfo(2, "Long aggravation with slow final improvement", "Guarded / Slow recovery", "Wait & Watch", "Vitality is low and reacting slowly; do NOT repeat or disturb the healing reaction."),
+        KentObservationInfo(3, "Quick, short, strong aggravation then rapid improvement", "Ideal / Excellent", "Wait & Watch (Sac Lac)", "Classic sign of an exact constitutional similimum with strong vitality; let remedy work."),
+        KentObservationInfo(4, "Amelioration without any aggravation", "Favorable (Exact potency match)", "Wait & Watch", "Potency matched susceptibility cleanly, especially in functional or acute cases."),
+        KentObservationInfo(5, "Amelioration comes first, followed by late aggravation", "Unfavorable", "Re-evaluate / New Similimum", "Case is either incurable (palliative relief only) or remedy was only partially similar."),
+        KentObservationInfo(6, "Too short relief of symptoms", "Partial similimum or antidoting", "Check obstacles or change remedy", "Search for coffee/camphor antidotes or an acute miasm blocking cure; re-take totality."),
+        KentObservationInfo(7, "Full duration relief of symptoms without structural cure", "Palliative (End-organ limits)", "Wait & Watch / Careful support", "Patient reaches structural ceiling; maintain comfort without over-medicating."),
+        KentObservationInfo(8, "Every proving / patient proves every remedy", "Oversensitive idiosyncrasy", "Wait & Watch / Step down potency", "Patient has extreme nervous susceptibility; prefer low/LM liquid potencies or Sac Lac."),
+        KentObservationInfo(9, "Action of medicine upon provers", "Remedy testing reaction", "Note proving symptoms", "New medicinal symptoms appear without underlying clinical gain; discontinue repetition."),
+        KentObservationInfo(10, "New symptoms appearing after the remedy", "Wrong direction (Not similar)", "Re-case-take / Antidote", "New symptoms indicate wrong remedy unless they are old forgotten symptoms returning."),
+        KentObservationInfo(11, "Old symptoms reappearing in reverse order", "Hering's Law of Cure", "Wait & Watch (Sac Lac)", "True curative process (within outward, above downward); NEVER interrupt or repeat!"),
+        KentObservationInfo(12, "Symptoms take wrong direction (outward to inward)", "Dangerous / Metastasis", "Antidote immediately", "Vital organs threatened (e.g., skin cleared, asthma/heart started); antidote right away.")
+    )
+
+    fun getById(id: Int): KentObservationInfo? = observations.firstOrNull { it.id == id }
+}
+
 // -------------------------------------------------------------------------------------------------
 // Complete High-Level Clinical State for Acute & Chronic
 // -------------------------------------------------------------------------------------------------
@@ -185,7 +224,8 @@ data class ClinicalFormData(
     val followUpDate: String = "",
     val followUpCurrentSymptoms: String = "",
     val followUpImprovementStatus: String = "",
-    val followUpNextPrescription: String = ""
+    val followUpNextPrescription: String = "",
+    val followUpVisits: List<FollowUpVisitItem> = emptyList()
 ) {
     fun toCaseEntity(base: CaseEntity): CaseEntity {
         // Build JSON representation for extended / table structures
@@ -323,12 +363,28 @@ data class ClinicalFormData(
             put("repertoryType", repertoryType)
         }
 
+        val visitsArray = JSONArray()
+        for (v in followUpVisits) {
+            visitsArray.put(JSONObject().apply {
+                put("id", v.id)
+                put("date", v.date)
+                put("symptoms", v.symptoms)
+                put("obsId", v.kentObservationId)
+                put("status", v.improvementStatus)
+                put("action", v.secondPrescriptionAction)
+                put("remedy", v.remedy)
+                put("potency", v.potency)
+                put("notes", v.notes)
+            })
+        }
+
         val followUpJson = JSONObject().apply {
             put("date", followUpDate)
             put("symptoms", followUpCurrentSymptoms)
             put("status", followUpImprovementStatus)
             put("nextRx", followUpNextPrescription)
             put("advice", managementAdvices)
+            put("visits", visitsArray)
         }
 
         val hpiCombined = if (base.caseType == "ACUTE") {
@@ -726,6 +782,7 @@ data class ClinicalFormData(
             var followUpImprovementStatus = ""
             var followUpNextPrescription = ""
             var managementAdvices = ""
+            val followUpVisits = mutableListOf<FollowUpVisitItem>()
             if (caseEntity.followUpNotes.startsWith("{")) {
                 try {
                     val obj = JSONObject(caseEntity.followUpNotes)
@@ -733,6 +790,25 @@ data class ClinicalFormData(
                     followUpImprovementStatus = obj.optString("status", "")
                     followUpNextPrescription = obj.optString("nextRx", "")
                     managementAdvices = obj.optString("advice", "")
+                    val vArr = obj.optJSONArray("visits")
+                    if (vArr != null) {
+                        for (i in 0 until vArr.length()) {
+                            val vo = vArr.getJSONObject(i)
+                            followUpVisits.add(
+                                FollowUpVisitItem(
+                                    id = vo.optString("id", java.util.UUID.randomUUID().toString()),
+                                    date = vo.optString("date", ""),
+                                    symptoms = vo.optString("symptoms", ""),
+                                    kentObservationId = vo.optInt("obsId", 0),
+                                    improvementStatus = vo.optString("status", ""),
+                                    secondPrescriptionAction = vo.optString("action", ""),
+                                    remedy = vo.optString("remedy", ""),
+                                    potency = vo.optString("potency", ""),
+                                    notes = vo.optString("notes", "")
+                                )
+                            )
+                        }
+                    }
                 } catch (_: Exception) {}
             } else {
                 followUpCurrentSymptoms = caseEntity.followUpNotes
@@ -835,7 +911,8 @@ data class ClinicalFormData(
                 followUpDate = caseEntity.followUpDate,
                 followUpCurrentSymptoms = followUpCurrentSymptoms,
                 followUpImprovementStatus = followUpImprovementStatus,
-                followUpNextPrescription = followUpNextPrescription
+                followUpNextPrescription = followUpNextPrescription,
+                followUpVisits = followUpVisits
             )
         }
 

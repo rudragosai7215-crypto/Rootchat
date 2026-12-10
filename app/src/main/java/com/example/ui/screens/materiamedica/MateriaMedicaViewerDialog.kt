@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FilterList
@@ -68,6 +69,8 @@ import com.example.data.MateriaMedicaEntity
 import com.example.data.MateriaMedicaRepository
 import com.example.data.OorepMateriaMedicaImporter
 import com.example.data.RemedyNameEntity
+import com.example.data.RemedyRelationshipRepository
+import com.example.data.RemedyRelationshipSet
 import com.example.data.SelectedRubric
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvoryText
@@ -82,6 +85,8 @@ import com.example.ui.theme.LightBgBase
 import com.example.ui.theme.LightGlassBorder
 import com.example.ui.theme.LightGlassSurface
 import com.example.ui.theme.LightGlassSurfaceVariant
+import com.example.ui.theme.SageGreenLight
+import com.example.ui.theme.SageGreenPrimary
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
 import kotlinx.coroutines.launch
@@ -115,8 +120,13 @@ fun MateriaMedicaViewerDialog(
     val surfaceBg = if (isDark) DarkBgBase else LightBgBase
     val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
 
+    var activeAbbrev by remember(remedyAbbreviation) { mutableStateOf(remedyAbbreviation) }
+    var activeInitialFullName by remember(remedyAbbreviation, initialFullName) { mutableStateOf(initialFullName) }
+    var navHistory by remember(remedyAbbreviation) { mutableStateOf<List<Pair<String, String?>>>(emptyList()) }
+
     var sections by remember { mutableStateOf<List<MateriaMedicaEntity>>(emptyList()) }
     var remedyDetails by remember { mutableStateOf<RemedyNameEntity?>(null) }
+    var relationships by remember { mutableStateOf<RemedyRelationshipSet?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var selectedSectionFilter by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember { mutableStateOf("") }
@@ -127,18 +137,20 @@ fun MateriaMedicaViewerDialog(
         MateriaMedicaHighlightUtils.extractCaseTerms(selectedRubrics, caseEntity)
     }
 
-    // Load remedy sections from repository
-    LaunchedEffect(remedyAbbreviation) {
+    // Load remedy sections & clinical relationships from repository
+    LaunchedEffect(activeAbbrev) {
         isLoading = true
-        val details = materiaMedicaRepository.getRemedyDetails(remedyAbbreviation)
+        selectedSectionFilter = null
+        val details = materiaMedicaRepository.getRemedyDetails(activeAbbrev)
         remedyDetails = details
 
-        val loaded = materiaMedicaRepository.getSectionsForRemedySync(remedyAbbreviation)
+        val loaded = materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev)
         sections = loaded
+        relationships = RemedyRelationshipRepository.getRelationshipsForRemedy(activeAbbrev, materiaMedicaRepository)
         isLoading = false
     }
 
-    val remedyDisplayName = remedyDetails?.fullName ?: initialFullName ?: remedyAbbreviation.uppercase()
+    val remedyDisplayName = remedyDetails?.fullName ?: activeInitialFullName ?: activeAbbrev.uppercase()
     val remedyCommonName = remedyDetails?.commonName?.takeIf { it.isNotBlank() }
 
     // Calculate highlighted results across all sections with prioritized exact and word matches
@@ -213,23 +225,43 @@ fun MateriaMedicaViewerDialog(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
-                        Surface(
-                            shape = RoundedCornerShape(10.dp),
-                            color = if (isDark) TerracottaLight else TerracottaPrimary,
-                            modifier = Modifier.size(38.dp)
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
+                        if (navHistory.isNotEmpty()) {
+                            IconButton(
+                                onClick = {
+                                    val prev = navHistory.last()
+                                    navHistory = navHistory.dropLast(1)
+                                    activeAbbrev = prev.first
+                                    activeInitialFullName = prev.second
+                                },
+                                modifier = Modifier.size(34.dp)
+                            ) {
                                 Icon(
-                                    imageVector = Icons.Filled.AutoStories,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(20.dp)
+                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                    contentDescription = "Back to previous remedy",
+                                    tint = textColor,
+                                    modifier = Modifier.size(18.dp)
                                 )
                             }
+                        } else {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = if (isDark) TerracottaLight else TerracottaPrimary,
+                                modifier = Modifier.size(38.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Filled.AutoStories,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                            }
                         }
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -238,22 +270,26 @@ fun MateriaMedicaViewerDialog(
                                     text = remedyDisplayName,
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.Bold,
-                                    fontSize = 20.sp,
+                                    fontSize = 18.5.sp,
                                     letterSpacing = (-0.25).sp,
-                                    color = textColor
+                                    color = textColor,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
                                 )
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(4.dp))
                                         .background(if (isDark) Color(0x33B5502F) else Color(0x18B5502F))
-                                        .border(1.dp, if (isDark) TerracottaLight else TerracottaPrimary, RoundedCornerShape(4.dp))
+                                        .border(0.8.dp, if (isDark) TerracottaLight else TerracottaPrimary, RoundedCornerShape(4.dp))
                                         .padding(horizontal = 5.dp, vertical = 1.dp)
                                 ) {
                                     Text(
-                                        text = remedyAbbreviation.uppercase(),
+                                        text = activeAbbrev.uppercase(),
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isDark) TerracottaLight else TerracottaPrimary
+                                        color = if (isDark) TerracottaLight else TerracottaPrimary,
+                                        maxLines = 1
                                     )
                                 }
                             }
@@ -546,6 +582,90 @@ fun MateriaMedicaViewerDialog(
                             .weight(1f),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
+                        val activeRels = relationships
+                        if (activeRels != null && !activeRels.isEmpty && selectedSectionFilter == null && searchQuery.isBlank()) {
+                            item {
+                                Surface(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(12.dp))
+                                        .border(0.8.dp, tableBorderColor, RoundedCornerShape(12.dp)),
+                                    color = cardBg
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = "Clinical relationships",
+                                                fontFamily = InterFontFamily,
+                                                fontWeight = FontWeight.SemiBold,
+                                                fontSize = 13.5.sp,
+                                                color = if (isDark) TerracottaLight else TerracottaPrimary
+                                            )
+                                            Text(
+                                                text = "Tap any remedy to open",
+                                                fontSize = 11.sp,
+                                                color = subtextColor
+                                            )
+                                        }
+
+                                        fun openRelated(targetAbbr: String) {
+                                            navHistory = navHistory + (activeAbbrev to remedyDisplayName)
+                                            activeAbbrev = targetAbbr
+                                            activeInitialFullName = null
+                                        }
+
+                                        if (activeRels.complementary.isNotEmpty()) {
+                                            RelationshipPillGroup(
+                                                title = "Complementary",
+                                                remedies = activeRels.complementary,
+                                                tintColor = if (isDark) SageGreenLight else SageGreenPrimary,
+                                                onTapRemedy = ::openRelated
+                                            )
+                                        }
+                                        if (activeRels.followsWell.isNotEmpty()) {
+                                            RelationshipPillGroup(
+                                                title = "Follows well",
+                                                remedies = activeRels.followsWell,
+                                                tintColor = if (isDark) TerracottaLight else TerracottaPrimary,
+                                                onTapRemedy = ::openRelated
+                                            )
+                                        }
+                                        if (activeRels.antidotes.isNotEmpty()) {
+                                            RelationshipPillGroup(
+                                                title = "Antidotes",
+                                                remedies = activeRels.antidotes,
+                                                tintColor = if (isDark) Color(0xFFFFB74D) else Color(0xFFB76E00),
+                                                onTapRemedy = ::openRelated
+                                            )
+                                        }
+                                        if (activeRels.inimical.isNotEmpty()) {
+                                            RelationshipPillGroup(
+                                                title = "Inimical (Avoid sequence)",
+                                                remedies = activeRels.inimical,
+                                                tintColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828),
+                                                onTapRemedy = ::openRelated
+                                            )
+                                        }
+                                        if (activeRels.compare.isNotEmpty()) {
+                                            RelationshipPillGroup(
+                                                title = "Compare",
+                                                remedies = activeRels.compare,
+                                                tintColor = subtextColor,
+                                                onTapRemedy = ::openRelated
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
                         items(filteredSections, key = { it.id }) { sec ->
                             val highlightRes = sectionHighlightResults[sec.id] ?: MateriaMedicaHighlightUtils.highlightMatches(
                                 text = sec.symptomText,
@@ -689,5 +809,47 @@ private fun SectionChip(
             color = contentColor,
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
         )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun RelationshipPillGroup(
+    title: String,
+    remedies: List<String>,
+    tintColor: Color,
+    onTapRemedy: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Text(
+            text = title,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = tintColor
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            remedies.forEach { abbr ->
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(0.8.dp, tintColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
+                        .clickable { onTapRemedy(abbr) },
+                    color = tintColor.copy(alpha = 0.12f),
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = abbr.uppercase(),
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = tintColor,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
     }
 }

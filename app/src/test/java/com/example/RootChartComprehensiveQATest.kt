@@ -461,6 +461,41 @@ class RootChartComprehensiveQATest {
     }
 
     @Test
+    fun testAiRubricSuggesterWordBoundaryMultiOrganAndRanking() = runBlocking {
+        val ai = AiRubricSuggester(repertoryRepo)
+
+        // 1. Word-boundary guard: "Tearing pain in knee" contains "ear", MUST route to EXTREMITIES, not EAR
+        val kneeChapters = ai.getTargetChaptersForCategory("Physical Particular", "Tearing pain in knee")
+        assertTrue("Expected EXTREMITIES for knee pain, got $kneeChapters", kneeChapters.contains("EXTREMITIES"))
+        assertFalse("Substring 'ear' in 'tearing' must NOT pull EAR", kneeChapters.contains("EAR"))
+
+        // 2. Multi-organ union guardrail: "Headache extending to eye" allows both HEAD & EYE
+        val headEyeCheck = ai.verifyCandidateClinicalMatchLocal(
+            symptomText = "Headache extending to eye",
+            category = "Physical Particular",
+            rubric = RubricEntity(id = 1L, chapter = "HEAD", rubricText = "pain, pulsating", remediesJson = "{}")
+        )
+        assertTrue("Multi-organ symptom must accept HEAD rubric: ${headEyeCheck.second}", headEyeCheck.first)
+
+        // 3. Modality confidence ranking: agg. beats amel. when symptom says "worse"
+        val aggScore = ai.calculateDynamicConfidence(
+            symptomText = "Headache worse in sun",
+            rubric = RubricEntity(id = 2L, chapter = "HEAD", rubricText = "pain, sun, agg.", remediesJson = "{}"),
+            rank = 1,
+            relevanceGrade = "High Relevance",
+            expectedChapters = listOf("HEAD")
+        )
+        val amelScore = ai.calculateDynamicConfidence(
+            symptomText = "Headache worse in sun",
+            rubric = RubricEntity(id = 3L, chapter = "HEAD", rubricText = "pain, drawing, heat of sun amel.", remediesJson = "{}"),
+            rank = 1,
+            relevanceGrade = "High Relevance",
+            expectedChapters = listOf("HEAD")
+        )
+        assertTrue("Worse/agg. rubric ($aggScore) must rank higher than amel. ($amelScore)", aggScore > amelScore)
+    }
+
+    @Test
     fun testWeightedEliminatingAndCoverageSorting() = runBlocking {
         val rMental = SelectedRubric(
             id = 201L,

@@ -722,7 +722,7 @@ private fun RenderAcuteStep(
         15 -> TotalityOfSymptomsStep(formData, onUpdateForm, selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, isDark)
         16 -> RepertorySelectionStep(formData, onUpdateForm, repertoryRepository, rubricCount, remedyCount, onNavigateNext, isDark)
         17 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity, repertoryType = formData.repertoryType, formData = formData, onUpdateRubric = onUpdateRubric, sortByCoverage = sortByCoverage, onToggleSortByCoverage = onToggleSortByCoverage)
-        18 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = true)
+        18 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = true, materiaMedicaRepository = materiaMedicaRepository)
         19 -> ManagementStep(formData, onUpdateForm, isDark)
         20 -> FollowUpStep(formData, onUpdateForm, isDark)
     }
@@ -776,7 +776,7 @@ private fun RenderChronicStep(
         21 -> TotalityOfSymptomsStep(formData, onUpdateForm, selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, isDark)
         22 -> RepertorySelectionStep(formData, onUpdateForm, repertoryRepository, rubricCount, remedyCount, onNavigateNext, isDark)
         23 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity, repertoryType = formData.repertoryType, formData = formData, onUpdateRubric = onUpdateRubric, sortByCoverage = sortByCoverage, onToggleSortByCoverage = onToggleSortByCoverage)
-        24 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = false)
+        24 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = false, materiaMedicaRepository = materiaMedicaRepository)
         25 -> ManagementStep(formData, onUpdateForm, isDark)
         26 -> FollowUpStep(formData, onUpdateForm, isDark)
     }

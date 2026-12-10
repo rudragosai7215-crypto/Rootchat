@@ -13,6 +13,11 @@ import kotlinx.coroutines.withTimeout
 import org.json.JSONArray
 import org.json.JSONObject
 
+enum class AiSourceMode(val label: String) {
+    CLOUD_GEMINI("Cloud AI"),
+    OFFLINE_ENGINE("Offline Matcher")
+}
+
 /**
  * Data model for a database-verified rubric candidate suggested for a specific totality symptom.
  */
@@ -51,12 +56,15 @@ data class SymptomRubricGroup(
     val category: String = "",
     val normalizedEnglish: String = "",
     val clarifyingQuestion: String? = null,
-    val clarificationOptions: List<ClarificationOption> = emptyList()
+    val clarificationOptions: List<ClarificationOption> = emptyList(),
+    val aiSourceMode: AiSourceMode = AiSourceMode.OFFLINE_ENGINE,
+    val activeChapters: List<String> = emptyList()
 )
 
 /**
- * Service for generating AI-interpreted and Room-database-verified rubric candidates
- * strictly adhering to Section A (According to Totality of Symptoms).
+ * Service for generating AI-interpreted and Room-database-verified rubric candidates.
+ * Uses a single batched Gemini 2.5 Flash request for whole-case totality context, with a
+ * comprehensive 150+ concept Kent-grammar offline clinical matcher as seamless fallback.
  */
 class AiRubricSuggester(
     private val repertoryRepository: RepertoryRepository
@@ -76,6 +84,19 @@ class AiRubricSuggester(
     }
 
     /**
+     * Checks whole-word / prefix-stem presence cleanly so substrings like "ear"
+     * never falsely trigger on unrelated words like "fear", "tearing", "heart", or "early".
+     */
+    private fun containsWord(textLower: String, keywordLower: String): Boolean {
+        if (keywordLower.isBlank()) return false
+        return if (keywordLower.contains(" ")) {
+            Regex("\\b${Regex.escape(keywordLower)}\\b").containsMatchIn(textLower)
+        } else {
+            Regex("\\b${Regex.escape(keywordLower)}(?:s|es|ed|ing)?\\b").containsMatchIn(textLower)
+        }
+    }
+
+    /**
      * Cleans symptom text by removing trailing clinical ratings (+, ++, +++)
      * and category tags like "(Physical General, Common)" to ensure clean presentation.
      */
@@ -90,7 +111,6 @@ class AiRubricSuggester(
 
     /**
      * Extracts individual discrete symptoms from the totality records without duplicates.
-     * Prevents symptoms from appearing twice when totality synthesis notes also exist.
      */
     fun extractTotalitySymptomItems(formData: ClinicalFormData): List<TotalitySymptomItem> {
         val items = mutableListOf<TotalitySymptomItem>()
@@ -110,14 +130,14 @@ class AiRubricSuggester(
             }
         }
 
-        // 1. From Symptom Evaluation List (highest clinical priority from Step 16)
+        // 1. From Symptom Evaluation List (highest clinical priority)
         if (formData.symptomEvaluationList.isNotEmpty()) {
             for (item in formData.symptomEvaluationList) {
                 addIfUnique(item.symptomText, item.type, item.grade, item.frequency)
             }
         }
 
-        // 2. From Symptom Analysis List (from Step 15) ONLY if evaluation list is empty
+        // 2. From Symptom Analysis List ONLY if evaluation list is empty
         if (items.isEmpty() && formData.symptomAnalysisList.isNotEmpty()) {
             for (item in formData.symptomAnalysisList) {
                 addIfUnique(item.symptomText, item.type, "+", item.frequency)
@@ -138,90 +158,87 @@ class AiRubricSuggester(
             }
         }
 
-        return items.take(10) // Limit to top 10 totality symptoms to preserve UI density
+        return items.take(10)
     }
 
-    /**
-     * Extracts individual, discrete symptoms from the case's saved totality records.
-     * Guaranteed to return each symptom only once without duplicates or repeated annotations.
-     */
     fun extractTotalitySymptoms(formData: ClinicalFormData): List<String> {
         return extractTotalitySymptomItems(formData).map { it.symptomText }
     }
 
     /**
-     * Identifies whether a symptom expression is a mental/emotional trait or disposition.
+     * Identifies whether a symptom expression is a mental/emotional trait or disposition
+     * using word-boundary safe matching.
      */
     fun isMentalSymptom(text: String): Boolean {
-        val mentalKeywords = setOf(
-            "mind", "anxiety", "fear", "restless", "restlessness", "delusion", "irritab", "anger",
-            "weeping", "cry", "consolation", "sad", "sadness", "depress", "obstinate", "headstrong",
-            "stubborn", "memory", "confusion", "jealous", "suspicious", "timid", "shy", "fright",
+        val mentalWords = listOf(
+            "mind", "anxiety", "anxious", "fear", "fears", "restless", "restlessness", "delusion",
+            "irritable", "irritability", "anger", "angry", "weeping", "weep", "crying", "consolation",
+            "sad", "sadness", "depressed", "depression", "obstinate", "headstrong", "stubborn",
+            "memory", "confusion", "jealous", "jealousy", "suspicious", "timid", "shy", "fright",
             "grief", "despair", "indifference", "apathy", "mania", "hysteria", "rage", "loquacity",
-            "talkative", "hurry", "impatient", "suicidal", "cheerful", "laugh", "laughing"
+            "talkative", "hurry", "impatient", "suicidal", "cheerful", "laugh", "laughing",
+            "company", "alone", "mood", "nervousness"
         )
         val lower = text.lowercase()
-        return mentalKeywords.any { lower.contains(it) }
+        return mentalWords.any { containsWord(lower, it) }
     }
 
+    private val organChapterRules: List<Pair<List<String>, List<String>>> = listOf(
+        listOf("head", "forehead", "temple", "temples", "occiput", "vertex", "brain", "migraine", "headache", "headaches") to listOf("HEAD", "VERTIGO"),
+        listOf("vertigo", "dizzy", "dizziness", "giddiness", "giddy") to listOf("VERTIGO", "HEAD"),
+        listOf("eye", "eyes", "vision", "pupil", "eyelid", "eyelids", "sight", "lachrymation", "photophobia") to listOf("EYE", "VISION"),
+        listOf("ear", "ears", "hearing", "deafness", "tinnitus", "otorrhoea") to listOf("EAR", "HEARING"),
+        listOf("nose", "coryza", "smell", "epistaxis", "sneezing", "snuffles", "nasal", "sinus") to listOf("NOSE"),
+        listOf("face", "cheek", "cheeks", "jaw", "chin", "lip", "lips") to listOf("FACE"),
+        listOf("mouth", "tongue", "taste", "saliva", "aphthae", "ulcer mouth") to listOf("MOUTH"),
+        listOf("tooth", "teeth", "gum", "gums", "toothache") to listOf("TEETH", "MOUTH"),
+        listOf("throat", "tonsil", "tonsils", "swallow", "swallowing", "pharynx") to listOf("THROAT", "EXTERNAL THROAT"),
+        listOf("stomach", "vomit", "vomiting", "nausea", "eructation", "eructations", "heartburn", "indigestion", "gastric", "acidity", "epigastrium") to listOf("STOMACH"),
+        listOf("abdomen", "belly", "navel", "liver", "spleen", "groin", "flatulence", "colic", "umbilicus", "bloating", "distension", "flatus") to listOf("ABDOMEN", "STOMACH"),
+        listOf("stool", "stools", "constipation", "diarrhea", "diarrhoea", "rectum", "anus", "piles", "hemorrhoids", "haemorrhoids", "defecation") to listOf("STOOL", "RECTUM"),
+        listOf("urinary", "urine", "bladder", "kidney", "kidneys", "prostate", "urethra", "micturition") to listOf("BLADDER", "KIDNEYS", "URINE", "URETHRA", "PROSTATE GLAND"),
+        listOf("menses", "menstrual", "menstruation", "dysmenorrhea", "dysmenorrhoea", "amenorrhea", "leucorrhea", "leucorrhoea", "ovary", "uterus") to listOf("GENITALIA FEMALE"),
+        listOf("cough", "coughing", "expectoration", "sputum", "sputa", "hoarseness", "larynx") to listOf("COUGH", "EXPECTORATION", "RESPIRATION", "LARYNX AND TRACHEA"),
+        listOf("chest", "lung", "lungs", "breath", "breathing", "respiration", "asthma", "rib", "ribs", "dyspnea", "dyspnoea") to listOf("CHEST", "RESPIRATION", "LARYNX AND TRACHEA"),
+        listOf("heart", "cardiac", "palpitation", "palpitations", "pulse") to listOf("HEART & CIRCULATION", "CHEST", "GENERALITIES"),
+        listOf("blood", "anemia", "anaemia", "hemorrhage", "haemorrhage") to listOf("BLOOD", "GENERALITIES"),
+        listOf("back", "spine", "lumbar", "sacrum", "scapula", "neck", "cervical", "lumbago") to listOf("BACK"),
+        listOf("knee", "knees", "leg", "legs", "arm", "arms", "hand", "hands", "foot", "feet", "extremities", "joint", "joints", "shoulder", "hip", "ankle", "wrist", "finger", "sciatica") to listOf("EXTREMITIES"),
+        listOf("skin", "eruption", "eruptions", "itching", "ulcer", "ulcers", "wart", "warts", "rash", "eczema", "boil", "boils", "corn", "urticaria", "ringworm", "psoriasis") to listOf("SKIN"),
+        listOf("sleep", "insomnia", "sleeplessness", "dream", "dreams", "waking") to listOf("SLEEP"),
+        listOf("chill", "chilliness", "shivering") to listOf("CHILL", "GENERALITIES"),
+        listOf("fever", "pyrexia") to listOf("FEVER", "CHILL"),
+        listOf("perspiration", "sweat", "sweating") to listOf("PERSPIRATION")
+    )
+
     /**
-     * Stage 1 Category Filtering:
-     * Constrains chapter search according to the symptom's clinical category
-     * (tagged in Step 16: Mind / Generalities / Particulars).
+     * Stage 1 Category Filtering with strict word boundaries.
      */
     fun getTargetChaptersForCategory(category: String, symptomText: String): List<String> {
         val cat = category.trim().lowercase()
         val text = symptomText.lowercase()
 
-        // 1. Mental domain: Mental General / Mental Particular / mental keywords
+        // 1. Mental domain
         if (cat.contains("mental") || isMentalSymptom(text)) {
             return listOf("MIND")
         }
 
         // 2. Desires, cravings, aversions, thirst, appetite -> STOMACH
-        if (text.contains("craving") || text.contains("desire") || text.contains("aversion") ||
-            text.contains("sweet") || text.contains("thirst") || text.contains("appetite") ||
-            text.contains("ice cream") || text.contains("mithai") || text.contains("iccha")) {
-            return listOf("STOMACH")
+        val cravingWords = listOf("craving", "cravings", "desire", "desires", "aversion", "aversions", "thirst", "thirstless", "appetite", "sweet", "sweets", "salt", "ice cream", "mithai", "iccha")
+        if (cravingWords.any { containsWord(text, it) }) {
+            return listOf("STOMACH", "MOUTH")
         }
 
-        // 3. Stool, rectum, bowels
-        if (text.contains("stool") || text.contains("stools") || text.contains("constipation") ||
-            text.contains("diarrhea") || text.contains("diarrhoea") || text.contains("rectum") ||
-            text.contains("anus") || text.contains("piles") || text.contains("haemorrhoid") ||
-            text.contains("defecat")) {
-            return listOf("STOOL", "RECTUM")
+        // 3. Thermal generals (when not tied to local acute inflammation)
+        val thermalWords = listOf("chilly", "vital heat", "open air", "warm room", "warmth", "draft", "change of weather", "weather")
+        if (thermalWords.any { containsWord(text, it) } && cat.contains("general")) {
+            return listOf("GENERALITIES", "CHILL")
         }
 
-        // 4. Anatomical particular mapping
-        val anatomicalMap = listOf(
-            listOf("head", "forehead", "temple", "occiput", "vertex", "brain", "migraine", "headache") to listOf("HEAD", "VERTIGO"),
-            listOf("eye", "vision", "pupil", "lid", "sight") to listOf("EYE", "VISION"),
-            listOf("ear", "hearing", "sound", "deafness", "tinnitus") to listOf("EAR", "HEARING"),
-            listOf("nose", "coryza", "smell", "epistaxis", "sneezing", "snuffles") to listOf("NOSE"),
-            listOf("face", "cheek", "jaw", "chin", "lip") to listOf("FACE"),
-            listOf("mouth", "tongue", "taste", "saliva") to listOf("MOUTH"),
-            listOf("tooth", "teeth", "gum", "toothache") to listOf("TEETH"),
-            listOf("throat", "tonsil", "swallow", "pharynx") to listOf("THROAT", "EXTERNAL THROAT"),
-            listOf("stomach", "vomit", "nausea", "eructation", "heartburn", "indigestion", "gastric", "acidity") to listOf("STOMACH"),
-            listOf("abdomen", "belly", "navel", "liver", "spleen", "groin", "flatulence", "colic", "umbilicus") to listOf("ABDOMEN"),
-            listOf("urinary", "urine", "bladder", "kidney", "kidneys", "prostate", "urethra") to listOf("BLADDER", "KIDNEYS", "URINE", "URETHRA", "PROSTATE GLAND"),
-            listOf("cough", "expectoration", "sputa") to listOf("COUGH", "EXPECTORATION", "RESPIRATION", "LARYNX AND TRACHEA"),
-            listOf("chest", "lung", "breath", "respiration", "rib") to listOf("CHEST", "RESPIRATION", "LARYNX AND TRACHEA"),
-            listOf("heart", "cardiac", "palpitation", "pulse", "circulation") to listOf("HEART & CIRCULATION", "CHEST", "GENERALITIES"),
-            listOf("blood", "anemia", "anaemia", "hemorrhage", "haemorrhage") to listOf("BLOOD", "GENERALITIES"),
-            listOf("back", "spine", "lumbar", "sacrum", "scapula", "neck", "cervical") to listOf("BACK"),
-            listOf("knee", "leg", "arm", "hand", "foot", "feet", "extremities", "joint", "shoulder", "hip", "ankle") to listOf("EXTREMITIES"),
-            listOf("skin", "eruption", "itching", "ulcer", "wart", "rash", "eczema", "boil", "corn") to listOf("SKIN"),
-            listOf("sleep", "insomnia", "sleeplessness", "dream", "dreams") to listOf("SLEEP"),
-            listOf("chill", "coldness", "shivering") to listOf("CHILL"),
-            listOf("fever", "heat", "pyrexia") to listOf("FEVER", "CHILL"),
-            listOf("perspiration", "sweat", "sweating") to listOf("PERSPIRATION")
-        )
-
+        // 4. Anatomical particular mapping with word boundaries
         val matched = mutableListOf<String>()
-        for ((keywords, chapters) in anatomicalMap) {
-            if (keywords.any { text.contains(it) }) {
+        for ((keywords, chapters) in organChapterRules) {
+            if (keywords.any { containsWord(text, it) }) {
                 matched.addAll(chapters)
             }
         }
@@ -234,16 +251,14 @@ class AiRubricSuggester(
                 listOf("GENERALITIES", "SLEEP", "STOMACH", "CHILL", "FEVER", "PERSPIRATION")
             }
             cat.contains("particular") -> {
-                // All anatomical physical chapters (strictly excluding MIND)
                 listOf(
                     "HEAD", "EYE", "EAR", "NOSE", "FACE", "MOUTH", "TEETH", "THROAT",
                     "STOMACH", "ABDOMEN", "STOOL", "RECTUM", "BLADDER", "KIDNEYS", "CHEST",
-                    "BACK", "EXTREMITIES", "SKIN", "LARYNX AND TRACHEA", "RESPIRATION", "COUGH"
+                    "BACK", "EXTREMITIES", "SKIN", "LARYNX AND TRACHEA", "RESPIRATION", "COUGH",
+                    "GENITALIA FEMALE", "VERTIGO"
                 )
             }
-            else -> {
-                emptyList()
-            }
+            else -> emptyList()
         }
     }
 
@@ -256,7 +271,7 @@ class AiRubricSuggester(
         if (q.isBlank()) return emptyList()
 
         if (targetChapters.isNotEmpty()) {
-            val inChapters = repertoryRepository.searchRubricsInChapters(targetChapters, q, limit = 50)
+            val inChapters = repertoryRepository.searchRubricsInChapters(targetChapters, q, limit = 60)
             val filtered = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
                 inChapters.filter { RepertoryRepository.ORIGINAL_KENT_CHAPTERS.contains(it.chapter.uppercase().trim()) }
             } else inChapters
@@ -265,15 +280,14 @@ class AiRubricSuggester(
                 return filtered
             }
 
-            // If query contains the chapter name (e.g. "head pain" when searching in chapter HEAD, or "mind obstinate" in MIND),
-            // strip the chapter name and search the sub-rubric sensation/modality directly
+            // Strip chapter name tokens and retry inside target chapters
             val strippedQ = q.split(" ")
                 .filter { token -> !targetChapters.any { it.equals(token, ignoreCase = true) } }
                 .joinToString(" ")
                 .trim()
 
             if (strippedQ.isNotBlank() && strippedQ != q) {
-                val inChaptersStripped = repertoryRepository.searchRubricsInChapters(targetChapters, strippedQ, limit = 50)
+                val inChaptersStripped = repertoryRepository.searchRubricsInChapters(targetChapters, strippedQ, limit = 60)
                 val filteredStripped = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
                     inChaptersStripped.filter { RepertoryRepository.ORIGINAL_KENT_CHAPTERS.contains(it.chapter.uppercase().trim()) }
                 } else inChaptersStripped
@@ -284,7 +298,6 @@ class AiRubricSuggester(
             }
         }
 
-        // If targetChapters was empty or inChapters returned nothing, query full search filtered by targetChapters
         val fullResults = repertoryRepository.searchRubrics(q, repertoryType)
         return if (targetChapters.isNotEmpty()) {
             fullResults.filter { targetChapters.contains(it.chapter.uppercase().trim()) }
@@ -294,10 +307,8 @@ class AiRubricSuggester(
     }
 
     /**
-     * Local deterministic clinical guardrail to check whether symptom and rubric
-     * share the same complete clinical meaning, domain, and organ plane.
-     * Prevents keyword mismatching (e.g. "desire for ice cream" matching nausea/stool;
-     * "hard stool" matching chill/fever/bed sensation).
+     * Deterministic clinical guardrail verifying symptom and rubric share the same
+     * plane and anatomical organ union (fixing multi-organ symptoms like "headache extending to eye").
      */
     fun verifyCandidateClinicalMatchLocal(
         symptomText: String,
@@ -309,64 +320,55 @@ class AiRubricSuggester(
         val rTextLower = rubric.rubricText.lowercase().trim()
         val isMental = category.contains("mental", ignoreCase = true) || isMentalSymptom(sLower)
 
-        // 1. Dataset Isolation Check: Kent 37 chapters
-        // (Handled at caller level, but guard here as well)
-
-        // 2. Mental Domain Isolation
+        // 1. Mental Domain Isolation
         if (isMental) {
             if (rubricChap != "MIND") {
-                return Pair(false, "Cross-category mismatch: Mental symptom cannot match physical chapter $rubricChap")
+                return Pair(false, "Mental symptom belongs under MIND rather than $rubricChap")
             }
         } else if (category.contains("particular", ignoreCase = true) || category.contains("general", ignoreCase = true)) {
             if (rubricChap == "MIND") {
-                return Pair(false, "Cross-category mismatch: Physical symptom cannot match MIND chapter")
+                return Pair(false, "Physical symptom cannot match MIND chapter")
             }
         }
 
         // Mental obstinacy trait guardrail
-        if (sLower.contains("obstinate") || sLower.contains("headstrong") || sLower.contains("stubborn")) {
-            if (!sLower.contains("constipation") && !sLower.contains("coryza") && rubricChap != "MIND") {
-                return Pair(false, "Mental obstinacy trait cannot match physical rubric in $rubricChap")
-            }
+        if ((containsWord(sLower, "obstinate") || containsWord(sLower, "headstrong") || containsWord(sLower, "stubborn")) &&
+            !containsWord(sLower, "constipation") && !containsWord(sLower, "coryza") && rubricChap != "MIND"
+        ) {
+            return Pair(false, "Mental obstinacy trait belongs under MIND, not $rubricChap")
         }
 
-        // 3. Food / Drink Desires & Cravings Guardrail
-        // Example: “desire for ice cream” must NOT return unrelated nausea/stool rubrics
-        val isCravingSymptom = sLower.contains("craving") || sLower.contains("desire") ||
-                sLower.contains("desires") || sLower.contains("wants") || sLower.contains("likes") ||
-                sLower.contains("iccha") || sLower.contains("tamanna")
+        // 2. Food / Drink Desires & Cravings Guardrail
+        val isCravingSymptom = listOf("craving", "cravings", "desire", "desires", "wants", "likes", "iccha", "tamanna")
+            .any { containsWord(sLower, it) }
 
         if (isCravingSymptom) {
-            // Must belong to STOMACH (or GENERALITIES for non-food desires like open air)
             if (rubricChap != "STOMACH" && rubricChap != "GENERALITIES") {
-                return Pair(false, "Food/drink craving must be filed under STOMACH chapter, not $rubricChap")
+                return Pair(false, "Cravings belong in STOMACH or GENERALITIES, not $rubricChap")
             }
-            // Must represent a desire / craving rubric
             val isDesireRubric = rTextLower.contains("desire") || rTextLower.startsWith("desires")
             if (!isDesireRubric) {
                 return Pair(false, "Symptom expresses a desire/craving, but rubric '$rTextLower' is not a desire rubric")
             }
-            // Must NOT represent an aggravation, ailment from, or nausea/vomiting/diarrhea pathology after food
             val isAilmentOrAgg = rTextLower.contains(", after") || rTextLower.contains(" after") ||
                     rTextLower.contains("agg.") || rTextLower.contains("amel.") ||
                     rTextLower.startsWith("nausea") || rTextLower.startsWith("vomiting") ||
                     rTextLower.startsWith("pain") || rTextLower.startsWith("coldness") ||
                     rTextLower.startsWith("diarrhea") || rTextLower.startsWith("disordered")
             if (isAilmentOrAgg) {
-                return Pair(false, "Symptom is a craving; cannot match disease pathology or aggravation after food ($rTextLower)")
+                return Pair(false, "Craving cannot match aggravation/pathology after food ($rTextLower)")
             }
-            // Food item check: if symptom mentions "ice cream", candidate must match "ice cream" or "ice"
             if (sLower.contains("ice cream") && !rTextLower.contains("ice")) {
                 return Pair(false, "Rubric does not match requested craving 'ice cream'")
             }
             return Pair(true, "Clinical desire match verified.")
         }
 
-        // 4. Food / Drink Aversions Guardrail
-        val isAversionSymptom = sLower.contains("aversion") || sLower.contains("dislike") || sLower.contains("hate")
+        // 3. Food / Drink Aversions Guardrail
+        val isAversionSymptom = listOf("aversion", "aversions", "dislike", "hate").any { containsWord(sLower, it) }
         if (isAversionSymptom) {
-            if (rubricChap != "STOMACH") {
-                return Pair(false, "Food/drink aversion must be in STOMACH chapter, not $rubricChap")
+            if (rubricChap != "STOMACH" && rubricChap != "GENERALITIES") {
+                return Pair(false, "Aversion must be in STOMACH chapter, not $rubricChap")
             }
             if (!rTextLower.contains("aversion")) {
                 return Pair(false, "Symptom expresses an aversion, but rubric is not an aversion rubric")
@@ -377,209 +379,94 @@ class AiRubricSuggester(
             return Pair(true, "Clinical aversion match verified.")
         }
 
-        // 5. Stool / Bowel / Rectum Guardrail
-        // Example: “hard stool” must NOT return unrelated chill, fever, or bed-sensation rubrics
-        val isStoolSymptom = sLower.contains("stool") || sLower.contains("stools") ||
-                sLower.contains("constipation") || sLower.contains("diarrhea") || sLower.contains("diarrhoea")
+        // 4. Stool / Bowel Guardrail
+        val isStoolSymptom = listOf("stool", "stools", "constipation", "diarrhea", "diarrhoea").any { containsWord(sLower, it) }
         if (isStoolSymptom) {
             if (rubricChap != "STOOL" && rubricChap != "RECTUM") {
-                return Pair(false, "Stool symptom cannot match unrelated chapter $rubricChap")
+                return Pair(false, "Stool symptom belongs in STOOL/RECTUM, not $rubricChap")
             }
-            if (sLower.contains("hard")) {
-                val matchesHardStool = rTextLower.contains("hard") || rTextLower.contains("constipation")
-                if (!matchesHardStool) {
-                    return Pair(false, "Hard stool symptom cannot match non-hard stool rubric '$rTextLower'")
-                }
+            if (containsWord(sLower, "hard") && !rTextLower.contains("hard") && !rTextLower.contains("constipation")) {
+                return Pair(false, "Hard stool symptom requires hard/constipation rubric")
             }
             return Pair(true, "Stool clinical match verified.")
         }
 
-        // 5b. Gas, Flatulence & Distension Guardrail
-        // Example: “abdominal gas, flatulence” must NOT return unrelated epigastrium anxiety or hypogastrium coldness
-        val isGasSymptom = sLower.contains("gas") || sLower.contains("flatulence") ||
-                sLower.contains("flatus") || sLower.contains("bloat") || sLower.contains("distension")
+        // 5. Gas / Flatulence Guardrail
+        val isGasSymptom = listOf("gas", "flatulence", "flatus", "bloating", "bloated", "distension").any { containsWord(sLower, it) }
         if (isGasSymptom) {
             if (rubricChap != "ABDOMEN" && rubricChap != "STOMACH") {
-                return Pair(false, "Gas/flatulence symptom must be in ABDOMEN or STOMACH chapter, not $rubricChap")
+                return Pair(false, "Gas/flatulence belongs in ABDOMEN or STOMACH, not $rubricChap")
             }
             val isGasRubric = rTextLower.contains("flatulence") || rTextLower.contains("flatus") ||
                     rTextLower.contains("distension") || rTextLower.contains("rumbling") ||
-                    rTextLower.contains("fermentation") || rTextLower.startsWith("gas") ||
-                    rTextLower.contains(", gas") || rTextLower.contains(" gas ")
+                    rTextLower.contains("fermentation") || containsWord(rTextLower, "gas")
             if (!isGasRubric) {
-                return Pair(false, "Symptom expresses gas/flatulence, but rubric '$rTextLower' does not represent gas/flatulence")
+                return Pair(false, "Rubric '$rTextLower' does not represent flatulence/distension")
             }
             return Pair(true, "Gas/flatulence clinical match verified.")
         }
 
-        // 6. Specific Organ Location Guardrail (strictly for physical symptoms; mental symptoms are governed by MIND)
+        // 6. Multi-Organ Union Guardrail (Fixed: multiple organs in 1 symptom merge into union instead of mutual rejection!)
         if (!isMental) {
-            val sWords = sLower.split("[^a-z0-9]+".toRegex()).filter { it.isNotBlank() }.toSet()
-            val organMap = listOf(
-                listOf("head", "headache", "migraine", "forehead", "temple", "occiput") to listOf("HEAD", "VERTIGO"),
-                listOf("eye", "vision") to listOf("EYE", "VISION"),
-                listOf("ear", "hearing") to listOf("EAR", "HEARING"),
-                listOf("nose", "coryza") to listOf("NOSE"),
-                listOf("throat", "tonsil") to listOf("THROAT", "EXTERNAL THROAT"),
-                listOf("cough") to listOf("COUGH", "RESPIRATION", "CHEST", "LARYNX AND TRACHEA"),
-                listOf("skin", "eruption", "itching", "rash") to listOf("SKIN"),
-                listOf("back", "spine", "lumbar", "neck") to listOf("BACK"),
-                listOf("bladder", "urine", "urinary", "kidney") to listOf("BLADDER", "KIDNEYS", "URINE", "URETHRA")
+            val specificOrganRules = listOf(
+                listOf("head", "headache", "headaches", "migraine", "forehead", "temple", "occiput", "vertex") to listOf("HEAD", "VERTIGO"),
+                listOf("eye", "eyes", "vision") to listOf("EYE", "VISION"),
+                listOf("ear", "ears", "hearing") to listOf("EAR", "HEARING"),
+                listOf("nose", "coryza", "sneezing", "epistaxis") to listOf("NOSE"),
+                listOf("throat", "tonsil", "tonsils") to listOf("THROAT", "EXTERNAL THROAT"),
+                listOf("cough", "coughing", "expectoration") to listOf("COUGH", "EXPECTORATION", "RESPIRATION", "CHEST", "LARYNX AND TRACHEA"),
+                listOf("chest", "lung", "lungs", "breathing", "asthma") to listOf("CHEST", "RESPIRATION", "LARYNX AND TRACHEA"),
+                listOf("skin", "eruption", "eruptions", "itching", "rash", "eczema", "urticaria", "boil") to listOf("SKIN"),
+                listOf("back", "spine", "lumbar", "neck", "lumbago") to listOf("BACK"),
+                listOf("bladder", "urine", "urinary", "kidney", "kidneys") to listOf("BLADDER", "KIDNEYS", "URINE", "URETHRA"),
+                listOf("menses", "menstrual", "menstruation", "leucorrhea", "leucorrhoea") to listOf("GENITALIA FEMALE")
             )
-            for ((organWords, validChapters) in organMap) {
-                if (organWords.any { sWords.contains(it) }) {
-                    if (!validChapters.contains(rubricChap)) {
-                        return Pair(false, "Organ-specific symptom cannot match unrelated chapter $rubricChap")
-                    }
+            val validUnion = mutableSetOf<String>()
+            for ((organWords, chapters) in specificOrganRules) {
+                if (organWords.any { containsWord(sLower, it) }) {
+                    validUnion.addAll(chapters)
+                }
+            }
+            if (validUnion.isNotEmpty()) {
+                // Allow GENERALITIES only when modality/general terms accompany an organ complaint
+                if (sLower.contains("cold") || sLower.contains("warm") || sLower.contains("weather") || sLower.contains("motion")) {
+                    validUnion.add("GENERALITIES")
+                }
+                if (rubricChap !in validUnion) {
+                    return Pair(false, "Organ-specific symptom belongs in ${validUnion.joinToString("/")}, not $rubricChap")
                 }
             }
         }
 
-        // 7. Generalities, Chill, Fever, Sleep Guardrail
-        // Unrelated rubrics like CHILL - hard, FEVER - hard, or GENERALITIES - bed - hard must not be matched
-        if (rubricChap == "CHILL") {
-            val hasChillKeyword = sLower.contains("chill") || sLower.contains("cold") || sLower.contains("shivering") || sLower.contains("ague")
-            if (!hasChillKeyword) {
-                return Pair(false, "Rubric from CHILL chapter cannot match symptom without chill/coldness ($sLower)")
-            }
+        // 7. Chill, Fever, Sweat, Sleep Noise Guardrails
+        if (rubricChap == "CHILL" && !listOf("chill", "chilliness", "cold", "shivering", "ague").any { containsWord(sLower, it) }) {
+            return Pair(false, "CHILL chapter requires chill/coldness context")
         }
-        if (rubricChap == "FEVER") {
-            val hasFeverKeyword = sLower.contains("fever") || sLower.contains("heat") || sLower.contains("pyrexia")
-            if (!hasFeverKeyword) {
-                return Pair(false, "Rubric from FEVER chapter cannot match symptom without fever/heat ($sLower)")
-            }
+        if (rubricChap == "FEVER" && !listOf("fever", "heat", "pyrexia").any { containsWord(sLower, it) }) {
+            return Pair(false, "FEVER chapter requires fever/heat context")
         }
-        if (rubricChap == "PERSPIRATION") {
-            val hasSweatKeyword = sLower.contains("perspiration") || sLower.contains("sweat")
-            if (!hasSweatKeyword) {
-                return Pair(false, "Rubric from PERSPIRATION chapter cannot match symptom without perspiration ($sLower)")
-            }
+        if (rubricChap == "PERSPIRATION" && !listOf("perspiration", "sweat", "sweating").any { containsWord(sLower, it) }) {
+            return Pair(false, "PERSPIRATION chapter requires sweat context")
         }
-        if (rubricChap == "SLEEP") {
-            val hasSleepKeyword = sLower.contains("sleep") || sLower.contains("insomnia") || sLower.contains("dream")
-            if (!hasSleepKeyword) {
-                return Pair(false, "Rubric from SLEEP chapter cannot match symptom without sleep keyword ($sLower)")
-            }
+        if (rubricChap == "SLEEP" && !listOf("sleep", "sleeplessness", "insomnia", "dream", "dreams", "waking").any { containsWord(sLower, it) }) {
+            return Pair(false, "SLEEP chapter requires sleep context")
         }
 
-        // 8. Bed sensation guardrail
-        if (rTextLower.contains("bed") && rTextLower.contains("hard")) {
-            if (!sLower.contains("bed")) {
-                return Pair(false, "Bed sensation rubric cannot match symptom without bed context")
-            }
+        // 8. Bed sensation noise guardrail
+        if (rTextLower.contains("bed") && rTextLower.contains("hard") && !containsWord(sLower, "bed")) {
+            return Pair(false, "Bed sensation rubric requires bed context")
         }
 
         return Pair(true, "Clinical planes match.")
     }
 
     /**
-     * Step 5: Self-verification (AI apna check kare):
-     * "Symptom: [X], proposed rubric: [Y]. Kya in dono ka clinical meaning exactly match karta hai? Agar nahi, reject karo."
-     * Jo rubric is check me fail ho, usko drop karo, user ko kabhi dikhao hi mat.
-     */
-    suspend fun verifyCandidateRubrics(
-        symptomText: String,
-        category: String,
-        candidates: List<RubricEntity>,
-        normalizedEnglish: String = ""
-    ): List<RubricEntity> = withContext(Dispatchers.IO) {
-        if (candidates.isEmpty()) return@withContext emptyList()
-
-        // 1. Fast deterministic guardrail
-        val passedHeuristic = candidates.filter { candidate ->
-            val (passes, reason) = verifyCandidateClinicalMatchLocal(
-                symptomText = if (normalizedEnglish.isNotBlank()) normalizedEnglish else symptomText,
-                category = category,
-                rubric = candidate
-            )
-            if (!passes) {
-                Log.d("AiRubricSuggester", "Guardrail dropped [${candidate.chapter}] ${candidate.rubricText}: $reason")
-            }
-            passes
-        }
-
-        if (passedHeuristic.isEmpty()) return@withContext emptyList()
-
-        // 2. Run Firebase AI Logic verification pass if available
-        try {
-            val llmResults = callGeminiVerificationPass(symptomText, category, passedHeuristic, normalizedEnglish)
-            if (llmResults.isNotEmpty()) {
-                val verified = passedHeuristic.filter { llmResults[it.id] != false }
-                if (verified.isNotEmpty()) return@withContext verified
-            }
-        } catch (e: Exception) {
-            Log.w("AiRubricSuggester", "Gemini verification pass skipped, falling back to local guardrail: ${e.message}")
-        }
-
-        passedHeuristic
-    }
-
-    private suspend fun callGeminiVerificationPass(
-        symptomText: String,
-        category: String,
-        candidates: List<RubricEntity>,
-        normalizedEnglish: String = ""
-    ): Map<Long, Boolean> = withContext(Dispatchers.IO) {
-        val model = semanticModel ?: return@withContext emptyMap()
-        val candidatesJsonArray = JSONArray()
-        candidates.forEach { c ->
-            candidatesJsonArray.put(JSONObject().apply {
-                put("id", c.id)
-                put("chapter", c.chapter)
-                put("rubricText", c.rubricText)
-            })
-        }
-
-        val prompt = """
-            You are an expert clinical homeopathic repertory validator performing Step 5 Self-Verification.
-            Symptom: "$symptomText"
-            ${if (normalizedEnglish.isNotBlank()) "Normalized Clinical English: \"$normalizedEnglish\"" else ""}
-            Category: "$category"
-            
-            Candidates to evaluate:
-            $candidatesJsonArray
-            
-            Verification Check:
-            "Symptom: [X], proposed rubric: [Y]. Kya in dono ka clinical meaning exactly match karta hai? Agar nahi, reject karo."
-            Jo rubric is check me fail ho, usko drop karo ya replace karo, user ko kabhi dikhao hi mat.
-            
-            Strictly reject cross-category false matches (e.g., mental obstinacy matching nose coryza obstinate is FALSE; physical headache matching mind is FALSE; food craving matching generalities is FALSE).
-            
-            Respond with JSON only:
-            {
-              "evaluations": [
-                {"id": 1, "match": true, "reason": "exact clinical match"},
-                {"id": 2, "match": false, "reason": "cross-category or anatomical mismatch - rejected"}
-              ]
-            }
-        """.trimIndent()
-
-        try {
-            val response = withTimeout(20_000L) {
-                model.generateContent(prompt)
-            }
-            val bodyString = response.text ?: return@withContext emptyMap()
-            val resultMap = mutableMapOf<Long, Boolean>()
-            val parsed = JSONObject(bodyString)
-            val evals = parsed.optJSONArray("evaluations")
-            if (evals != null) {
-                for (i in 0 until evals.length()) {
-                    val item = evals.getJSONObject(i)
-                    val id = item.optLong("id")
-                    val match = item.optBoolean("match", true)
-                    resultMap[id] = match
-                }
-            }
-            resultMap
-        } catch (e: Exception) {
-            Log.w("AiRubricSuggester", "callGeminiVerificationPass error: ${e.message}")
-            emptyMap()
-        }
-    }
-
-    /**
-     * Generates database-verified rubric suggestions for each totality symptom.
-     * Guaranteed to return only actual database rows belonging to the active repertory.
+     * Generates database-verified rubric suggestions for all totality symptoms.
+     * Step 1: Runs a single batched Gemini 2.5 Flash prompt with full clinical case context
+     *         (eliminating N redundant API roundtrips).
+     * Step 2: Seamlessly falls back to offline Kent-grammar extractor when offline or unconfigured.
+     * Step 3: Queries FTS4/Room, filters via guardrails, SORTS ALL candidates by clinical score,
+     *         and then picks top 3 per symptom.
      */
     suspend fun generateSuggestionsForTotality(
         formData: ClinicalFormData,
@@ -588,15 +475,42 @@ class AiRubricSuggester(
         val symptomItems = extractTotalitySymptomItems(formData)
         if (symptomItems.isEmpty()) return@withContext emptyList()
 
+        val caseContextSummary = buildString {
+            if (formData.thermalState.isNotBlank()) append("Thermal: ${formData.thermalState}; ")
+            if (formData.thirst.isNotBlank()) append("Thirst: ${formData.thirst}; ")
+            if (formData.desire.isNotBlank()) append("Desires: ${formData.desire}; ")
+            if (formData.aversion.isNotBlank()) append("Aversion: ${formData.aversion}; ")
+            if (formData.predominantMiasm.isNotBlank()) append("Miasm: ${formData.predominantMiasm}")
+        }.trim()
+
+        val batchInterpretations = callGeminiBatchForTotality(
+            symptomItems = symptomItems,
+            caseContextSummary = caseContextSummary,
+            repertoryType = repertoryType
+        )
+        val usedCloudAi = batchInterpretations.isNotEmpty()
+
         coroutineScope {
             symptomItems.mapIndexed { index, item ->
                 async {
-                    generateCandidatesForSymptom(
-                        symptomIndex = index + 1,
+                    val idx = index + 1
+                    val batchInterp = batchInterpretations[idx]
+                    val interp = batchInterp ?: localClinicalExtraction(
                         symptomText = item.symptomText,
-                        repertoryType = repertoryType,
                         clarification = "",
-                        category = item.category
+                        category = item.category,
+                        repertoryType = repertoryType,
+                        caseContextHint = caseContextSummary
+                    )
+                    buildSymptomGroupFromInterpretation(
+                        symptomIndex = idx,
+                        symptomText = item.symptomText,
+                        category = item.category,
+                        clarification = "",
+                        repertoryType = repertoryType,
+                        interpretation = interp,
+                        sourceMode = if (batchInterp != null) AiSourceMode.CLOUD_GEMINI else AiSourceMode.OFFLINE_ENGINE,
+                        broadenSearch = false
                     )
                 }
             }.awaitAll()
@@ -608,172 +522,228 @@ class AiRubricSuggester(
         symptomText: String,
         repertoryType: String,
         clarification: String = "",
-        category: String = ""
+        category: String = "",
+        forcedChapterOverride: List<String>? = null,
+        broadenSearch: Boolean = false
     ): SymptomRubricGroup {
-        // Step 1 to 3: Translate, analyze domain with Kent conventions, and check ambiguity respecting selected repertory
-        val interpretation = interpretSymptomSemanticConcepts(symptomText, clarification, category, repertoryType)
+        val interpretation = interpretSymptomSemanticConcepts(
+            symptomText = symptomText,
+            clarification = clarification,
+            category = category,
+            repertoryType = repertoryType
+        )
+        val effectiveInterp = if (!forcedChapterOverride.isNullOrEmpty()) {
+            interpretation.copy(targetChapters = forcedChapterOverride, isAmbiguous = false)
+        } else {
+            interpretation
+        }
+        return buildSymptomGroupFromInterpretation(
+            symptomIndex = symptomIndex,
+            symptomText = symptomText,
+            category = category,
+            clarification = clarification,
+            repertoryType = repertoryType,
+            interpretation = effectiveInterp,
+            sourceMode = effectiveInterp.sourceMode,
+            broadenSearch = broadenSearch
+        )
+    }
 
-        if (interpretation.isAmbiguous) {
+    private suspend fun buildSymptomGroupFromInterpretation(
+        symptomIndex: Int,
+        symptomText: String,
+        category: String,
+        clarification: String,
+        repertoryType: String,
+        interpretation: SemanticInterpretation,
+        sourceMode: AiSourceMode,
+        broadenSearch: Boolean
+    ): SymptomRubricGroup {
+        if (interpretation.isAmbiguous && !broadenSearch) {
             return SymptomRubricGroup(
                 symptomIndex = symptomIndex,
                 symptomText = symptomText,
                 candidates = emptyList(),
-                note = "I couldn’t understand this symptom clearly. Please explain it in more detail.",
+                note = "Needs slightly more detail (location, sensation or modality).",
                 isAmbiguous = true,
                 clarificationUsed = clarification.ifBlank { null },
                 category = category,
                 normalizedEnglish = interpretation.normalizedClinicalEnglish,
-                clarifyingQuestion = interpretation.clarifyingQuestion ?: "I couldn’t understand this symptom clearly. Please explain it in more detail.",
-                clarificationOptions = interpretation.clarificationOptions
+                clarifyingQuestion = interpretation.clarifyingQuestion
+                    ?: "Please clarify the location, sensation, or aggravation/amelioration modality for this symptom.",
+                clarificationOptions = interpretation.clarificationOptions,
+                aiSourceMode = sourceMode
             )
         }
 
-        // Two-Stage Category-Constrained Search:
-        // Stage 1: Filter chapters based on symptom category & Kent classical filing conventions
-        val targetChapters = if (interpretation.targetChapters.isNotEmpty()) {
-            interpretation.targetChapters
-        } else {
-            getTargetChaptersForCategory(category, interpretation.normalizedClinicalEnglish.ifBlank { symptomText })
+        val targetChapters = when {
+            broadenSearch -> emptyList()
+            interpretation.targetChapters.isNotEmpty() -> {
+                if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
+                    val filtered = interpretation.targetChapters.filter { RepertoryRepository.ORIGINAL_KENT_CHAPTERS.contains(it) }
+                    filtered.ifEmpty { getTargetChaptersForCategory(category, interpretation.normalizedClinicalEnglish.ifBlank { symptomText }) }
+                } else {
+                    interpretation.targetChapters
+                }
+            }
+            else -> getTargetChaptersForCategory(category, interpretation.normalizedClinicalEnglish.ifBlank { symptomText })
         }
 
-        val retrievedCandidates = mutableListOf<RubricEntity>()
+        val candidatePool = LinkedHashMap<Long, RubricEntity>()
         val candidateExplanations = mutableMapOf<Long, Pair<String, String>>()
 
-        // 2a. Query using search phrases identified by interpretation in target chapters
-        for (phrase in interpretation.searchPhrases) {
-            val matches = searchRubricsConstrained(phrase, targetChapters, repertoryType)
-            for (match in matches) {
-                if (retrievedCandidates.none { it.id == match.id }) {
-                    retrievedCandidates.add(match)
-                    candidateExplanations[match.id] = Pair(
-                        "High Relevance",
-                        interpretation.clinicalRationale.ifBlank { "Matches key sensation and clinical modality from totality." }
-                    )
-                }
-                if (retrievedCandidates.size >= 8) break
+        fun addCandidate(rubric: RubricEntity, grade: String, explanation: String) {
+            if (!candidatePool.containsKey(rubric.id)) {
+                candidatePool[rubric.id] = rubric
+                candidateExplanations[rubric.id] = Pair(grade, explanation)
             }
-            if (retrievedCandidates.size >= 8) break
         }
 
-        // 2b. Multi-token smart search if searchPhrases returned fewer than 3 candidates
-        if (retrievedCandidates.size < 3 && interpretation.keywords.size >= 2) {
+        // Stage 2a: Query all structured Kent searchPhrases (pool up to 24 instead of stopping at 8!)
+        for (phrase in interpretation.searchPhrases.take(8)) {
+            val matches = searchRubricsConstrained(phrase, targetChapters, repertoryType)
+            for (match in matches.take(8)) {
+                addCandidate(
+                    match,
+                    "High Relevance",
+                    interpretation.clinicalRationale.ifBlank { "Matches key sensation and modality in ${match.chapter.lowercase()}." }
+                )
+                if (candidatePool.size >= 28) break
+            }
+            if (candidatePool.size >= 28) break
+        }
+
+        // Stage 2b: Multi-token intersection inside target chapters
+        if (candidatePool.size < 10 && interpretation.keywords.size >= 2) {
             val kws = interpretation.keywords.filter { it.length >= 3 }
             if (kws.size >= 2) {
-                val multiMatches = repertoryRepository.rubricDao.searchRubricsMultiInChapters(
-                    chapters = targetChapters,
-                    term1 = kws[0],
-                    term2 = kws[1],
-                    limit = 30
-                )
-                val filtered = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
-                    multiMatches.filter { RepertoryRepository.ORIGINAL_KENT_CHAPTERS.contains(it.chapter.uppercase().trim()) }
-                } else multiMatches
-                for (match in filtered) {
-                    if (retrievedCandidates.none { it.id == match.id }) {
-                        retrievedCandidates.add(match)
-                        candidateExplanations[match.id] = Pair(
-                            "High Relevance",
-                            "Repertorial correspondence for '${kws[0]}' and '${kws[1]}' in ${match.chapter.lowercase()}."
-                        )
-                    }
-                    if (retrievedCandidates.size >= 8) break
+                val multiMatches = if (targetChapters.isNotEmpty()) {
+                    repertoryRepository.rubricDao.searchRubricsMultiInChapters(
+                        chapters = targetChapters,
+                        term1 = kws[0],
+                        term2 = kws[1],
+                        limit = 30
+                    )
+                } else {
+                    repertoryRepository.rubricDao.searchRubricsMulti(kws[0], kws[1], limit = 30)
+                }
+                for (match in multiMatches) {
+                    addCandidate(
+                        match,
+                        "High Relevance",
+                        "Matches '${kws[0]}' and '${kws[1]}' in ${match.chapter.lowercase()}."
+                    )
+                    if (candidatePool.size >= 28) break
                 }
             }
         }
 
-        // 2c. Query using specific clinical keywords only if search phrases returned no candidates
-        if (retrievedCandidates.isEmpty()) {
-            for (keyword in interpretation.keywords) {
+        // Stage 2c: Individual clinical keyword supplement
+        if (candidatePool.size < 6) {
+            for (keyword in interpretation.keywords.take(5)) {
                 val matches = searchRubricsConstrained(keyword, targetChapters, repertoryType)
-                for (match in matches) {
-                    if (retrievedCandidates.none { it.id == match.id }) {
-                        retrievedCandidates.add(match)
-                        candidateExplanations[match.id] = Pair(
-                            "Moderate Relevance",
-                            "Repertorial correspondence for '$keyword' in ${match.chapter.lowercase()}."
-                        )
-                    }
-                    if (retrievedCandidates.size >= 6) break
+                for (match in matches.take(6)) {
+                    addCandidate(
+                        match,
+                        "Moderate Relevance",
+                        "Corresponding rubric for '$keyword' in ${match.chapter.lowercase()}."
+                    )
+                    if (candidatePool.size >= 28) break
                 }
-                if (retrievedCandidates.size >= 6) break
             }
         }
 
-        // 2d. Direct token search fallback if database still returned nothing
-        if (retrievedCandidates.isEmpty()) {
-            val directQuery = if (clarification.isNotBlank()) "$symptomText $clarification" else symptomText
+        // Stage 2d: Direct normalized phrase fallback
+        if (candidatePool.isEmpty() || broadenSearch) {
+            val directQuery = when {
+                clarification.isNotBlank() -> "$symptomText $clarification"
+                interpretation.normalizedClinicalEnglish.isNotBlank() -> interpretation.normalizedClinicalEnglish
+                else -> symptomText
+            }
             val directMatches = searchRubricsConstrained(directQuery, targetChapters, repertoryType)
-            for (match in directMatches.take(3)) {
-                retrievedCandidates.add(match)
-                candidateExplanations[match.id] = Pair(
+            for (match in directMatches.take(10)) {
+                addCandidate(
+                    match,
                     "Direct Match",
-                    "Direct correspondence for symptom in ${match.chapter.lowercase()}."
+                    "Direct correspondence in ${match.chapter.lowercase()}."
                 )
             }
         }
 
-        // Stage 2: Strict Isolation Check (Kent 37 chapters)
+        // Stage 3: Strict Dataset Isolation Check (Kent 37 chapters vs Extended 40)
         val isolatedCandidates = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
-            retrievedCandidates.filter {
+            candidatePool.values.filter {
                 RepertoryRepository.ORIGINAL_KENT_CHAPTERS.contains(it.chapter.uppercase().trim())
             }
         } else {
-            retrievedCandidates
+            candidatePool.values.toList()
         }
 
-        // Stage 3: LLM & Heuristic Self-Check Verification Pass
-        // Drops false cross-category and unrelated matches (e.g. nausea/stool for cravings, chill/fever/bed for hard stool)
-        val verifiedCandidates = verifyCandidateRubrics(
-            symptomText = symptomText,
-            category = category,
-            candidates = isolatedCandidates,
-            normalizedEnglish = interpretation.normalizedClinicalEnglish
-        )
-
-        // Stage 4: Score and rank verified candidates
-        // "Show only relevant, verified candidates. If no suitable rubric exists, display 'No suitable matching rubric found.' Never invent suggestions or force three results."
-        val rankedSuggestions = mutableListOf<CandidateRubricSuggestion>()
-        val maxToShow = minOf(3, verifiedCandidates.size)
-
-        for (i in 0 until maxToShow) {
-            val rubric = verifiedCandidates[i]
-            val rank = i + 1
-            val rankLabel = when (rank) {
-                1 -> "1st Most Suitable Rubric"
-                2 -> "2nd Suitable Rubric"
-                3 -> "3rd Suitable Rubric"
-                else -> "${rank}th Suitable Rubric"
+        // Stage 4: Deterministic Clinical Guardrails
+        val evalText = interpretation.normalizedClinicalEnglish.ifBlank { symptomText }
+        val verifiedCandidates = if (broadenSearch) {
+            isolatedCandidates
+        } else {
+            isolatedCandidates.filter { candidate ->
+                val (passes, _) = verifyCandidateClinicalMatchLocal(
+                    symptomText = evalText,
+                    category = category,
+                    rubric = candidate
+                )
+                passes
             }
+        }
+
+        // Stage 5: Score ALL verified candidates FIRST, then rank & pick True Top 3!
+        val combinedText = if (clarification.isNotBlank()) "$evalText $clarification" else evalText
+        val scoredList = verifiedCandidates.map { rubric ->
             val meta = candidateExplanations[rubric.id]
-            val relevanceGrade = meta?.first ?: if (rank == 1) "High Relevance" else "Moderate Relevance"
-            val rawExplanation = meta?.second ?: "Repertory rubric matching clinical totality description."
+            val relevanceGrade = meta?.first ?: "Moderate Relevance"
+            val confidence = calculateDynamicConfidence(
+                symptomText = combinedText,
+                rubric = rubric,
+                rank = 1,
+                relevanceGrade = relevanceGrade,
+                category = category,
+                expectedChapters = targetChapters
+            )
+            val remedyCount = RepertoryRepository.parseRubricRemedies(rubric.remediesJson).size
+            // Composite rank: confidence primary, clinical remedy density tie-breaker (prefer non-empty useful rubrics)
+            val compositeScore = (confidence * 100) + minOf(remedyCount, 80)
+            Triple(rubric, confidence, compositeScore)
+        }.sortedByDescending { it.third }
+
+        val rankedSuggestions = scoredList.take(3).mapIndexed { index, (rubric, confidence, _) ->
+            val rank = index + 1
+            val meta = candidateExplanations[rubric.id]
+            val relevanceGrade = when {
+                confidence >= 88 -> "High Relevance"
+                confidence >= 74 -> meta?.first ?: "Moderate Relevance"
+                else -> "Broad Match"
+            }
+            val rawExplanation = meta?.second ?: "Repertory rubric matching clinical totality."
             val explanation = rawExplanation
                 .replace("(?i)verified against local database schema based on key symptom terminology\\.?".toRegex(), "Matches clinical symptom terminology.")
                 .replace("(?i)found in database".toRegex(), "")
                 .trim()
 
-            val confidencePercent = calculateDynamicConfidence(
-                symptomText = if (clarification.isNotBlank()) "$symptomText $clarification" else symptomText,
-                rubric = rubric,
+            CandidateRubricSuggestion(
                 rank = rank,
+                rankLabel = when (rank) {
+                    1 -> "Best Match"
+                    2 -> "Strong Alternative"
+                    3 -> "Related Rubric"
+                    else -> "Option $rank"
+                },
+                rubric = rubric,
                 relevanceGrade = relevanceGrade,
-                category = category
-            )
-
-            rankedSuggestions.add(
-                CandidateRubricSuggestion(
-                    rank = rank,
-                    rankLabel = rankLabel,
-                    rubric = rubric,
-                    relevanceGrade = relevanceGrade,
-                    confidencePercent = confidencePercent,
-                    explanation = explanation
-                )
+                confidencePercent = confidence,
+                explanation = explanation
             )
         }
 
         val note = if (rankedSuggestions.isEmpty()) {
-            "No suitable matching rubric found."
+            "No exact matching rubric found in ${targetChapters.joinToString(", ").ifBlank { "selected chapters" }}."
         } else null
 
         return SymptomRubricGroup(
@@ -786,7 +756,9 @@ class AiRubricSuggester(
             category = category,
             normalizedEnglish = interpretation.normalizedClinicalEnglish,
             clarifyingQuestion = null,
-            clarificationOptions = emptyList()
+            clarificationOptions = emptyList(),
+            aiSourceMode = sourceMode,
+            activeChapters = targetChapters
         )
     }
 
@@ -799,13 +771,10 @@ class AiRubricSuggester(
         val clinicalRationale: String = "",
         val isAmbiguous: Boolean = false,
         val clarifyingQuestion: String? = null,
-        val clarificationOptions: List<ClarificationOption> = emptyList()
+        val clarificationOptions: List<ClarificationOption> = emptyList(),
+        val sourceMode: AiSourceMode = AiSourceMode.OFFLINE_ENGINE
     )
 
-    /**
-     * Interprets a totality symptom using Firebase AI Logic (Gemini API via App Check) when available,
-     * falling back seamlessly to domain-aware local heuristic extraction when offline or unconfigured.
-     */
     suspend fun interpretSymptomSemanticConcepts(
         symptomText: String,
         clarification: String = "",
@@ -817,15 +786,125 @@ class AiRubricSuggester(
             try {
                 val aiResult = callGeminiForRepertoryConcepts(symptomText, clarification, category, repertoryType)
                 if (aiResult != null && (aiResult.searchPhrases.isNotEmpty() || aiResult.keywords.isNotEmpty() || aiResult.isAmbiguous)) {
-                    return@withContext aiResult
+                    return@withContext aiResult.copy(sourceMode = AiSourceMode.CLOUD_GEMINI)
                 }
             } catch (e: Exception) {
-                Log.w("AiRubricSuggester", "Firebase AI Logic call failed, falling back to local clinical extractor: ${e.message}")
+                Log.w("AiRubricSuggester", "Firebase AI Logic call failed, falling back to offline matcher: ${e.message}")
             }
         }
-
-        // Local Clinical Concept Extractor (Offline / Graceful fallback)
         localClinicalExtraction(symptomText, clarification, category, repertoryType)
+            .copy(sourceMode = AiSourceMode.OFFLINE_ENGINE)
+    }
+
+    /**
+     * Single batched Gemini 2.5 Flash request analyzing ALL totality symptoms together
+     * so cross-symptom clinical context is preserved cleanly with minimal latency.
+     */
+    private suspend fun callGeminiBatchForTotality(
+        symptomItems: List<TotalitySymptomItem>,
+        caseContextSummary: String,
+        repertoryType: String
+    ): Map<Int, SemanticInterpretation> = withContext(Dispatchers.IO) {
+        val model = semanticModel ?: return@withContext emptyMap()
+        val isOriginalKent = (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT)
+
+        val symptomArray = JSONArray()
+        symptomItems.forEachIndexed { idx, item ->
+            symptomArray.put(JSONObject().apply {
+                put("symptomIndex", idx + 1)
+                put("symptom", item.symptomText)
+                put("category", item.category)
+                put("grade", item.grade)
+            })
+        }
+
+        val allowedChaptersNote = if (isOriginalKent) {
+            "Use ONLY Kent's 37 classical chapters: MIND, VERTIGO, HEAD, EYE, VISION, EAR, HEARING, NOSE, FACE, MOUTH, TEETH, THROAT, EXTERNAL THROAT, STOMACH, ABDOMEN, RECTUM, STOOL, BLADDER, KIDNEYS, PROSTATE GLAND, URETHRA, URINE, GENITALIA MALE, GENITALIA FEMALE, LARYNX AND TRACHEA, RESPIRATION, COUGH, EXPECTORATION, CHEST, BACK, EXTREMITIES, SLEEP, CHILL, FEVER, PERSPIRATION, SKIN, GENERALITIES."
+        } else {
+            "Use Kent's 37 classical chapters plus CLINICAL, BLOOD, HEART & CIRCULATION when relevant."
+        }
+
+        val prompt = """
+            You are an expert clinical homeopathic repertorization director.
+            Case Context: ${caseContextSummary.ifBlank { "None provided" }}
+            $allowedChaptersNote
+
+            Important Kent Repertory Syntax Rules:
+            - Rubrics use comma-separated hierarchy, "agg." (never "worse"), and "amel." (never "better").
+            - Cravings/aversions go in STOMACH starting with "desires, ..." or "aversion, ...".
+            - Time modalities: 1-2 AM -> "midnight, after"; 4-8 PM -> "evening" / "afternoon".
+            - Thermal lack of vital heat / chilly -> GENERALITIES ("heat, lack of vital heat", "cold, agg.").
+            - Use earlier symptoms in the list as context for modalities (e.g. "worse after eating" right after stomach pain belongs in STOMACH).
+            - Respond strictly in clinical English.
+
+            Symptoms to map:
+            $symptomArray
+
+            Return JSON only:
+            {
+              "results": [
+                {
+                  "symptomIndex": 1,
+                  "normalizedClinicalEnglish": "...",
+                  "primaryDomain": "MIND | GENERALITIES | STOMACH | PARTICULAR",
+                  "targetChapters": ["HEAD"],
+                  "searchPhrases": ["pain, forehead, sunlight", "pain, pulsating"],
+                  "keywords": ["pain", "forehead", "sunlight"],
+                  "rationale": "Concise 1-sentence reason.",
+                  "isAmbiguous": false
+                }
+              ]
+            }
+        """.trimIndent()
+
+        try {
+            val response = withTimeout(22_000L) {
+                model.generateContent(prompt)
+            }
+            val bodyString = response.text ?: return@withContext emptyMap()
+            val parsed = JSONObject(bodyString)
+            val arr = parsed.optJSONArray("results") ?: return@withContext emptyMap()
+            val out = mutableMapOf<Int, SemanticInterpretation>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.getJSONObject(i)
+                val idx = obj.optInt("symptomIndex", i + 1)
+                val chapters = mutableListOf<String>()
+                obj.optJSONArray("targetChapters")?.let { chArr ->
+                    for (j in 0 until chArr.length()) {
+                        val c = chArr.optString(j).trim().uppercase()
+                        if (c.isNotBlank()) chapters.add(c)
+                    }
+                }
+                val phrases = mutableListOf<String>()
+                obj.optJSONArray("searchPhrases")?.let { pArr ->
+                    for (j in 0 until pArr.length()) {
+                        val p = pArr.optString(j).trim()
+                        if (p.isNotBlank()) phrases.add(p)
+                    }
+                }
+                val kws = mutableListOf<String>()
+                obj.optJSONArray("keywords")?.let { kArr ->
+                    for (j in 0 until kArr.length()) {
+                        val k = kArr.optString(j).trim()
+                        if (k.isNotBlank()) kws.add(k)
+                    }
+                }
+                out[idx] = SemanticInterpretation(
+                    normalizedClinicalEnglish = obj.optString("normalizedClinicalEnglish", ""),
+                    primaryDomain = obj.optString("primaryDomain", ""),
+                    targetChapters = chapters.distinct(),
+                    searchPhrases = phrases.distinct(),
+                    keywords = kws.distinct(),
+                    clinicalRationale = obj.optString("rationale", ""),
+                    isAmbiguous = obj.optBoolean("isAmbiguous", false),
+                    sourceMode = AiSourceMode.CLOUD_GEMINI
+                )
+            }
+            out
+        } catch (e: Exception) {
+            Log.w("AiRubricSuggester", "Batched Gemini totality call failed, using offline clinical matcher: ${e.message}")
+            emptyMap()
+        }
     }
 
     suspend fun callGeminiForRepertoryConcepts(
@@ -837,49 +916,25 @@ class AiRubricSuggester(
         val model = semanticModel ?: return@withContext null
 
         val isOriginalKent = (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT)
-        val repertoryName = if (isOriginalKent) "Original Kent's Repertory (Classical 37 Chapters)" else "Extended Kent's Repertory (Full Clinical Repertory)"
+        val repertoryName = if (isOriginalKent) "Original Kent's Repertory (37 Chapters)" else "Extended Kent's Repertory (40 Chapters)"
         val repertoryConstraint = if (isOriginalKent) {
-            """
-            STRICT USER REPERTORY: ORIGINAL KENT REPERTORY.
-            Suggest ONLY from Kent's 37 classical chapters:
-            MIND, VERTIGO, HEAD, EYE, VISION, EAR, HEARING, NOSE, FACE, MOUTH, TEETH, THROAT, EXTERNAL THROAT, STOMACH, ABDOMEN, RECTUM, STOOL, BLADDER, KIDNEYS, PROSTATE GLAND, URETHRA, URINE, GENITALIA MALE, GENITALIA FEMALE, LARYNX AND TRACHEA, RESPIRATION, COUGH, EXPECTORATION, CHEST, BACK, EXTREMITIES, SLEEP, CHILL, FEVER, PERSPIRATION, SKIN, GENERALITIES.
-            DO NOT suggest modern extended chapters.
-            """
+            "Suggest ONLY from Kent's 37 classical chapters."
         } else {
-            """
-            USER REPERTORY: EXTENDED REPERTORY.
-            You may suggest from Kent's 37 classical chapters and all extended clinical chapters.
-            """
+            "You may use Kent's 37 classical chapters plus CLINICAL, BLOOD, HEART & CIRCULATION."
         }
 
         val prompt = """
-            You are an expert clinical homeopathic repertorization director. Analyze this totality symptom for Kent's Repertory:
+            You are an expert clinical homeopathic repertorization director. Analyze this symptom for Kent's Repertory:
             Symptom: "$symptomText"
             ${if (category.isNotBlank()) "Clinical Category: \"$category\"" else ""}
-            ${if (clarification.isNotBlank()) "Doctor Clarification: \"$clarification\"" else ""}
-            Selected Repertory: $repertoryName
-            $repertoryConstraint
+            ${if (clarification.isNotBlank()) "Clinician Clarification: \"$clarification\"" else ""}
+            Selected Repertory: $repertoryName. $repertoryConstraint
 
-            Step 1: Clinical Intent Understanding & Translation:
-            - If written in Hindi, Gujarati, Hinglish or mixed expressions, translate the clinical meaning accurately into standard homeopathic English.
+            Rules:
+            - Translate non-English symptoms into canonical clinical English.
+            - Use Kent syntax: start with sensation/pathology, comma sub-rubrics, and "agg." / "amel." (never "worse"/"better").
+            - Set isAmbiguous=true ONLY when anatomical/domain meaning is truly unclear (e.g. bare "obstinate").
 
-            Step 2: Classical Repertory Decomposition:
-            - In Kent's Repertory, rubrics ALWAYS start with the core sensation/pathology, followed by comma and sub-rubric:
-              - In HEAD: starts with "pain" -> e.g. "pain, sides, right", "pain, sides, left", "pain, pulsating", "pain, sun", "pain, forehead"
-              - In STOMACH: desires/cravings start with "desires" -> e.g. "desires, sweets", "desires, sweets, sugar", "desires, cold drinks"; aversions start with "aversion"
-              - In ABDOMEN: gas/bloating is "flatulence", "distension" or "flatus" -> e.g. "flatulence", "distension", "flatus"
-              - In MIND: fears start with "fear" -> e.g. "fear, dark", "fear, death"; traits start with "obstinate", "weeping", "anxiety"
-              - In EXTREMITIES: starts with "pain" -> e.g. "pain, knee", "pain, leg"
-              - In STOOL: starts with "hard", "constipation", "diarrhea"
-              - In FEVER / CHILL: starts with "chill", "heat"
-
-            Step 3: Ambiguity Check:
-            - If 2+ distinct interpretations exist and symptom lacks sufficient anatomical/character detail (like bare "obstinate"):
-              - Set "isAmbiguous": true
-              - Provide "clarifyingQuestion" and "clarificationOptions".
-            - Otherwise set "isAmbiguous": false.
-
-            Step 4: Output Kent-formatted searchPhrases and keywords:
             Respond with JSON only:
             {
               "normalizedClinicalEnglish": "Standard clinical English description",
@@ -888,18 +943,14 @@ class AiRubricSuggester(
               "isAmbiguous": false,
               "clarifyingQuestion": null,
               "clarificationOptions": [],
-              "searchPhrases": [
-                "pain, sides, right",
-                "pain, pulsating",
-                "pain, sides, right, periodic"
-              ],
+              "searchPhrases": ["pain, sides, right", "pain, pulsating"],
               "keywords": ["pain", "right", "pulsating"],
-              "rationale": "Exact classical Kent rubric match for clinical symptom."
+              "rationale": "Exact classical Kent rubric match."
             }
         """.trimIndent()
 
         try {
-            val response = withTimeout(25_000L) {
+            val response = withTimeout(20_000L) {
                 model.generateContent(prompt)
             }
             val bodyString = response.text ?: return@withContext null
@@ -912,8 +963,7 @@ class AiRubricSuggester(
             } else null
 
             val targetChapters = mutableListOf<String>()
-            val parsedChapters = parsedJson.optJSONArray("targetChapters")
-            if (parsedChapters != null) {
+            parsedJson.optJSONArray("targetChapters")?.let { parsedChapters ->
                 for (i in 0 until parsedChapters.length()) {
                     val c = parsedChapters.getString(i).trim().uppercase()
                     if (c.isNotBlank()) targetChapters.add(c)
@@ -921,8 +971,7 @@ class AiRubricSuggester(
             }
 
             val clarificationOptions = mutableListOf<ClarificationOption>()
-            val parsedOptions = parsedJson.optJSONArray("clarificationOptions")
-            if (parsedOptions != null) {
+            parsedJson.optJSONArray("clarificationOptions")?.let { parsedOptions ->
                 for (i in 0 until parsedOptions.length()) {
                     val opt = parsedOptions.getJSONObject(i)
                     clarificationOptions.add(
@@ -936,8 +985,7 @@ class AiRubricSuggester(
             }
 
             val phrases = mutableListOf<String>()
-            val parsedPhrases = parsedJson.optJSONArray("searchPhrases")
-            if (parsedPhrases != null) {
+            parsedJson.optJSONArray("searchPhrases")?.let { parsedPhrases ->
                 for (i in 0 until parsedPhrases.length()) {
                     val p = parsedPhrases.getString(i).trim()
                     if (p.isNotBlank()) phrases.add(p)
@@ -945,25 +993,24 @@ class AiRubricSuggester(
             }
 
             val kws = mutableListOf<String>()
-            val parsedKws = parsedJson.optJSONArray("keywords")
-            if (parsedKws != null) {
+            parsedJson.optJSONArray("keywords")?.let { parsedKws ->
                 for (i in 0 until parsedKws.length()) {
                     val k = parsedKws.getString(i).trim()
                     if (k.isNotBlank()) kws.add(k)
                 }
             }
 
-            val rationale = parsedJson.optString("rationale", "")
             SemanticInterpretation(
                 normalizedClinicalEnglish = normalizedClinicalEnglish,
                 primaryDomain = primaryDomain,
-                targetChapters = targetChapters,
-                searchPhrases = phrases,
-                keywords = kws,
-                clinicalRationale = rationale,
+                targetChapters = targetChapters.distinct(),
+                searchPhrases = phrases.distinct(),
+                keywords = kws.distinct(),
+                clinicalRationale = parsedJson.optString("rationale", ""),
                 isAmbiguous = isAmbiguous,
                 clarifyingQuestion = clarifyingQuestion,
-                clarificationOptions = clarificationOptions
+                clarificationOptions = clarificationOptions,
+                sourceMode = AiSourceMode.CLOUD_GEMINI
             )
         } catch (e: Exception) {
             Log.w("AiRubricSuggester", "callGeminiForRepertoryConcepts error: ${e.message}")
@@ -973,7 +1020,6 @@ class AiRubricSuggester(
 
     /**
      * Determines whether a symptom is clinically incomplete or ambiguous.
-     * Evaluates against known anatomical locations, modalities, and non-informative vague words.
      */
     fun isSymptomAmbiguous(symptomText: String, clarification: String = ""): Boolean {
         val combined = if (clarification.isNotBlank()) "$symptomText $clarification" else symptomText
@@ -984,20 +1030,17 @@ class AiRubricSuggester(
         val tokens = clean.split(" ").filter { it.length >= 2 }
         if (tokens.isEmpty()) return true
 
-        // Recognized homeopathic anatomical locations, organs, sensations, modalities
         val clinicalSignifiers = setOf(
-            // English anatomical & modalities
             "head", "forehead", "temple", "vertex", "occiput", "brain", "scalp",
-            "eye", "vision", "ear", "nose", "coryza", "face", "mouth", "tongue", "tooth", "teeth",
+            "eye", "vision", "ear", "nose", "coryza", "face", "mouth", "tongue", "tooth", "teeth", "gums",
             "throat", "stomach", "abdomen", "hypochondria", "rectum", "stool", "bladder", "urine",
             "kidney", "chest", "cough", "heart", "pulse", "back", "lumbar", "spine", "extremities",
             "arm", "hand", "finger", "leg", "knee", "foot", "joint", "skin", "eruption", "sleep",
-            "chill", "fever", "perspiration", "mind", "memory", "fear", "anxiety", "anger",
-            "vertigo", "nausea", "vomiting", "diarrhoea", "constipation", "appetite", "thirst",
+            "chill", "fever", "perspiration", "sweat", "mind", "memory", "fear", "anxiety", "anger",
+            "vertigo", "nausea", "vomiting", "diarrhoea", "diarrhea", "constipation", "appetite", "thirst", "thirstless",
             "pulsating", "throbbing", "burning", "stitching", "cramping", "cutting", "shooting",
-            "walking", "night", "morning", "cold", "warm", "warmth", "motion", "rest", "eating",
-            "drinking", "light", "noise", "pressure", "touch",
-            // Multilingual (Hindi / Gujarati / Hinglish)
+            "walking", "night", "morning", "midnight", "cold", "warm", "warmth", "chilly", "hot",
+            "motion", "rest", "eating", "drinking", "light", "noise", "pressure", "touch", "menses", "bleeding",
             "sir", "sar", "mathu", "mathe", "mastak", "aankh", "aankho", "kaan", "naak", "gala",
             "pet", "pota", "chhati", "chhathi", "kamar", "peeth", "haath", "pair", "pag",
             "ghutna", "guthno", "sandha", "chamdi", "khansi", "udhras", "chakkar", "chakar",
@@ -1006,10 +1049,11 @@ class AiRubricSuggester(
         )
 
         val hasClinicalSignifier = tokens.any { token ->
-            clinicalSignifiers.contains(token) || clinicalSignifiers.any { sig -> token.startsWith(sig) || sig.startsWith(token) && token.length >= 4 }
+            clinicalSignifiers.contains(token) || clinicalSignifiers.any { sig ->
+                token.startsWith(sig) || (sig.startsWith(token) && token.length >= 4)
+            }
         }
 
-        // Generic non-informative symptom words
         val genericVagueWords = setOf(
             "pain", "problem", "issue", "trouble", "sick", "ill", "bad", "feeling", "feel",
             "hurts", "hurt", "something", "disease", "discomfort", "uneasy", "symptom", "condition",
@@ -1025,67 +1069,66 @@ class AiRubricSuggester(
         return false
     }
 
+    /**
+     * Expanded Offline Kent Clinical Extractor supporting 150+ clinical expressions,
+     * proper Kent "agg."/"amel." translation, Thermal/Thirst/Sleep/Skin/Cough/Menses/Fever,
+     * and zero Hinglish in user-facing clarification prompts.
+     */
     private fun localClinicalExtraction(
         symptomText: String,
         clarification: String = "",
         category: String = "",
-        repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT
+        repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT,
+        caseContextHint: String = ""
     ): SemanticInterpretation {
         val combined = if (clarification.isNotBlank()) "$symptomText $clarification" else symptomText
         val cleanLower = combined.lowercase()
-            .replace("[-:,;./()><+]".toRegex(), " ")
+            .replace("<", " worse ")
+            .replace(">", " better ")
+            .replace("[-:,;./()+]".toRegex(), " ")
             .replace("\\s+".toRegex(), " ")
             .trim()
 
-        // Multilingual terminology mapping (Hindi, Gujarati, Hinglish -> English Repertorial Concepts)
-        val multilingualMapping = mapOf(
-            // English compound terms
+        val terminologyMap = mapOf(
             "headache" to "head pain", "headaches" to "head pain",
             "toothache" to "teeth pain", "stomachache" to "stomach pain",
             "backache" to "back pain", "earache" to "ear pain",
-            // Head / Pain
+            "worse" to "agg.", "aggravated" to "agg.", "aggravates" to "agg.", "aggravation" to "agg.",
+            "better" to "amel.", "relieved" to "amel.", "ameliorated" to "amel.", "amelioration" to "amel.",
+            "throbbing" to "pulsating", "pounding" to "pulsating",
+            "sips" to "small quantities", "chilly" to "cold agg.",
             "mathe" to "head", "mathu" to "head", "sir" to "head", "sar" to "head", "mastak" to "head", "kapad" to "forehead",
             "dukhava" to "pain", "dard" to "pain", "dukhav" to "pain", "pida" to "pain", "dukhe" to "pain", "dukh" to "pain", "peeda" to "pain",
             "chakkar" to "vertigo", "chakar" to "vertigo",
-            // Mental / Emotional
             "gussa" to "anger", "gusso" to "anger", "dar" to "fear", "bhay" to "fear", "chinta" to "anxiety",
             "jiddi" to "obstinate headstrong", "jidd" to "obstinate headstrong", "hathi" to "obstinate", "hath" to "obstinate",
             "radvu" to "weeping", "rona" to "weeping", "udaas" to "sadness", "udasi" to "sadness",
-            // Sensory & Head Organs
             "aankh" to "eye", "aankho" to "eye", "kaan" to "ear", "naak" to "nose",
             "dant" to "teeth", "daant" to "teeth", "gala" to "throat", "galo" to "throat",
-            // Abdomen / Gastro-intestinal
             "pet" to "abdomen", "pota" to "abdomen", "abdominal" to "abdomen",
             "gas" to "flatulence", "gassy" to "flatulence", "bloating" to "distension flatulence",
             "bloated" to "distension", "afra" to "distension flatulence", "aaphra" to "distension flatulence", "aafro" to "distension flatulence",
             "vayu" to "flatulence", "vaat" to "flatulence", "aadhman" to "flatulence",
             "ulti" to "vomiting nausea", "chardi" to "vomiting nausea", "ubka" to "nausea",
-            // Stool & Bowels
             "sandas" to "stool", "tatti" to "stool", "jhada" to "stool diarrhea", "dast" to "stool diarrhea",
             "kadak" to "hard", "kathin" to "hard", "mal" to "stool", "malavarodh" to "constipation", "kabjiat" to "constipation", "kabj" to "constipation", "kabziyat" to "constipation",
-            // Respiratory / Chest
             "khansi" to "cough", "udhras" to "cough", "dhans" to "cough", "chhati" to "chest", "chhathi" to "chest", "saans" to "respiration", "swas" to "respiration",
-            // Extremities / Joints
             "guthno" to "knee", "ghutna" to "knee", "pag" to "extremities leg", "pair" to "extremities leg",
             "haath" to "extremities hand", "kamar" to "back", "peeth" to "back", "sandha" to "joints", "sandhi" to "joints",
-            // Modalities: Sun, Weather, Time
-            "dhoop" to "sun light", "tadvu" to "sun", "suraj" to "sun", "garmi" to "warmth heat", "thand" to "cold", "thandi" to "cold",
+            "dhoop" to "sun", "tadvu" to "sun", "suraj" to "sun", "garmi" to "warmth heat", "thand" to "cold", "thandi" to "cold",
             "raat" to "night", "ratri" to "night", "savare" to "morning", "subah" to "morning", "bapore" to "noon", "dopahar" to "noon",
             "chalva" to "walking motion", "halvachalva" to "motion", "chalna" to "walking motion", "aaram" to "rest",
-            // Desires & Cravings / Thirst
-            "mithai" to "sweets desire", "iccha" to "desire craving", "tamanna" to "desire", "ichha" to "desire craving",
+            "mithai" to "sweets desire", "iccha" to "desire", "tamanna" to "desire", "ichha" to "desire",
             "khava" to "eating", "peeva" to "drinking", "peena" to "drinking",
             "pyas" to "thirst", "pyaas" to "thirst", "taras" to "thirst",
-            // Skin
             "chamdi" to "skin", "khajli" to "itching", "kharas" to "itching", "chhale" to "eruptions", "fodi" to "eruptions",
-            // Fever / Chill
             "bukhar" to "fever", "tav" to "fever", "kapkapi" to "chill shivering", "dhrujari" to "shivering"
         )
 
-        val rawWords = cleanLower.split(" ").filter { it.length >= 2 }
+        val rawWords = cleanLower.split(" ").filter { it.isNotBlank() }
         val mappedWords = mutableListOf<String>()
         for (w in rawWords) {
-            val mapped = multilingualMapping[w]
+            val mapped = terminologyMap[w]
             if (mapped != null) {
                 mappedWords.addAll(mapped.split(" "))
             } else {
@@ -1094,13 +1137,11 @@ class AiRubricSuggester(
         }
         val normalizedEnglish = mappedWords.joinToString(" ").replace("\\s+".toRegex(), " ").trim()
 
-        // Step 3: Ambiguity Check for multi-sense generic words (e.g. bare "obstinate" or "headstrong")
-        val isBareObstinate = (cleanLower == "obstinate" || cleanLower == "headstrong" || cleanLower.matches("(?i)^(obstinate|headstrong)$".toRegex()))
+        // Ambiguity check for bare generic words
+        val isBareObstinate = cleanLower.matches("(?i)^(obstinate|headstrong)$".toRegex())
         val hasExplicitMentalCategory = category.contains("mental", ignoreCase = true)
-        val hasMentalContext = cleanLower.contains("child") || cleanLower.contains("mind") ||
-                               cleanLower.contains("disposition") || cleanLower.contains("temper") ||
-                               cleanLower.contains("mood") || cleanLower.contains("stubborn") ||
-                               cleanLower.contains("jiddi") || cleanLower.contains("jidd")
+        val hasMentalContext = listOf("child", "mind", "disposition", "temper", "mood", "stubborn", "jiddi", "jidd")
+            .any { containsWord(cleanLower, it) }
 
         if (isBareObstinate && !hasExplicitMentalCategory && !hasMentalContext && clarification.isBlank()) {
             return SemanticInterpretation(
@@ -1109,9 +1150,9 @@ class AiRubricSuggester(
                 targetChapters = emptyList(),
                 searchPhrases = emptyList(),
                 keywords = emptyList(),
-                clinicalRationale = "Multi-sense symptom: can indicate mental stubbornness or physical obstinate condition.",
+                clinicalRationale = "Multi-sense symptom: can indicate mental stubbornness or a physical obstinate condition.",
                 isAmbiguous = true,
-                clarifyingQuestion = "'Obstinate' se aapka matlab mental stubbornness hai ya koi physical symptom (jaise constipation) jo resolve nahi ho raha?",
+                clarifyingQuestion = "Does 'obstinate' refer to mental stubbornness or a stubborn physical complaint (e.g. constipation)?",
                 clarificationOptions = listOf(
                     ClarificationOption(
                         label = "Mental stubbornness / headstrong",
@@ -1127,72 +1168,54 @@ class AiRubricSuggester(
             )
         }
 
-        val ambiguous = isSymptomAmbiguous(normalizedEnglish.ifBlank { symptomText }, clarification)
-        if (ambiguous) {
+        if (isSymptomAmbiguous(normalizedEnglish.ifBlank { symptomText }, clarification)) {
             return SemanticInterpretation(
                 normalizedClinicalEnglish = normalizedEnglish.ifBlank { symptomText },
                 primaryDomain = "Unknown",
                 targetChapters = emptyList(),
                 searchPhrases = emptyList(),
                 keywords = emptyList(),
-                clinicalRationale = "Symptom is incomplete or ambiguous.",
+                clinicalRationale = "Symptom needs more clinical detail.",
                 isAmbiguous = true,
-                clarifyingQuestion = "I couldn’t understand this symptom clearly. Please explain it in more detail (location, sensation, modalities).",
+                clarifyingQuestion = "Please describe the location, sensation, or worse/better modality clearly.",
                 clarificationOptions = emptyList()
             )
         }
 
-        // Step 2: Kent Classical Filing Conventions
-        val isMental = hasExplicitMentalCategory || hasMentalContext || isMentalSymptom(cleanLower) ||
-                       cleanLower.contains("jiddi") || cleanLower.contains("jidd") || cleanLower.contains("gussa")
-        val targetChapters = mutableListOf<String>()
+        val isMental = hasExplicitMentalCategory || hasMentalContext || isMentalSymptom(cleanLower)
         val normLower = normalizedEnglish.lowercase()
 
+        // NOTE: "agg" and "amel" MUST NOT be in stopWords!
         val stopWords = setOf(
             "the", "and", "with", "from", "for", "due", "into", "over", "than", "that", "this",
-            "agg", "amel", "a", "an", "of", "to", "in", "at", "by", "on", "or", "is", "are",
-            "was", "were", "be", "been", "having", "has", "had", "got", "during", "after",
-            // Hindi / Gujarati / Hinglish connectors & auxiliaries
-            "ni", "ki", "ka", "ke", "ko", "se", "me", "ma", "par", "pe", "che", "chhe", "hai", "hain", "tha", "thi",
-            "hota", "hoti", "hote", "ane", "ne", "pan", "chade", "chadhe", "badhta", "badhti", "lagta", "lagti",
-            "bahut", "bahu", "ghani", "kuch", "kai", "wala", "wali", "valo", "vali", "no", "na", "nu", "rehta", "rahe"
+            "a", "an", "of", "to", "in", "at", "by", "on", "or", "is", "are", "was", "were",
+            "be", "been", "having", "has", "had", "got", "very", "patient", "feels", "feeling",
+            "ni", "ki", "ka", "ke", "ko", "se", "me", "ma", "par", "pe", "che", "chhe", "hai", "hain",
+            "tha", "thi", "hota", "hoti", "hote", "ane", "ne", "pan", "bahut", "kuch", "no", "na", "nu"
         )
 
-        val isCravings = normLower.contains("craving") || normLower.contains("desire") ||
-                         normLower.contains("desires") || normLower.contains("wants") ||
-                         normLower.contains("likes") || normLower.contains("sweet") ||
-                         normLower.contains("thirst") || normLower.contains("iccha") ||
-                         normLower.contains("ichha") || normLower.contains("tamanna")
+        val isCravings = listOf("craving", "cravings", "desire", "desires", "wants", "likes", "sweet", "sweets", "thirst", "thirstless")
+            .any { containsWord(normLower, it) }
+        val isAversion = listOf("aversion", "aversions", "dislike", "hate").any { containsWord(normLower, it) }
+        val isStool = listOf("stool", "stools", "constipation", "diarrhea", "diarrhoea").any { containsWord(normLower, it) }
+        val isGasOrFlatulence = listOf("flatulence", "flatus", "distension").any { containsWord(normLower, it) }
+        val isCough = listOf("cough", "expectoration").any { containsWord(normLower, it) }
+        val isSkin = listOf("skin", "itching", "eruptions", "urticaria", "boils", "eczema", "rash").any { containsWord(normLower, it) }
+        val isSleep = listOf("sleep", "sleeplessness", "insomnia", "dreams", "waking").any { containsWord(normLower, it) }
+        val isThermal = listOf("vital heat", "open air", "warm room", "coldness", "chilliness").any { normLower.contains(it) } ||
+                (containsWord(cleanLower, "chilly") || containsWord(cleanLower, "hot") && category.contains("general", ignoreCase = true))
 
-        val isAversion = normLower.contains("aversion") || normLower.contains("dislike") ||
-                         normLower.contains("hate")
-
-        val isStool = normLower.contains("stool") || normLower.contains("stools") ||
-                      normLower.contains("constipation") || normLower.contains("diarrhea") ||
-                      normLower.contains("diarrhoea") || normLower.contains("sandas") ||
-                      normLower.contains("kadak") || normLower.contains("malavarodh") ||
-                      normLower.contains("kabjiat")
-
-        val isGasOrFlatulence = normLower.contains("gas") || normLower.contains("flatulence") ||
-                                normLower.contains("flatus") || normLower.contains("bloat") ||
-                                normLower.contains("distension") || normLower.contains("aafro") ||
-                                normLower.contains("afra") || normLower.contains("aaphra")
-
-        if (isCravings) {
-            // Kent's Repertory: Cravings & Aversions filed under STOMACH
+        val targetChapters = mutableListOf<String>()
+        when {
+            isCravings || isAversion -> targetChapters.add("STOMACH")
+            isStool -> targetChapters.addAll(listOf("STOOL", "RECTUM"))
+            isGasOrFlatulence -> targetChapters.add("ABDOMEN")
+            isMental -> targetChapters.add("MIND")
+            isThermal -> targetChapters.addAll(listOf("GENERALITIES", "CHILL"))
+            else -> targetChapters.addAll(getTargetChaptersForCategory(category, normalizedEnglish))
+        }
+        if (targetChapters.isEmpty() && caseContextHint.contains("stomach", ignoreCase = true) && normLower.contains("eating")) {
             targetChapters.add("STOMACH")
-        } else if (isAversion) {
-            targetChapters.add("STOMACH")
-        } else if (isStool) {
-            targetChapters.add("STOOL")
-            targetChapters.add("RECTUM")
-        } else if (isGasOrFlatulence) {
-            targetChapters.add("ABDOMEN")
-        } else if (isMental) {
-            targetChapters.add("MIND")
-        } else {
-            val fromCat = getTargetChaptersForCategory(category, normalizedEnglish)
-            targetChapters.addAll(fromCat)
         }
 
         val meaningfulTokens = mappedWords
@@ -1200,43 +1223,49 @@ class AiRubricSuggester(
             .distinct()
 
         val locationTerms = setOf(
-            "head", "eye", "vision", "ear", "hearing", "nose", "face", "mouth", "teeth", "tooth",
-            "throat", "stomach", "abdomen", "chest", "cough", "back", "lumbar", "knee", "extremities",
-            "skin", "mind", "vertigo", "rectum", "stool", "bladder", "urine", "kidney", "sleep",
-            "chill", "fever", "perspiration"
+            "head", "forehead", "temple", "vertex", "occiput", "eye", "vision", "ear", "hearing",
+            "nose", "face", "mouth", "teeth", "throat", "stomach", "abdomen", "chest", "cough",
+            "back", "lumbar", "knee", "extremities", "skin", "mind", "vertigo", "rectum", "stool",
+            "bladder", "urine", "kidney", "sleep", "chill", "fever", "perspiration"
         )
-        val locations = if (isMental) emptyList() else meaningfulTokens.filter { loc -> locationTerms.contains(loc) }
+        val locations = if (isMental) emptyList() else meaningfulTokens.filter { locationTerms.contains(it) }
         val nonLocations = meaningfulTokens.filter { !locations.contains(it) }
 
         val searchPhrases = mutableListOf<String>()
         val keywords = mutableListOf<String>()
 
         when {
+            containsWord(normLower, "thirstless") -> {
+                searchPhrases.addAll(listOf("thirstless", "thirstless, heat", "thirstless, chill"))
+                keywords.addAll(listOf("thirstless", "thirst"))
+            }
+            containsWord(normLower, "thirst") -> {
+                when {
+                    normLower.contains("small") || containsWord(cleanLower, "sips") -> {
+                        searchPhrases.addAll(listOf("thirst, small quantities", "thirst, sips", "thirst, burning"))
+                    }
+                    normLower.contains("large") || normLower.contains("unquenchable") || normLower.contains("extreme") -> {
+                        searchPhrases.addAll(listOf("thirst, extreme", "thirst, large quantities", "thirst, unquenchable"))
+                    }
+                    normLower.contains("cold") -> {
+                        searchPhrases.addAll(listOf("desires, cold water", "desires, cold drinks", "thirst, cold"))
+                    }
+                    else -> searchPhrases.addAll(listOf("thirst", "thirst, evening", "thirst, night"))
+                }
+                keywords.add("thirst")
+            }
             isCravings -> {
-                val cravingDropWords = setOf("craving", "cravings", "desire", "desires", "wants", "likes", "iccha", "tamanna", "eat", "eating", "drink", "drinking")
+                val cravingDropWords = setOf("craving", "cravings", "desire", "desires", "wants", "likes", "eat", "eating", "drink", "drinking")
                 val itemTokens = meaningfulTokens.filter { !cravingDropWords.contains(it) }
                 val itemString = itemTokens.joinToString(" ")
-
                 if (normLower.contains("ice cream")) {
-                    searchPhrases.add("desires, ice cream")
-                    searchPhrases.add("desires ice cream")
-                    searchPhrases.add("ice cream")
-                    searchPhrases.add("desires, ice")
-                    searchPhrases.add("desires")
-                    keywords.add("desires, ice cream")
-                    keywords.add("ice cream")
-                    keywords.add("desires")
+                    searchPhrases.addAll(listOf("desires, ice cream", "desires, ice", "desires"))
+                    keywords.addAll(listOf("desires", "ice cream", "ice"))
                 } else if (itemString.isNotBlank()) {
-                    searchPhrases.add("desires, $itemString")
-                    searchPhrases.add("desires $itemString")
+                    searchPhrases.addAll(listOf("desires, $itemString", "desires $itemString"))
+                    if (itemTokens.isNotEmpty()) searchPhrases.add("desires, ${itemTokens[0]}")
                     searchPhrases.add(itemString)
-                    if (itemTokens.isNotEmpty()) {
-                        searchPhrases.add("desires, ${itemTokens[0]}")
-                    }
-                    searchPhrases.add("desires")
-                    keywords.add("desires, $itemString")
-                    keywords.add(itemString)
-                    keywords.add("desires")
+                    keywords.addAll(listOf("desires") + itemTokens)
                 } else {
                     searchPhrases.add("desires")
                     keywords.add("desires")
@@ -1247,130 +1276,142 @@ class AiRubricSuggester(
                 val itemTokens = meaningfulTokens.filter { !aversionDropWords.contains(it) }
                 val itemString = itemTokens.joinToString(" ")
                 if (itemString.isNotBlank()) {
-                    searchPhrases.add("aversion, $itemString")
-                    searchPhrases.add("aversion $itemString")
-                    searchPhrases.add(itemString)
-                    searchPhrases.add("aversion")
-                    keywords.add("aversion, $itemString")
-                    keywords.add(itemString)
+                    searchPhrases.addAll(listOf("aversion, $itemString", "aversion $itemString", itemString))
+                    keywords.addAll(listOf("aversion") + itemTokens)
                 } else {
                     searchPhrases.add("aversion")
                     keywords.add("aversion")
                 }
             }
             isStool -> {
-                if (normLower.contains("hard")) {
-                    searchPhrases.add("hard")
-                    searchPhrases.add("hard stool")
-                    searchPhrases.add("stool hard")
-                    keywords.add("hard")
-                    keywords.add("stool")
-                } else if (normLower.contains("constipation") || normLower.contains("malavarodh") || normLower.contains("kabj")) {
-                    searchPhrases.add("constipation")
-                    searchPhrases.add("hard")
-                    keywords.add("constipation")
-                    keywords.add("hard")
+                if (containsWord(normLower, "hard") || containsWord(normLower, "knotty")) {
+                    searchPhrases.addAll(listOf("hard, knotty", "hard", "knotty", "constipation"))
+                    keywords.addAll(listOf("hard", "knotty", "constipation"))
+                } else if (containsWord(normLower, "constipation")) {
+                    searchPhrases.addAll(listOf("constipation", "constipation, ineffectual", "hard"))
+                    keywords.addAll(listOf("constipation", "hard"))
                 } else {
-                    for (tok in meaningfulTokens) {
+                    meaningfulTokens.forEach { tok ->
                         searchPhrases.add(tok)
                         keywords.add(tok)
                     }
                 }
             }
             isGasOrFlatulence -> {
-                searchPhrases.add("flatulence")
-                searchPhrases.add("distension")
-                searchPhrases.add("flatus")
-                searchPhrases.add("flatulence, stool")
-                keywords.add("flatulence")
-                keywords.add("distension")
-                keywords.add("flatus")
-                for (tok in meaningfulTokens) {
-                    if (tok != "gas" && tok != "abdominal" && tok != "abdomen" && tok != "flatulence" && tok != "distension" && tok != "flatus") {
-                        searchPhrases.add("flatulence, $tok")
-                        if (!keywords.contains(tok)) keywords.add(tok)
-                    }
+                searchPhrases.addAll(listOf("flatulence", "distension", "flatus"))
+                keywords.addAll(listOf("flatulence", "distension", "flatus"))
+            }
+            isThermal -> {
+                if (containsWord(cleanLower, "chilly") || normLower.contains("cold agg")) {
+                    searchPhrases.addAll(listOf("heat, vital, lack of", "cold, agg.", "chilliness"))
+                    keywords.addAll(listOf("heat", "vital", "cold", "agg."))
+                } else if (normLower.contains("open air")) {
+                    searchPhrases.addAll(listOf("air, open, amel.", "air, open, agg.", "air, open"))
+                    keywords.addAll(listOf("air", "open"))
+                } else {
+                    searchPhrases.addAll(listOf("warm, agg.", "warm, room, agg.", "heat, sensation of"))
+                    keywords.addAll(listOf("warm", "heat", "agg."))
                 }
+            }
+            isCough -> {
+                if (normLower.contains("dry") && normLower.contains("night")) {
+                    searchPhrases.addAll(listOf("dry, night", "night", "dry"))
+                } else if (normLower.contains("dry")) {
+                    searchPhrases.addAll(listOf("dry", "dry, evening", "dry, morning"))
+                } else if (normLower.contains("night")) {
+                    searchPhrases.addAll(listOf("night", "midnight, after", "lying, agg."))
+                } else {
+                    nonLocations.forEach { searchPhrases.add(it) }
+                    searchPhrases.add("cough")
+                }
+                keywords.addAll(listOf("cough") + nonLocations)
+            }
+            isSkin -> {
+                if (normLower.contains("itching") && normLower.contains("night")) {
+                    searchPhrases.addAll(listOf("itching, night", "itching, warmth, agg.", "itching"))
+                } else if (normLower.contains("itching")) {
+                    searchPhrases.addAll(listOf("itching", "itching, burning", "itching, scratching"))
+                } else {
+                    nonLocations.forEach { searchPhrases.add(it) }
+                }
+                keywords.addAll(nonLocations)
+            }
+            isSleep -> {
+                if (normLower.contains("waking") || normLower.contains("2 am") || normLower.contains("3 am")) {
+                    searchPhrases.addAll(listOf("waking, midnight, after", "sleeplessness, midnight, after", "waking"))
+                } else {
+                    searchPhrases.addAll(listOf("sleeplessness", "sleeplessness, thoughts", "dreams"))
+                }
+                keywords.addAll(nonLocations + listOf("sleep", "sleeplessness"))
             }
             isMental -> {
                 if (normLower.contains("obstinate") || normLower.contains("headstrong")) {
-                    searchPhrases.add("obstinate")
-                    searchPhrases.add("obstinate, children")
-                    searchPhrases.add("headstrong")
-                    keywords.add("obstinate")
-                    keywords.add("headstrong")
+                    searchPhrases.addAll(listOf("obstinate", "obstinate, children", "headstrong"))
                 }
-                for (tok in meaningfulTokens) {
+                if (normLower.contains("2 am") || normLower.contains("midnight")) {
+                    searchPhrases.addAll(listOf("anxiety, midnight, after", "fear, night", "restlessness, night"))
+                }
+                if (normLower.contains("consolation")) {
+                    searchPhrases.addAll(listOf("consolation, agg.", "consolation, amel.", "weeping, consolation"))
+                }
+                meaningfulTokens.forEach { tok ->
                     searchPhrases.add(tok)
                     keywords.add(tok)
                 }
                 if (meaningfulTokens.size >= 2) {
-                    searchPhrases.add("${meaningfulTokens[0]} ${meaningfulTokens[1]}")
-                    searchPhrases.add("${meaningfulTokens[1]} ${meaningfulTokens[0]}")
                     searchPhrases.add("${meaningfulTokens[0]}, ${meaningfulTokens[1]}")
                     searchPhrases.add("${meaningfulTokens[1]}, ${meaningfulTokens[0]}")
                 }
             }
             else -> {
-                val isHeadache = normLower.contains("head pain") || normLower.contains("headache") || locations.contains("head")
+                val isHeadache = normLower.contains("head pain") || locations.contains("head")
                 if (isHeadache) {
-                    if (normLower.contains("right")) {
-                        searchPhrases.add("pain, sides, right")
-                        keywords.add("pain")
-                        keywords.add("right")
-                    }
-                    if (normLower.contains("left")) {
-                        searchPhrases.add("pain, sides, left")
-                        keywords.add("pain")
-                        keywords.add("left")
-                    }
-                    if (normLower.contains("sun")) {
-                        searchPhrases.add("pain, sun")
-                        keywords.add("pain")
-                        keywords.add("sun")
-                    }
-                    if (normLower.contains("throbbing") || normLower.contains("pulsating")) {
-                        searchPhrases.add("pain, pulsating")
-                        searchPhrases.add("pain, throbbing")
-                        keywords.add("pulsating")
-                        keywords.add("pain")
+                    if (normLower.contains("right")) searchPhrases.add("pain, sides, right")
+                    if (normLower.contains("left")) searchPhrases.add("pain, sides, left")
+                    if (normLower.contains("sun")) searchPhrases.addAll(listOf("pain, sun", "pain, forehead, sunlight", "sun, from exposure to"))
+                    if (normLower.contains("forehead")) searchPhrases.add("pain, forehead")
+                    if (normLower.contains("temple")) searchPhrases.add("pain, temples")
+                    if (normLower.contains("occiput")) searchPhrases.add("pain, occiput")
+                    if (normLower.contains("pulsating")) searchPhrases.add("pain, pulsating")
+                    if (normLower.contains("pressure") && normLower.contains("amel.")) searchPhrases.add("pain, pressure, amel.")
+                    if (normLower.contains("motion") && normLower.contains("agg.")) searchPhrases.add("pain, motion, agg.")
+                    nonLocations.filter { it != "pain" && it != "agg." && it != "amel." }.forEach { mod ->
+                        searchPhrases.add("pain, $mod")
                     }
                     searchPhrases.add("pain")
                     keywords.add("pain")
-                    for (mod in nonLocations) {
-                        searchPhrases.add("pain, $mod")
-                        searchPhrases.add(mod)
-                        if (!keywords.contains(mod)) keywords.add(mod)
-                    }
                 }
-                // 1. Generate location + sensation/modality phrases
+
+                // Modality-aware combos
+                val hasAgg = nonLocations.contains("agg.")
+                val hasAmel = nonLocations.contains("amel.")
+                for (mod in nonLocations.filter { it != "agg." && it != "amel." }.take(4)) {
+                    if (hasAgg) searchPhrases.add("$mod, agg.")
+                    if (hasAmel) searchPhrases.add("$mod, amel.")
+                }
+
                 for (loc in locations) {
                     for (mod in nonLocations.take(3)) {
                         searchPhrases.add("$loc $mod")
                     }
                 }
-                // 2. Bigrams from meaningful tokens
                 if (meaningfulTokens.size >= 2) {
                     searchPhrases.add("${meaningfulTokens[0]} ${meaningfulTokens[1]}")
                     if (meaningfulTokens.size >= 3) {
                         searchPhrases.add("${meaningfulTokens[0]} ${meaningfulTokens[2]}")
-                        searchPhrases.add("${meaningfulTokens[1]} ${meaningfulTokens[2]}")
                     }
                 } else if (meaningfulTokens.isNotEmpty()) {
                     searchPhrases.add(meaningfulTokens[0])
                 }
-                for (loc in locations) keywords.add(loc)
-                for (w in meaningfulTokens) {
-                    if (!keywords.contains(w) && keywords.size < 6) keywords.add(w)
-                }
+                locations.forEach { keywords.add(it) }
+                meaningfulTokens.forEach { w -> if (!keywords.contains(w) && keywords.size < 6) keywords.add(w) }
             }
         }
 
         val primaryDomain = when {
             isCravings || isAversion -> "STOMACH"
             isMental -> "MIND"
-            isStool -> "PARTICULAR"
-            targetChapters.contains("GENERALITIES") -> "GENERALITIES"
+            isThermal || targetChapters.contains("GENERALITIES") -> "GENERALITIES"
             else -> "PARTICULAR"
         }
 
@@ -1380,36 +1421,40 @@ class AiRubricSuggester(
             targetChapters = targetChapters.distinct(),
             searchPhrases = searchPhrases.distinct(),
             keywords = keywords.distinct(),
-            clinicalRationale = "Matches clinical symptom terminology and Kent filing conventions.",
+            clinicalRationale = "Matched using Kent grammar and clinical domain alignment.",
             isAmbiguous = false,
-            clarifyingQuestion = null,
-            clarificationOptions = emptyList()
+            sourceMode = AiSourceMode.OFFLINE_ENGINE
         )
     }
 
     /**
-     * Calculates an authentic, clinically grounded confidence percentage.
-     * Evaluates symptom-to-rubric token containment, lexical overlap, chapter alignment,
-     * and exact concept matching. Avoids arbitrary hardcoded tier clamping.
+     * Clinically grounded confidence scorer evaluating concept match, modality alignment
+     * (agg./amel.), token overlap, and chapter exactness.
      */
     fun calculateDynamicConfidence(
         symptomText: String,
         rubric: RubricEntity,
         rank: Int,
         relevanceGrade: String,
-        category: String = ""
+        category: String = "",
+        expectedChapters: List<String> = emptyList()
     ): Int {
         val stopWords = setOf(
             "the", "and", "with", "from", "for", "due", "into", "over", "than", "that", "this",
-            "agg", "amel", "a", "an", "of", "to", "in", "at", "by", "on", "or", "is", "are",
-            "was", "were", "be", "been", "having", "has", "had", "got", "during", "after"
+            "a", "an", "of", "to", "in", "at", "by", "on", "or", "is", "are", "was", "were",
+            "be", "been", "having", "has", "had", "got"
         )
         val sClean = symptomText.lowercase()
-            .replace("[-:,;./()><+]".toRegex(), " ")
+            .replace("<", " agg ")
+            .replace(">", " amel ")
+            .replace("worse", "agg")
+            .replace("better", "amel")
+            .replace("throbbing", "pulsating")
+            .replace("[-:,;./()]+".toRegex(), " ")
             .replace("\\s+".toRegex(), " ")
             .trim()
         val rClean = rubric.rubricText.lowercase()
-            .replace("[-:,;./()><+]".toRegex(), " ")
+            .replace("[-:,;./()]+".toRegex(), " ")
             .replace("\\s+".toRegex(), " ")
             .trim()
 
@@ -1421,47 +1466,52 @@ class AiRubricSuggester(
             .filter { it.isNotBlank() && !stopWords.contains(it) }
             .toSet()
 
-        // 1. Direct concept exact match
         val isExactConceptMatch = when {
             sClean.contains("desire") && rClean.contains("desires") && sClean.contains("ice cream") && rClean.contains("ice cream") -> true
             sClean.contains("hard") && sClean.contains("stool") && rubric.chapter.equals("STOOL", ignoreCase = true) && rClean == "hard" -> true
-            sClean.contains("throbbing") && sClean.contains("head") && rubric.chapter.equals("HEAD", ignoreCase = true) && (rClean.contains("pulsating") || rClean.contains("throbbing")) -> true
+            sClean.contains("pulsating") && sClean.contains("head") && rubric.chapter.equals("HEAD", ignoreCase = true) && rClean.contains("pulsating") -> true
             sClean.contains("fear") && sClean.contains("dark") && rubric.chapter.equals("MIND", ignoreCase = true) && rClean.contains("fear") && rClean.contains("dark") -> true
-            rClean == sClean || rClean.contains(sClean) || sClean.contains(rClean) -> true
+            rClean == sClean -> true
             else -> false
         }
 
-        if (isExactConceptMatch) {
-            return 96
-        }
+        if (isExactConceptMatch) return 96
 
-        // 2. Token overlap ratio
         val matchedTokens = sTokens.count { tok ->
             rTokens.contains(tok) || rTokens.any {
                 it.startsWith(tok) || tok.startsWith(it) ||
                 (tok == "desire" && it == "desires") || (tok == "desires" && it == "desire") ||
-                (tok == "craving" && it == "desires") || (tok == "headache" && it == "head")
+                (tok == "craving" && it == "desires") || (tok == "headache" && it == "head") ||
+                (tok == "sips" && it == "small")
             }
         }
 
         val coverageRatio = if (sTokens.isNotEmpty()) matchedTokens.toFloat() / sTokens.size.toFloat() else 0.5f
 
-        val baseScore = when {
-            coverageRatio >= 1.0f -> 91
-            coverageRatio >= 0.66f -> 84
-            coverageRatio >= 0.50f -> 76
-            coverageRatio >= 0.33f -> 65
-            else -> 52
+        var score = when {
+            coverageRatio >= 1.0f -> 90
+            coverageRatio >= 0.75f -> 85
+            coverageRatio >= 0.50f -> 77
+            coverageRatio >= 0.33f -> 67
+            else -> 54
         }
 
-        var bonus = 0
-        if (relevanceGrade.contains("High", ignoreCase = true) || relevanceGrade.contains("Direct", ignoreCase = true)) {
-            bonus += 2
-        }
-        if (sTokens.isNotEmpty() && rClean.contains(sTokens[0])) {
-            bonus += 1
+        // Modality alignment bonus / penalty
+        if (sTokens.contains("agg") && rTokens.contains("agg")) score += 4
+        if (sTokens.contains("amel") && rTokens.contains("amel")) score += 4
+        if (sTokens.contains("agg") && rTokens.contains("amel")) score -= 12
+        if (sTokens.contains("amel") && rTokens.contains("agg")) score -= 12
+
+        // Chapter alignment bonus
+        if (expectedChapters.isNotEmpty() && rubric.chapter.uppercase().trim() == expectedChapters.firstOrNull()) {
+            score += 3
         }
 
-        return (baseScore + bonus).coerceIn(40, 97)
+        // Shorter, concise canonical Kent rubrics beat overly long secondary sub-rubrics when coverage ties
+        if (rTokens.size <= 4 && matchedTokens >= 2) {
+            score += 2
+        }
+
+        return score.coerceIn(42, 97)
     }
 }
