@@ -1047,5 +1047,63 @@ class RootChartComprehensiveQATest {
         assertTrue("Boger BBCR search must return hits", bogerRepHits.isNotEmpty())
         assertTrue("Roberts Sensations search must return hits", robertsRepHits.isNotEmpty())
     }
+
+    @Test
+    fun testMultiRepertoryAiRubricSuggesterAcrossAll5Books() = runBlocking {
+        val suggester = AiRubricSuggester(repertoryRepo)
+
+        // 1. Verify chapter mapping across all non-Kent repertories
+        assertTrue(suggester.mapChaptersForRepertory(listOf("EXTREMITIES"), RepertoryRepository.REPERTORY_BOERICKE).contains("LOCOMOTOR SYSTEM"))
+        assertTrue(suggester.mapChaptersForRepertory(listOf("EXTREMITIES"), RepertoryRepository.REPERTORY_BOGER).contains("UPPEREXTREMITIES"))
+        assertTrue(suggester.mapChaptersForRepertory(listOf("COUGH"), RepertoryRepository.REPERTORY_NASH).contains("RESPIRAT"))
+
+        // 2. Boericke Clinical: headache / brain symptom strictly returns Boericke rubrics
+        val boerickeGroup = suggester.generateCandidatesForSymptom(
+            symptomIndex = 1,
+            symptomText = "throbbing headache worse light",
+            repertoryType = RepertoryRepository.REPERTORY_BOERICKE,
+            category = "Physical Particular"
+        )
+        assertTrue("Boericke AI must suggest >= 1 verified rubric", boerickeGroup.candidates.isNotEmpty())
+        assertTrue("Boericke AI must return only Boericke source",
+            boerickeGroup.candidates.all { it.rubric.source.equals("Boericke", ignoreCase = true) }
+        )
+
+        // 3. Boger BBCR: cold air worse / rheumatism must return Boger source only
+        val bogerGroup = suggester.generateCandidatesForSymptom(
+            symptomIndex = 2,
+            symptomText = "pain knee cold air worse",
+            repertoryType = RepertoryRepository.REPERTORY_BOGER,
+            category = "Physical Particular"
+        )
+        assertTrue("Boger AI must suggest >= 1 verified rubric", bogerGroup.candidates.isNotEmpty())
+        assertTrue("Boger AI must return only Boger source",
+            bogerGroup.candidates.all { it.rubric.source.equals("Boger", ignoreCase = true) }
+        )
+
+        // 4. Roberts Sensations: band around head / bursting sensation must return Roberts source only
+        val robertsGroup = suggester.generateCandidatesForSymptom(
+            symptomIndex = 3,
+            symptomText = "band around head bursting sensation",
+            repertoryType = RepertoryRepository.REPERTORY_ROBERTS,
+            category = "Physical Particular"
+        )
+        assertTrue("Roberts AI must suggest >= 1 verified rubric", robertsGroup.candidates.isNotEmpty())
+        assertTrue("Roberts AI must return only Roberts source",
+            robertsGroup.candidates.all { it.rubric.source.equals("Roberts", ignoreCase = true) }
+        )
+
+        // 5. Nash Regional Leaders: cough / abdominal weakness must return Nash source only
+        val nashGroup = suggester.generateCandidatesForSymptom(
+            symptomIndex = 4,
+            symptomText = "weakness in abdomen worse lying right side",
+            repertoryType = RepertoryRepository.REPERTORY_NASH,
+            category = "Physical Particular"
+        )
+        assertTrue("Nash AI must suggest >= 1 verified rubric", nashGroup.candidates.isNotEmpty())
+        assertTrue("Nash AI must return only Nash source",
+            nashGroup.candidates.all { it.rubric.source.equals("Nash", ignoreCase = true) }
+        )
+    }
 }
 

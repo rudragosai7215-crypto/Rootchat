@@ -62,9 +62,11 @@ data class SymptomRubricGroup(
 )
 
 /**
- * Service for generating AI-interpreted and Room-database-verified rubric candidates.
+ * Service for generating AI-interpreted and Room-database-verified rubric candidates
+ * across ALL supported repertories (Original Kent, Kent Extended, Boericke Clinical,
+ * Boger BBCR, Roberts Sensations As If, and Nash Regional Leaders).
  * Uses a single batched Gemini 2.5 Flash request for whole-case totality context, with a
- * comprehensive 150+ concept Kent-grammar offline clinical matcher as seamless fallback.
+ * comprehensive book-aware offline clinical matcher as seamless fallback.
  */
 class AiRubricSuggester(
     private val repertoryRepository: RepertoryRepository
@@ -211,28 +213,179 @@ class AiRubricSuggester(
         listOf("perspiration", "sweat", "sweating") to listOf("PERSPIRATION")
     )
 
+    private fun isKentFamily(repertoryType: String): Boolean =
+        repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT ||
+            repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT
+
     /**
-     * Stage 1 Category Filtering with strict word boundaries.
+     * Translates canonical Kent chapter names into the exact chapter names present in
+     * the chosen repertory (Boericke 25, Boger 61, Nash 24, Roberts, or Kent 37/40).
      */
-    fun getTargetChaptersForCategory(category: String, symptomText: String): List<String> {
+    fun mapChaptersForRepertory(kentChapters: List<String>, repertoryType: String): List<String> {
+        if (kentChapters.isEmpty()) return emptyList()
+        val upper = kentChapters.map { it.uppercase().trim() }.distinct()
+        return when (repertoryType) {
+            RepertoryRepository.REPERTORY_ORIGINAL_KENT ->
+                upper.filter { RepertoryRepository.ORIGINAL_KENT_CHAPTERS.contains(it) }
+            RepertoryRepository.REPERTORY_EXTENDED_KENT -> upper
+            RepertoryRepository.REPERTORY_BOERICKE -> {
+                val out = mutableListOf<String>()
+                for (ch in upper) {
+                    when (ch) {
+                        "MIND" -> out.addAll(listOf("MIND", "NERVOUS SYSTEM"))
+                        "VERTIGO" -> out.addAll(listOf("HEAD", "NERVOUS SYSTEM", "GENERALITIES"))
+                        "HEAD" -> out.add("HEAD")
+                        "EYE", "VISION" -> out.add("EYES")
+                        "EAR", "HEARING" -> out.add("EARS")
+                        "NOSE" -> out.add("NOSE")
+                        "FACE" -> out.add("FACE")
+                        "MOUTH" -> out.addAll(listOf("MOUTH", "TONGUE", "TASTE"))
+                        "TEETH" -> out.addAll(listOf("TEETH", "GUMS"))
+                        "THROAT", "EXTERNAL THROAT" -> out.add("THROAT")
+                        "STOMACH" -> out.addAll(listOf("STOMACH", "TASTE"))
+                        "ABDOMEN", "RECTUM", "STOOL" -> out.add("ABDOMEN")
+                        "BLADDER", "KIDNEYS", "URINE", "URETHRA" -> out.add("URINARY SYSTEM")
+                        "PROSTATE GLAND", "GENITALIA MALE" -> out.add("MALE SEXUAL SYSTEM")
+                        "GENITALIA FEMALE" -> out.add("FEMALE SEXUAL SYSTEM")
+                        "LARYNX AND TRACHEA", "RESPIRATION", "COUGH", "EXPECTORATION", "CHEST" ->
+                            out.add("RESPIRATORY SYSTEM")
+                        "BACK", "EXTREMITIES" -> out.add("LOCOMOTOR SYSTEM")
+                        "BLOOD", "HEART & CIRCULATION" -> out.add("CIRCULATORY SYSTEM")
+                        "SKIN" -> out.add("SKIN")
+                        "FEVER" -> out.addAll(listOf("FEVER", "GENERALITIES"))
+                        "SLEEP", "CHILL", "PERSPIRATION" -> out.addAll(listOf("GENERALITIES", "MODALITIES"))
+                        "CLINICAL", "GENERALITIES" -> out.addAll(listOf("GENERALITIES", "MODALITIES"))
+                        else -> out.add(ch)
+                    }
+                }
+                out.distinct()
+            }
+            RepertoryRepository.REPERTORY_BOGER -> {
+                val out = mutableListOf<String>()
+                for (ch in upper) {
+                    when (ch) {
+                        "MIND" -> out.add("MIND")
+                        "VERTIGO" -> out.addAll(listOf("VERTIGO", "SENSORIUM"))
+                        "HEAD" -> out.addAll(listOf("HEADINTERNAL", "HEADEXTERNAL", "SENSORIUM"))
+                        "EYE" -> out.add("EYES")
+                        "VISION" -> out.add("VISION")
+                        "EAR", "HEARING" -> out.add("EARS")
+                        "NOSE" -> out.addAll(listOf("NOSE", "CORYZA"))
+                        "FACE" -> out.add("FACE")
+                        "MOUTH" -> out.addAll(listOf("MOUTH", "TASTE"))
+                        "TEETH" -> out.add("TEETH")
+                        "THROAT" -> out.add("THROAT")
+                        "EXTERNAL THROAT" -> out.addAll(listOf("NECK", "GLANDS"))
+                        "STOMACH" -> out.addAll(listOf("STOMACH", "APPETITE", "THIRST", "NAUSEA", "ERUCTATION", "HICCOUGH", "WATERBRASH"))
+                        "ABDOMEN" -> out.addAll(listOf("ABDOMEN", "ABDOMENEXTERNAL", "FLATULENCE", "HYPOCHONDRIA", "INGUINAL"))
+                        "RECTUM" -> out.addAll(listOf("ANUS", "STOOL", "PERINEUM"))
+                        "STOOL" -> out.addAll(listOf("STOOL", "ANUS"))
+                        "BLADDER", "KIDNEYS", "URETHRA", "URINE" -> out.addAll(listOf("URINARY", "URINE"))
+                        "PROSTATE GLAND" -> out.addAll(listOf("PROSTATE", "URINARY"))
+                        "GENITALIA MALE" -> out.addAll(listOf("MALE", "SEXUAL", "GENITALIA"))
+                        "GENITALIA FEMALE" -> out.addAll(listOf("FEMALE", "MENSTRUATION", "SEXUAL", "GENITALIA"))
+                        "LARYNX AND TRACHEA" -> out.addAll(listOf("LARYNX", "VOICE"))
+                        "RESPIRATION" -> out.add("RESPIRATION")
+                        "COUGH", "EXPECTORATION" -> out.add("COUGH")
+                        "CHEST" -> out.add("CHEST")
+                        "BACK" -> out.addAll(listOf("BACK", "NECK"))
+                        "EXTREMITIES" -> out.addAll(listOf("UPPEREXTREMITIES", "LOWEREXTREMITIES", "BONES"))
+                        "SLEEP" -> out.addAll(listOf("SLEEP", "DREAMS"))
+                        "CHILL" -> out.addAll(listOf("FEVERCHILL", "FEVER", "COMPOUNDFEVER"))
+                        "FEVER" -> out.addAll(listOf("FEVER", "HEAT", "COMPOUNDFEVER", "FEVERCHILL"))
+                        "PERSPIRATION" -> out.add("SWEAT")
+                        "SKIN" -> out.add("SKIN")
+                        "BLOOD", "HEART & CIRCULATION" -> out.addAll(listOf("CIRCULATION", "BLOOD"))
+                        "GENERALITIES", "CLINICAL" ->
+                            out.addAll(listOf("AGGRAVATION & AMELIORATION", "TIME", "SENSATIONS & COMPLAINTS", "GLANDS"))
+                        else -> out.add(ch)
+                    }
+                }
+                out.distinct()
+            }
+            RepertoryRepository.REPERTORY_NASH -> {
+                val out = mutableListOf<String>()
+                for (ch in upper) {
+                    when (ch) {
+                        "MIND" -> out.add("MIND")
+                        "VERTIGO", "HEAD" -> out.add("HEAD")
+                        "EYE", "VISION" -> out.add("EYES")
+                        "EAR", "HEARING" -> out.add("EARS")
+                        "NOSE" -> out.add("NOSE")
+                        "FACE" -> out.add("FACE")
+                        "MOUTH", "TEETH" -> out.add("MOUTH")
+                        "THROAT", "EXTERNAL THROAT" -> out.addAll(listOf("MOUTH", "NECKBACK"))
+                        "STOMACH" -> out.add("STOMACH")
+                        "ABDOMEN" -> out.add("ABDOMEN")
+                        "RECTUM", "STOOL" -> out.addAll(listOf("ANUS", "ABDOMEN"))
+                        "BLADDER", "KIDNEYS", "URINE", "URETHRA", "PROSTATE GLAND" -> out.add("URINARY")
+                        "GENITALIA MALE" -> out.add("MALE")
+                        "GENITALIA FEMALE" -> out.add("FEMALE")
+                        "LARYNX AND TRACHEA", "RESPIRATION", "COUGH", "EXPECTORATION", "CHEST" -> out.add("RESPIRAT")
+                        "BACK" -> out.add("NECKBACK")
+                        "EXTREMITIES" -> out.addAll(listOf("EXTREMIT", "BONES"))
+                        "SLEEP" -> out.add("SLEEP")
+                        "CHILL", "FEVER" -> out.addAll(listOf("CHILL", "GENERAL"))
+                        "PERSPIRATION", "CLINICAL", "GENERALITIES" -> out.addAll(listOf("GENERAL", "CONSTITU", "CAUSES"))
+                        "BLOOD", "HEART & CIRCULATION" -> out.addAll(listOf("HEART", "GENERAL"))
+                        "SKIN" -> out.add("SKIN")
+                        else -> out.add(ch)
+                    }
+                }
+                out.distinct()
+            }
+            RepertoryRepository.REPERTORY_ROBERTS -> {
+                val out = mutableListOf<String>()
+                for (ch in upper) {
+                    when (ch) {
+                        "EYE", "VISION" -> out.add("EYE")
+                        "EAR", "HEARING" -> out.add("EAR")
+                        "GENERALITIES", "CLINICAL", "CHILL", "FEVER", "PERSPIRATION" -> out.add("GENERAL")
+                        "HEART & CIRCULATION", "BLOOD" -> out.addAll(listOf("HEART", "CHEST"))
+                        "BLADDER", "KIDNEYS", "URINE", "URETHRA" -> out.add("URINARY")
+                        "GENITALIA FEMALE" -> out.add("FEMALE")
+                        "GENITALIA MALE", "PROSTATE GLAND" -> out.add("MALE")
+                        "RESPIRATION", "COUGH", "EXPECTORATION", "LARYNX AND TRACHEA" -> out.add("CHEST")
+                        else -> out.add(ch)
+                    }
+                }
+                out.distinct()
+            }
+            else -> upper
+        }
+    }
+
+    /**
+     * Stage 1 Category Filtering with strict word boundaries, mapped to the selected repertory.
+     */
+    fun getTargetChaptersForCategory(
+        category: String,
+        symptomText: String,
+        repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT
+    ): List<String> {
         val cat = category.trim().lowercase()
         val text = symptomText.lowercase()
 
         // 1. Mental domain
         if (cat.contains("mental") || isMentalSymptom(text)) {
-            return listOf("MIND")
+            return mapChaptersForRepertory(listOf("MIND"), repertoryType)
         }
 
-        // 2. Desires, cravings, aversions, thirst, appetite -> STOMACH
+        // 2. Desires, cravings, aversions, thirst, appetite -> STOMACH (+ Boger/Nash equivalents)
         val cravingWords = listOf("craving", "cravings", "desire", "desires", "aversion", "aversions", "thirst", "thirstless", "appetite", "sweet", "sweets", "salt", "ice cream", "mithai", "iccha")
         if (cravingWords.any { containsWord(text, it) }) {
-            return listOf("STOMACH", "MOUTH")
+            val base = if (repertoryType == RepertoryRepository.REPERTORY_NASH) {
+                listOf("STOMACH", "GENERAL")
+            } else {
+                listOf("STOMACH", "MOUTH")
+            }
+            return mapChaptersForRepertory(base, repertoryType)
         }
 
         // 3. Thermal generals (when not tied to local acute inflammation)
         val thermalWords = listOf("chilly", "vital heat", "open air", "warm room", "warmth", "draft", "change of weather", "weather")
         if (thermalWords.any { containsWord(text, it) } && cat.contains("general")) {
-            return listOf("GENERALITIES", "CHILL")
+            return mapChaptersForRepertory(listOf("GENERALITIES", "CHILL"), repertoryType)
         }
 
         // 4. Anatomical particular mapping with word boundaries
@@ -243,10 +396,10 @@ class AiRubricSuggester(
             }
         }
         if (matched.isNotEmpty()) {
-            return matched.distinct()
+            return mapChaptersForRepertory(matched.distinct(), repertoryType)
         }
 
-        return when {
+        val canonicalDefaults = when {
             cat.contains("general") -> {
                 listOf("GENERALITIES", "SLEEP", "STOMACH", "CHILL", "FEVER", "PERSPIRATION")
             }
@@ -260,6 +413,7 @@ class AiRubricSuggester(
             }
             else -> emptyList()
         }
+        return mapChaptersForRepertory(canonicalDefaults, repertoryType)
     }
 
     private suspend fun searchRubricsConstrained(
@@ -270,11 +424,12 @@ class AiRubricSuggester(
         val q = query.trim()
         if (q.isBlank()) return emptyList()
 
-        val isKentBook = repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT ||
-            repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT
-        if (isKentBook && targetChapters.isNotEmpty()) {
+        val mappedChapters = mapChaptersForRepertory(targetChapters, repertoryType)
+        val effectiveChapters = if (mappedChapters.isNotEmpty()) mappedChapters else targetChapters
+
+        if (effectiveChapters.isNotEmpty()) {
             val inChapters = repertoryRepository.searchRubricsInChapters(
-                targetChapters,
+                effectiveChapters,
                 q,
                 limit = 60,
                 repertoryType = repertoryType
@@ -285,13 +440,13 @@ class AiRubricSuggester(
 
             // Strip chapter name tokens and retry inside target chapters
             val strippedQ = q.split(" ")
-                .filter { token -> !targetChapters.any { it.equals(token, ignoreCase = true) } }
+                .filter { token -> !effectiveChapters.any { it.equals(token, ignoreCase = true) } }
                 .joinToString(" ")
                 .trim()
 
             if (strippedQ.isNotBlank() && strippedQ != q) {
                 val inChaptersStripped = repertoryRepository.searchRubricsInChapters(
-                    targetChapters,
+                    effectiveChapters,
                     strippedQ,
                     limit = 60,
                     repertoryType = repertoryType
@@ -303,30 +458,43 @@ class AiRubricSuggester(
         }
 
         val fullResults = repertoryRepository.searchRubrics(q, repertoryType)
-        return if (isKentBook && targetChapters.isNotEmpty()) {
-            fullResults.filter { targetChapters.contains(it.chapter.uppercase().trim()) }.ifEmpty { fullResults }
-        } else {
-            fullResults
+        if (effectiveChapters.isNotEmpty()) {
+            val chapterFiltered = fullResults.filter { effectiveChapters.contains(it.chapter.uppercase().trim()) }
+            // In compact or alternative repertories (Boericke/Boger/Roberts/Nash), allow whole-book fallback when chapter naming differs
+            if (chapterFiltered.isNotEmpty() || isKentFamily(repertoryType)) {
+                return chapterFiltered
+            }
         }
+        return fullResults
     }
 
     /**
      * Deterministic clinical guardrail verifying symptom and rubric share the same
-     * plane and anatomical organ union (fixing multi-organ symptoms like "headache extending to eye").
+     * plane and anatomical organ union, adapted cleanly to the selected repertory's chapter layout.
      */
     fun verifyCandidateClinicalMatchLocal(
         symptomText: String,
         category: String,
-        rubric: RubricEntity
+        rubric: RubricEntity,
+        repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT
     ): Pair<Boolean, String> {
         val sLower = symptomText.lowercase().trim()
         val rubricChap = rubric.chapter.uppercase().trim()
         val rTextLower = rubric.rubricText.lowercase().trim()
         val isMental = category.contains("mental", ignoreCase = true) || isMentalSymptom(sLower)
+        val isKent = isKentFamily(repertoryType)
+
+        val mentalChapters = mapChaptersForRepertory(listOf("MIND"), repertoryType).toSet() + "MIND"
+        val cravingChapters = (mapChaptersForRepertory(listOf("STOMACH", "GENERALITIES"), repertoryType) +
+            listOf("STOMACH", "GENERALITIES", "APPETITE", "THIRST", "GENERAL")).toSet()
+        val stoolChapters = (mapChaptersForRepertory(listOf("STOOL", "RECTUM"), repertoryType) +
+            listOf("STOOL", "RECTUM", "ANUS", "ABDOMEN")).toSet()
+        val gasChapters = (mapChaptersForRepertory(listOf("ABDOMEN", "STOMACH"), repertoryType) +
+            listOf("ABDOMEN", "STOMACH", "FLATULENCE")).toSet()
 
         // 1. Mental Domain Isolation
         if (isMental) {
-            if (rubricChap != "MIND") {
+            if (rubricChap !in mentalChapters) {
                 return Pair(false, "Mental symptom belongs under MIND rather than $rubricChap")
             }
         } else if (category.contains("particular", ignoreCase = true) || category.contains("general", ignoreCase = true)) {
@@ -337,7 +505,7 @@ class AiRubricSuggester(
 
         // Mental obstinacy trait guardrail
         if ((containsWord(sLower, "obstinate") || containsWord(sLower, "headstrong") || containsWord(sLower, "stubborn")) &&
-            !containsWord(sLower, "constipation") && !containsWord(sLower, "coryza") && rubricChap != "MIND"
+            !containsWord(sLower, "constipation") && !containsWord(sLower, "coryza") && rubricChap !in mentalChapters
         ) {
             return Pair(false, "Mental obstinacy trait belongs under MIND, not $rubricChap")
         }
@@ -347,10 +515,16 @@ class AiRubricSuggester(
             .any { containsWord(sLower, it) }
 
         if (isCravingSymptom) {
-            if (rubricChap != "STOMACH" && rubricChap != "GENERALITIES") {
-                return Pair(false, "Cravings belong in STOMACH or GENERALITIES, not $rubricChap")
+            val robertsRemedyChap = repertoryType == RepertoryRepository.REPERTORY_ROBERTS && rubricChap !in mentalChapters
+            if (!robertsRemedyChap && rubricChap !in cravingChapters) {
+                return Pair(false, "Cravings belong in ${cravingChapters.joinToString("/")}, not $rubricChap")
             }
-            val isDesireRubric = rTextLower.contains("desire") || rTextLower.startsWith("desires")
+            val isDesireRubric = if (isKent) {
+                rTextLower.contains("desire") || rTextLower.startsWith("desires")
+            } else {
+                rTextLower.contains("desire") || rTextLower.contains("crav") || rTextLower.contains("long") ||
+                    rTextLower.contains("appetite") || rubricChap in setOf("APPETITE", "THIRST")
+            }
             if (!isDesireRubric) {
                 return Pair(false, "Symptom expresses a desire/craving, but rubric '$rTextLower' is not a desire rubric")
             }
@@ -371,10 +545,10 @@ class AiRubricSuggester(
         // 3. Food / Drink Aversions Guardrail
         val isAversionSymptom = listOf("aversion", "aversions", "dislike", "hate").any { containsWord(sLower, it) }
         if (isAversionSymptom) {
-            if (rubricChap != "STOMACH" && rubricChap != "GENERALITIES") {
-                return Pair(false, "Aversion must be in STOMACH chapter, not $rubricChap")
+            if (rubricChap !in cravingChapters) {
+                return Pair(false, "Aversion must be in STOMACH/GENERAL, not $rubricChap")
             }
-            if (!rTextLower.contains("aversion")) {
+            if (!rTextLower.contains("aversion") && !rTextLower.contains("dislike") && !rTextLower.contains("loathes")) {
                 return Pair(false, "Symptom expresses an aversion, but rubric is not an aversion rubric")
             }
             if (rTextLower.contains("desire") || rTextLower.contains(", after")) {
@@ -386,10 +560,10 @@ class AiRubricSuggester(
         // 4. Stool / Bowel Guardrail
         val isStoolSymptom = listOf("stool", "stools", "constipation", "diarrhea", "diarrhoea").any { containsWord(sLower, it) }
         if (isStoolSymptom) {
-            if (rubricChap != "STOOL" && rubricChap != "RECTUM") {
-                return Pair(false, "Stool symptom belongs in STOOL/RECTUM, not $rubricChap")
+            if (rubricChap !in stoolChapters) {
+                return Pair(false, "Stool symptom belongs in ${stoolChapters.joinToString("/")}, not $rubricChap")
             }
-            if (containsWord(sLower, "hard") && !rTextLower.contains("hard") && !rTextLower.contains("constipation")) {
+            if (containsWord(sLower, "hard") && !rTextLower.contains("hard") && !rTextLower.contains("constipat")) {
                 return Pair(false, "Hard stool symptom requires hard/constipation rubric")
             }
             return Pair(true, "Stool clinical match verified.")
@@ -398,11 +572,12 @@ class AiRubricSuggester(
         // 5. Gas / Flatulence Guardrail
         val isGasSymptom = listOf("gas", "flatulence", "flatus", "bloating", "bloated", "distension").any { containsWord(sLower, it) }
         if (isGasSymptom) {
-            if (rubricChap != "ABDOMEN" && rubricChap != "STOMACH") {
-                return Pair(false, "Gas/flatulence belongs in ABDOMEN or STOMACH, not $rubricChap")
+            if (rubricChap !in gasChapters) {
+                return Pair(false, "Gas/flatulence belongs in ${gasChapters.joinToString("/")}, not $rubricChap")
             }
             val isGasRubric = rTextLower.contains("flatulence") || rTextLower.contains("flatus") ||
-                    rTextLower.contains("distension") || rTextLower.contains("rumbling") ||
+                    rTextLower.contains("distension") || rTextLower.contains("distended") ||
+                    rTextLower.contains("wind") || rTextLower.contains("rumbling") ||
                     rTextLower.contains("fermentation") || containsWord(rTextLower, "gas")
             if (!isGasRubric) {
                 return Pair(false, "Rubric '$rTextLower' does not represent flatulence/distension")
@@ -410,7 +585,7 @@ class AiRubricSuggester(
             return Pair(true, "Gas/flatulence clinical match verified.")
         }
 
-        // 6. Multi-Organ Union Guardrail (Fixed: multiple organs in 1 symptom merge into union instead of mutual rejection!)
+        // 6. Multi-Organ Union Guardrail (using book-mapped chapters)
         if (!isMental) {
             val specificOrganRules = listOf(
                 listOf("head", "headache", "headaches", "migraine", "forehead", "temple", "occiput", "vertex") to listOf("HEAD", "VERTIGO"),
@@ -428,32 +603,56 @@ class AiRubricSuggester(
             val validUnion = mutableSetOf<String>()
             for ((organWords, chapters) in specificOrganRules) {
                 if (organWords.any { containsWord(sLower, it) }) {
-                    validUnion.addAll(chapters)
+                    validUnion.addAll(mapChaptersForRepertory(chapters, repertoryType))
                 }
             }
             if (validUnion.isNotEmpty()) {
-                // Allow GENERALITIES only when modality/general terms accompany an organ complaint
-                if (sLower.contains("cold") || sLower.contains("warm") || sLower.contains("weather") || sLower.contains("motion")) {
-                    validUnion.add("GENERALITIES")
+                // Allow general/modality chapters when modality terms accompany an organ complaint
+                if (sLower.contains("cold") || sLower.contains("warm") || sLower.contains("weather") ||
+                    sLower.contains("motion") || sLower.contains("worse") || sLower.contains("agg")
+                ) {
+                    validUnion.addAll(mapChaptersForRepertory(listOf("GENERALITIES"), repertoryType))
+                    validUnion.add("MODALITIES")
+                    validUnion.add("CAUSES")
                 }
-                if (rubricChap !in validUnion) {
+                val robertsRemedyChapters = setOf(
+                    "HEAD", "EYE", "EAR", "NOSE", "FACE", "MOUTH", "TEETH", "THROAT", "STOMACH",
+                    "ABDOMEN", "RECTUM", "STOOL", "URINARY", "FEMALE", "MALE", "CHEST", "HEART",
+                    "BACK", "EXTREMITIES", "SKIN", "SLEEP", "GENERAL", "MIND"
+                )
+                val skipOrganCheckForRobertsRemedyChap = repertoryType == RepertoryRepository.REPERTORY_ROBERTS &&
+                    rubricChap !in robertsRemedyChapters
+                if (!skipOrganCheckForRobertsRemedyChap && rubricChap !in validUnion) {
                     return Pair(false, "Organ-specific symptom belongs in ${validUnion.joinToString("/")}, not $rubricChap")
                 }
             }
         }
 
         // 7. Chill, Fever, Sweat, Sleep Noise Guardrails
-        if (rubricChap == "CHILL" && !listOf("chill", "chilliness", "cold", "shivering", "ague").any { containsWord(sLower, it) }) {
-            return Pair(false, "CHILL chapter requires chill/coldness context")
+        val chillChaps = (mapChaptersForRepertory(listOf("CHILL"), repertoryType) + "CHILL").toSet()
+        val feverChaps = (mapChaptersForRepertory(listOf("FEVER"), repertoryType) + "FEVER").toSet()
+        val sweatChaps = (mapChaptersForRepertory(listOf("PERSPIRATION"), repertoryType) + "PERSPIRATION").toSet()
+        val sleepChaps = (mapChaptersForRepertory(listOf("SLEEP"), repertoryType) + "SLEEP").toSet()
+
+        if (rubricChap in chillChaps && rubricChap !in setOf("GENERAL", "GENERALITIES", "MODALITIES", "CHILLS") &&
+            !listOf("chill", "chilliness", "cold", "shivering", "ague").any { containsWord(sLower, it) }
+        ) {
+            return Pair(false, "$rubricChap chapter requires chill/coldness context")
         }
-        if (rubricChap == "FEVER" && !listOf("fever", "heat", "pyrexia").any { containsWord(sLower, it) }) {
-            return Pair(false, "FEVER chapter requires fever/heat context")
+        if (rubricChap in feverChaps && rubricChap !in setOf("GENERAL", "GENERALITIES", "MODALITIES") &&
+            !listOf("fever", "heat", "pyrexia", "burning", "hot").any { containsWord(sLower, it) }
+        ) {
+            return Pair(false, "$rubricChap chapter requires fever/heat context")
         }
-        if (rubricChap == "PERSPIRATION" && !listOf("perspiration", "sweat", "sweating").any { containsWord(sLower, it) }) {
-            return Pair(false, "PERSPIRATION chapter requires sweat context")
+        if (rubricChap in sweatChaps && rubricChap !in setOf("GENERAL", "GENERALITIES", "MODALITIES") &&
+            !listOf("perspiration", "sweat", "sweating").any { containsWord(sLower, it) }
+        ) {
+            return Pair(false, "$rubricChap chapter requires sweat context")
         }
-        if (rubricChap == "SLEEP" && !listOf("sleep", "sleeplessness", "insomnia", "dream", "dreams", "waking").any { containsWord(sLower, it) }) {
-            return Pair(false, "SLEEP chapter requires sleep context")
+        if (rubricChap in sleepChaps && rubricChap !in setOf("GENERAL", "GENERALITIES", "MODALITIES") &&
+            !listOf("sleep", "sleeplessness", "insomnia", "dream", "dreams", "waking").any { containsWord(sLower, it) }
+        ) {
+            return Pair(false, "$rubricChap chapter requires sleep context")
         }
 
         // 8. Bed sensation noise guardrail
@@ -583,14 +782,12 @@ class AiRubricSuggester(
         val targetChapters = when {
             broadenSearch -> emptyList()
             interpretation.targetChapters.isNotEmpty() -> {
-                if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
-                    val filtered = interpretation.targetChapters.filter { RepertoryRepository.ORIGINAL_KENT_CHAPTERS.contains(it) }
-                    filtered.ifEmpty { getTargetChaptersForCategory(category, interpretation.normalizedClinicalEnglish.ifBlank { symptomText }) }
-                } else {
-                    interpretation.targetChapters
+                val mapped = mapChaptersForRepertory(interpretation.targetChapters, repertoryType)
+                mapped.ifEmpty {
+                    getTargetChaptersForCategory(category, interpretation.normalizedClinicalEnglish.ifBlank { symptomText }, repertoryType)
                 }
             }
-            else -> getTargetChaptersForCategory(category, interpretation.normalizedClinicalEnglish.ifBlank { symptomText })
+            else -> getTargetChaptersForCategory(category, interpretation.normalizedClinicalEnglish.ifBlank { symptomText }, repertoryType)
         }
 
         val candidatePool = LinkedHashMap<Long, RubricEntity>()
@@ -711,7 +908,8 @@ class AiRubricSuggester(
                 val (passes, _) = verifyCandidateClinicalMatchLocal(
                     symptomText = evalText,
                     category = category,
-                    rubric = candidate
+                    rubric = candidate,
+                    repertoryType = repertoryType
                 )
                 passes
             }
@@ -819,6 +1017,83 @@ class AiRubricSuggester(
             .copy(sourceMode = AiSourceMode.OFFLINE_ENGINE)
     }
 
+    private data class RepertoryPromptProfile(
+        val bookName: String,
+        val allowedChaptersNote: String,
+        val syntaxRules: String,
+        val exampleChapters: String,
+        val examplePhrases: String
+    )
+
+    private fun buildRepertoryPromptProfile(repertoryType: String): RepertoryPromptProfile = when (repertoryType) {
+        RepertoryRepository.REPERTORY_BOERICKE -> RepertoryPromptProfile(
+            bookName = "Boericke's Clinical Repertory",
+            allowedChaptersNote = "Use ONLY Boericke's exact chapters: MIND, HEAD, EYES, EARS, NOSE, FACE, MOUTH, TASTE, TEETH, GUMS, TONGUE, THROAT, STOMACH, ABDOMEN, RESPIRATORY SYSTEM, CIRCULATORY SYSTEM, LOCOMOTOR SYSTEM, NERVOUS SYSTEM, URINARY SYSTEM, MALE SEXUAL SYSTEM, FEMALE SEXUAL SYSTEM, FEVER, SKIN, MODALITIES, GENERALITIES.",
+            syntaxRules = """
+                - Boericke uses clinical disease names, organ headings, and '<' (aggravation) / '>' (amelioration) or 'Modalities'.
+                - Cravings/stomach go in STOMACH; constipation/stool/diarrhea go in ABDOMEN; cough/lungs/chest go in RESPIRATORY SYSTEM; joints/extremities/back go in LOCOMOTOR SYSTEM.
+                - Use clinical English disease & symptom terms (e.g. "Headache", "Colic", "Burning", "Cold air", "Night").
+            """.trimIndent(),
+            exampleChapters = "\"HEAD\"",
+            examplePhrases = "\"sunlight\", \"pulsating\", \"forehead\""
+        )
+        RepertoryRepository.REPERTORY_BOGER -> RepertoryPromptProfile(
+            bookName = "Boger Boenninghausen's Characteristics & Repertory (BBCR)",
+            allowedChaptersNote = "Use Boger BBCR exact chapters such as: MIND, SENSORIUM, VERTIGO, HEADINTERNAL, HEADEXTERNAL, EYES, VISION, EARS, NOSE, CORYZA, FACE, MOUTH, TASTE, TEETH, THROAT, STOMACH, APPETITE, THIRST, NAUSEA, ERUCTATION, ABDOMEN, ABDOMENEXTERNAL, FLATULENCE, HYPOCHONDRIA, STOOL, ANUS, URINARY, URINE, MALE, FEMALE, MENSTRUATION, LARYNX, COUGH, RESPIRATION, CHEST, CIRCULATION, BLOOD, BACK, NECK, UPPEREXTREMITIES, LOWEREXTREMITIES, BONES, GLANDS, SKIN, SLEEP, DREAMS, FEVER, FEVERCHILL, HEAT, SWEAT, AGGRAVATION & AMELIORATION, TIME, SENSATIONS & COMPLAINTS.",
+            syntaxRules = """
+                - Boger splits location, sensation, and modality into separate concise rubrics.
+                - General modalities/worse/better go in AGGRAVATION & AMELIORATION or TIME; cravings/desires go in APPETITE or THIRST; head symptoms go in HEADINTERNAL or HEADEXTERNAL.
+                - Output short 1-3 word rubric terms (e.g. "Cold air", "Motion", "Pulsating", "Throbbing", "Midnight after").
+            """.trimIndent(),
+            exampleChapters = "\"HEADINTERNAL\", \"AGGRAVATION & AMELIORATION\"",
+            examplePhrases = "\"pulsating\", \"sun\", \"cold air\""
+        )
+        RepertoryRepository.REPERTORY_ROBERTS -> RepertoryPromptProfile(
+            bookName = "Roberts' Sensations As If Repertory",
+            allowedChaptersNote = "Use Roberts chapters: HEAD, EYE, EAR, NOSE, FACE, MOUTH, TEETH, THROAT, STOMACH, ABDOMEN, CHEST, HEART, BACK, EXTREMITIES, SKIN, SLEEP, MIND, URINARY, FEMALE, MALE, GENERAL.",
+            syntaxRules = """
+                - Roberts collects subjective 'as if' sensations and vivid similes (e.g. "band around head", "abscess were forming", "stone in stomach", "floating", "bursting", "plug").
+                - Output descriptive simile & sensation roots (e.g. "band", "burst", "as if", "plug", "heavy") rather than Kent 'agg./amel.'.
+            """.trimIndent(),
+            exampleChapters = "\"HEAD\", \"GENERAL\"",
+            examplePhrases = "\"burst\", \"band\", \"throbbing\""
+        )
+        RepertoryRepository.REPERTORY_NASH -> RepertoryPromptProfile(
+            bookName = "Nash's Regional Leaders",
+            allowedChaptersNote = "Use ONLY Nash's exact chapters: MIND, HEAD, EYES, EARS, NOSE, FACE, MOUTH, STOMACH, ABDOMEN, ANUS, URINARY, MALE, FEMALE, RESPIRAT, HEART, NECKBACK, EXTREMIT, BONES, SKIN, SLEEP, CHILL, GENERAL, CONSTITU, CAUSES.",
+            syntaxRules = """
+                - Nash contains concise natural-English clinical keynote sentences (always uses "worse" / "better", NEVER "agg." or "amel.").
+                - Keep search phrases as 1-3 simple natural keywords (e.g. "worse lying right", "weakness abdomen", "worse night", "cold air").
+            """.trimIndent(),
+            exampleChapters = "\"HEAD\", \"GENERAL\"",
+            examplePhrases = "\"worse sun\", \"throbbing headache\", \"worse night\""
+        )
+        RepertoryRepository.REPERTORY_EXTENDED_KENT -> RepertoryPromptProfile(
+            bookName = "Kent Extended Repertory (40 Chapters)",
+            allowedChaptersNote = "Use Kent's 37 classical chapters plus CLINICAL, BLOOD, HEART & CIRCULATION when relevant.",
+            syntaxRules = """
+                - Rubrics use comma-separated Kent hierarchy, "agg." (never "worse"), and "amel." (never "better").
+                - Cravings/aversions go in STOMACH starting with "desires, ..." or "aversion, ...".
+                - Time modalities: 1-2 AM -> "midnight, after"; 4-8 PM -> "evening" / "afternoon".
+                - Thermal lack of vital heat / chilly -> GENERALITIES ("heat, lack of vital heat", "cold, agg.").
+            """.trimIndent(),
+            exampleChapters = "\"HEAD\"",
+            examplePhrases = "\"pain, forehead, sunlight\", \"pain, pulsating\""
+        )
+        else -> RepertoryPromptProfile(
+            bookName = "Original Kent Repertory (37 Chapters)",
+            allowedChaptersNote = "Use ONLY Kent's 37 classical chapters: MIND, VERTIGO, HEAD, EYE, VISION, EAR, HEARING, NOSE, FACE, MOUTH, TEETH, THROAT, EXTERNAL THROAT, STOMACH, ABDOMEN, RECTUM, STOOL, BLADDER, KIDNEYS, PROSTATE GLAND, URETHRA, URINE, GENITALIA MALE, GENITALIA FEMALE, LARYNX AND TRACHEA, RESPIRATION, COUGH, EXPECTORATION, CHEST, BACK, EXTREMITIES, SLEEP, CHILL, FEVER, PERSPIRATION, SKIN, GENERALITIES.",
+            syntaxRules = """
+                - Rubrics use comma-separated Kent hierarchy, "agg." (never "worse"), and "amel." (never "better").
+                - Cravings/aversions go in STOMACH starting with "desires, ..." or "aversion, ...".
+                - Time modalities: 1-2 AM -> "midnight, after"; 4-8 PM -> "evening" / "afternoon".
+                - Thermal lack of vital heat / chilly -> GENERALITIES ("heat, lack of vital heat", "cold, agg.").
+            """.trimIndent(),
+            exampleChapters = "\"HEAD\"",
+            examplePhrases = "\"pain, forehead, sunlight\", \"pain, pulsating\""
+        )
+    }
+
     /**
      * Single batched Gemini 2.5 Flash request analyzing ALL totality symptoms together
      * so cross-symptom clinical context is preserved cleanly with minimal latency.
@@ -829,7 +1104,7 @@ class AiRubricSuggester(
         repertoryType: String
     ): Map<Int, SemanticInterpretation> = withContext(Dispatchers.IO) {
         val model = semanticModel ?: return@withContext emptyMap()
-        val isOriginalKent = (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT)
+        val profile = buildRepertoryPromptProfile(repertoryType)
 
         val symptomArray = JSONArray()
         symptomItems.forEachIndexed { idx, item ->
@@ -841,22 +1116,13 @@ class AiRubricSuggester(
             })
         }
 
-        val allowedChaptersNote = if (isOriginalKent) {
-            "Use ONLY Kent's 37 classical chapters: MIND, VERTIGO, HEAD, EYE, VISION, EAR, HEARING, NOSE, FACE, MOUTH, TEETH, THROAT, EXTERNAL THROAT, STOMACH, ABDOMEN, RECTUM, STOOL, BLADDER, KIDNEYS, PROSTATE GLAND, URETHRA, URINE, GENITALIA MALE, GENITALIA FEMALE, LARYNX AND TRACHEA, RESPIRATION, COUGH, EXPECTORATION, CHEST, BACK, EXTREMITIES, SLEEP, CHILL, FEVER, PERSPIRATION, SKIN, GENERALITIES."
-        } else {
-            "Use Kent's 37 classical chapters plus CLINICAL, BLOOD, HEART & CIRCULATION when relevant."
-        }
-
         val prompt = """
-            You are an expert clinical homeopathic repertorization director.
+            You are an expert clinical homeopathic repertorization director for ${profile.bookName}.
             Case Context: ${caseContextSummary.ifBlank { "None provided" }}
-            $allowedChaptersNote
+            ${profile.allowedChaptersNote}
 
-            Important Kent Repertory Syntax Rules:
-            - Rubrics use comma-separated hierarchy, "agg." (never "worse"), and "amel." (never "better").
-            - Cravings/aversions go in STOMACH starting with "desires, ..." or "aversion, ...".
-            - Time modalities: 1-2 AM -> "midnight, after"; 4-8 PM -> "evening" / "afternoon".
-            - Thermal lack of vital heat / chilly -> GENERALITIES ("heat, lack of vital heat", "cold, agg.").
+            Important Repertory Syntax Rules (${profile.bookName}):
+            ${profile.syntaxRules}
             - Use earlier symptoms in the list as context for modalities (e.g. "worse after eating" right after stomach pain belongs in STOMACH).
             - Respond strictly in clinical English.
 
@@ -870,10 +1136,10 @@ class AiRubricSuggester(
                   "symptomIndex": 1,
                   "normalizedClinicalEnglish": "...",
                   "primaryDomain": "MIND | GENERALITIES | STOMACH | PARTICULAR",
-                  "targetChapters": ["HEAD"],
-                  "searchPhrases": ["pain, forehead, sunlight", "pain, pulsating"],
+                  "targetChapters": [${profile.exampleChapters}],
+                  "searchPhrases": [${profile.examplePhrases}],
                   "keywords": ["pain", "forehead", "sunlight"],
-                  "rationale": "Concise 1-sentence reason.",
+                  "rationale": "Concise 1-sentence reason matching ${profile.bookName}.",
                   "isAmbiguous": false
                 }
               ]
@@ -937,38 +1203,31 @@ class AiRubricSuggester(
         repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT
     ): SemanticInterpretation? = withContext(Dispatchers.IO) {
         val model = semanticModel ?: return@withContext null
-
-        val isOriginalKent = (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT)
-        val repertoryName = if (isOriginalKent) "Original Kent's Repertory (37 Chapters)" else "Extended Kent's Repertory (40 Chapters)"
-        val repertoryConstraint = if (isOriginalKent) {
-            "Suggest ONLY from Kent's 37 classical chapters."
-        } else {
-            "You may use Kent's 37 classical chapters plus CLINICAL, BLOOD, HEART & CIRCULATION."
-        }
+        val profile = buildRepertoryPromptProfile(repertoryType)
 
         val prompt = """
-            You are an expert clinical homeopathic repertorization director. Analyze this symptom for Kent's Repertory:
+            You are an expert clinical homeopathic repertorization director. Analyze this symptom for ${profile.bookName}:
             Symptom: "$symptomText"
             ${if (category.isNotBlank()) "Clinical Category: \"$category\"" else ""}
             ${if (clarification.isNotBlank()) "Clinician Clarification: \"$clarification\"" else ""}
-            Selected Repertory: $repertoryName. $repertoryConstraint
+            Selected Repertory: ${profile.bookName}. ${profile.allowedChaptersNote}
 
             Rules:
             - Translate non-English symptoms into canonical clinical English.
-            - Use Kent syntax: start with sensation/pathology, comma sub-rubrics, and "agg." / "amel." (never "worse"/"better").
+            ${profile.syntaxRules}
             - Set isAmbiguous=true ONLY when anatomical/domain meaning is truly unclear (e.g. bare "obstinate").
 
             Respond with JSON only:
             {
               "normalizedClinicalEnglish": "Standard clinical English description",
               "primaryDomain": "MIND | HEAD | STOMACH | GENERALITIES | PARTICULAR",
-              "targetChapters": ["HEAD"],
+              "targetChapters": [${profile.exampleChapters}],
               "isAmbiguous": false,
               "clarifyingQuestion": null,
               "clarificationOptions": [],
-              "searchPhrases": ["pain, sides, right", "pain, pulsating"],
+              "searchPhrases": [${profile.examplePhrases}],
               "keywords": ["pain", "right", "pulsating"],
-              "rationale": "Exact classical Kent rubric match."
+              "rationale": "Exact ${profile.bookName} rubric match."
             }
         """.trimIndent()
 
@@ -1237,16 +1496,20 @@ class AiRubricSuggester(
 
         val targetChapters = mutableListOf<String>()
         when {
-            isCravings || isAversion -> targetChapters.add("STOMACH")
+            isCravings || isAversion -> {
+                targetChapters.add("STOMACH")
+                if (!isKentFamily(repertoryType)) targetChapters.add("GENERALITIES")
+            }
             isStool -> targetChapters.addAll(listOf("STOOL", "RECTUM"))
             isGasOrFlatulence -> targetChapters.add("ABDOMEN")
             isMental -> targetChapters.add("MIND")
             isThermal -> targetChapters.addAll(listOf("GENERALITIES", "CHILL"))
-            else -> targetChapters.addAll(getTargetChaptersForCategory(category, normalizedEnglish))
+            else -> targetChapters.addAll(getTargetChaptersForCategory(category, normalizedEnglish, repertoryType))
         }
         if (targetChapters.isEmpty() && caseContextHint.contains("stomach", ignoreCase = true) && normLower.contains("eating")) {
             targetChapters.add("STOMACH")
         }
+        val bookTargetChapters = mapChaptersForRepertory(targetChapters, repertoryType).ifEmpty { targetChapters }
 
         val meaningfulTokens = mappedWords
             .filter { it.length >= 2 && !stopWords.contains(it) }
@@ -1456,13 +1719,47 @@ class AiRubricSuggester(
             else -> "PARTICULAR"
         }
 
+        // Adapt search phrases for non-Kent repertories (Nash natural prose, Roberts similes, Boger concise, Boericke headings)
+        val adaptedPhrases = when (repertoryType) {
+            RepertoryRepository.REPERTORY_NASH -> {
+                val naturalList = searchPhrases.map {
+                    it.replace("agg.", "worse").replace("amel.", "better").replace(", ", " ").trim()
+                }
+                val extra = nonLocations.filter { it != "agg." && it != "amel." }.map { w ->
+                    when (w) {
+                        "agg." -> "worse"
+                        "amel." -> "better"
+                        else -> w
+                    }
+                }
+                (naturalList + extra + searchPhrases).distinct()
+            }
+            RepertoryRepository.REPERTORY_ROBERTS -> {
+                val cleanRoots = meaningfulTokens.filter { it != "agg." && it != "amel." }
+                val simileHints = cleanRoots.map { "$it as if" } + cleanRoots
+                (simileHints + searchPhrases.map { it.replace("agg.", "").replace("amel.", "").replace(", ", " ").trim() })
+                    .filter { it.isNotBlank() }
+                    .distinct()
+            }
+            RepertoryRepository.REPERTORY_BOGER -> {
+                val bogerModTokens = nonLocations.map { it.replace("agg.", "worse").replace("amel.", "better") }
+                (searchPhrases + bogerModTokens + meaningfulTokens.filter { it != "agg." && it != "amel." }).distinct()
+            }
+            RepertoryRepository.REPERTORY_BOERICKE -> {
+                val boerickeClean = searchPhrases.map { it.replace(", agg.", "").replace(", amel.", "").trim() }
+                (boerickeClean + searchPhrases + meaningfulTokens.filter { it != "agg." && it != "amel." }).distinct()
+            }
+            else -> searchPhrases.distinct()
+        }
+
+        val bookTitle = RepertoryRepository.repertoryDisplayTitle(repertoryType)
         return SemanticInterpretation(
             normalizedClinicalEnglish = normalizedEnglish.ifBlank { symptomText },
             primaryDomain = primaryDomain,
-            targetChapters = targetChapters.distinct(),
-            searchPhrases = searchPhrases.distinct(),
-            keywords = keywords.distinct(),
-            clinicalRationale = "Matched using Kent grammar and clinical domain alignment.",
+            targetChapters = bookTargetChapters.distinct(),
+            searchPhrases = adaptedPhrases.filter { it.isNotBlank() }.distinct(),
+            keywords = keywords.map { if (!isKentFamily(repertoryType)) it.replace("agg.", "worse").replace("amel.", "better") else it }.distinct(),
+            clinicalRationale = "Matched using $bookTitle syntax and clinical domain alignment.",
             isAmbiguous = false,
             sourceMode = AiSourceMode.OFFLINE_ENGINE
         )
@@ -1495,6 +1792,10 @@ class AiRubricSuggester(
             .replace("\\s+".toRegex(), " ")
             .trim()
         val rClean = rubric.rubricText.lowercase()
+            .replace("<", " agg ")
+            .replace(">", " amel ")
+            .replace("worse", "agg")
+            .replace("better", "amel")
             .replace("[-:,;./()]+".toRegex(), " ")
             .replace("\\s+".toRegex(), " ")
             .trim()
@@ -1544,7 +1845,7 @@ class AiRubricSuggester(
         if (sTokens.contains("amel") && rTokens.contains("agg")) score -= 12
 
         // Chapter alignment bonus
-        if (expectedChapters.isNotEmpty() && rubric.chapter.uppercase().trim() == expectedChapters.firstOrNull()) {
+        if (expectedChapters.isNotEmpty() && expectedChapters.any { it.equals(rubric.chapter.trim(), ignoreCase = true) }) {
             score += 3
         }
 

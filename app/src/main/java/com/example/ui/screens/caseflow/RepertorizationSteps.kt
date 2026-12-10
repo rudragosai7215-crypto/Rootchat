@@ -207,14 +207,8 @@ fun TotalityOfSymptomsStep(
             }
 
             val collected = LinkedHashMap<Long, RubricEntity>()
-            val isKentRepertory = formData.repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT ||
-                formData.repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT
             for ((phrase, cat) in candidateItems.distinctBy { it.first.lowercase() }.take(5)) {
-                val targetChaps = if (isKentRepertory) {
-                    liveAiSuggester.getTargetChaptersForCategory(cat, phrase)
-                } else {
-                    emptyList()
-                }
+                val targetChaps = liveAiSuggester.getTargetChaptersForCategory(cat, phrase, formData.repertoryType)
                 val results = if (targetChaps.isNotEmpty()) {
                     repertoryRepository.searchRubricsInChapters(
                         chapters = targetChaps,
@@ -228,7 +222,7 @@ fun TotalityOfSymptomsStep(
                     repertoryRepository.searchRubrics(phrase, formData.repertoryType)
                 }
                 for (rub in results) {
-                    val (passes, _) = liveAiSuggester.verifyCandidateClinicalMatchLocal(phrase, cat, rub)
+                    val (passes, _) = liveAiSuggester.verifyCandidateClinicalMatchLocal(phrase, cat, rub, formData.repertoryType)
                     if (passes && !collected.containsKey(rub.id)) {
                         collected[rub.id] = rub
                         if (collected.size >= 12) break
