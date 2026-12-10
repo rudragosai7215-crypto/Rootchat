@@ -318,13 +318,19 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
         }
 
         val form = ClinicalFormData(
-            patientName = cleanName,
+            name = cleanName,
             age = patientAge.trim(),
-            chiefComplaint = cleanNote,
+            chronicChiefComplaint = cleanNote,
+            lsmcRows = if (normalizedType == "ACUTE" && cleanNote.isNotBlank()) {
+                listOf(com.example.data.LsmcRow(sensation = cleanNote))
+            } else {
+                listOf(com.example.data.LsmcRow())
+            },
             symptomAnalysisList = extractedAnalysis,
             symptomEvaluationList = extractedEvaluations,
-            totalityOfSymptoms = cleanNote,
-            repertoryType = _quickRepRepertoryType.value
+            totalityNotes = cleanNote,
+            repertoryType = _quickRepRepertoryType.value,
+            prescribedRemedy = prescribedRemedy.trim()
         )
 
         val baseCase = CaseEntity(

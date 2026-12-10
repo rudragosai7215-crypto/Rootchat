@@ -42,6 +42,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,7 +60,9 @@ import androidx.compose.ui.unit.sp
 import com.example.data.CaseEntity
 import com.example.data.ClinicalFormData
 import com.example.data.KentHierarchyHelper
+import com.example.data.LsmcRow
 import com.example.data.MateriaMedicaRepository
+import com.example.data.RepertorizationScore
 import com.example.data.RepertoryRepository
 import com.example.data.SelectedRubric
 import com.example.data.SymptomEvaluationItem
@@ -131,8 +134,12 @@ fun QuickRepertorizationScreen(
     val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
-    val repertorizationResults = remember(selectedRubrics, sortByCoverage) {
-        repertoryRepository.computeRepertorization(selectedRubrics, sortByCoverage = sortByCoverage)
+    var repertorizationResults by remember { mutableStateOf<List<RepertorizationScore>>(emptyList()) }
+    LaunchedEffect(selectedRubrics, sortByCoverage) {
+        repertorizationResults = repertoryRepository.computeRepertorization(
+            selectedRubrics = selectedRubrics,
+            sortByCoverage = sortByCoverage
+        )
     }
 
     val syntheticFormData = remember(clinicalNote, repertoryType) {
@@ -146,10 +153,11 @@ fun QuickRepertorizationScreen(
             )
         }
         ClinicalFormData(
-            chiefComplaint = clinicalNote,
+            chronicChiefComplaint = clinicalNote,
+            lsmcRows = if (clinicalNote.isNotBlank()) listOf(LsmcRow(sensation = clinicalNote)) else listOf(LsmcRow()),
             symptomAnalysisList = analysis,
             symptomEvaluationList = evaluation,
-            totalityOfSymptoms = clinicalNote,
+            totalityNotes = clinicalNote,
             repertoryType = repertoryType
         )
     }
@@ -405,7 +413,7 @@ fun QuickRepertorizationScreen(
                         modifier = Modifier
                             .clip(RoundedCornerShape(10.dp))
                             .clickable(enabled = selectedRubrics.isNotEmpty()) {
-                                remedyInput = repertorizationResults.firstOrNull()?.remedyName.orEmpty()
+                                remedyInput = repertorizationResults.firstOrNull()?.abbreviation.orEmpty()
                                 showSaveDialog = true
                             }
                             .testTag("btn_save_quick_rep"),
@@ -456,9 +464,8 @@ fun QuickRepertorizationScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     listOf(
-                        RepertoryRepository.REPERTORY_ORIGINAL_KENT to "Kent Repertory",
-                        RepertoryRepository.REPERTORY_BOERICKE to "Boericke",
-                        RepertoryRepository.REPERTORY_ALL to "All Sources"
+                        RepertoryRepository.REPERTORY_ORIGINAL_KENT to "Kent Repertory (Classic)",
+                        RepertoryRepository.REPERTORY_EXTENDED_KENT to "Extended Kent (All Sources)"
                     ).forEach { (key, label) ->
                         val active = repertoryType == key
                         Surface(
