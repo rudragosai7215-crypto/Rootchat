@@ -875,3 +875,202 @@ data class ClinicalFormData(
         }
     }
 }
+
+object KentHierarchyHelper {
+    val ALL_TYPES = listOf(
+        "Mental General",
+        "Mental Particular",
+        "Physical General",
+        "Physical Particular"
+    )
+
+    fun suggestedEvaluationGrade(type: String, frequency: String): String {
+        if (frequency.equals("Uncommon", ignoreCase = true)) return "+++"
+        if (type.equals("Mental General", ignoreCase = true) ||
+            type.equals("Physical General", ignoreCase = true)
+        ) {
+            return "++"
+        }
+        return "+"
+    }
+
+    fun gradeWeight(grade: String): Int = when (grade.trim()) {
+        "+++" -> 3
+        "++" -> 2
+        else -> 1
+    }
+
+    fun typePriority(type: String): Int = when (type) {
+        "Mental General" -> 4
+        "Physical General" -> 3
+        "Mental Particular" -> 2
+        "Physical Particular" -> 1
+        else -> 0
+    }
+
+    fun shortTypeTag(type: String): String = when (type) {
+        "Mental General" -> "MG"
+        "Mental Particular" -> "MP"
+        "Physical General" -> "PG"
+        else -> "PP"
+    }
+
+    fun sortEvaluationsByHierarchy(items: List<SymptomEvaluationItem>): List<SymptomEvaluationItem> {
+        return items.sortedWith(
+            compareByDescending<SymptomEvaluationItem> { gradeWeight(it.grade) }
+                .thenByDescending { typePriority(it.type) }
+        )
+    }
+
+    fun extractSymptomsFromForm(form: ClinicalFormData): List<SymptomAnalysisItem> {
+        val out = mutableListOf<SymptomAnalysisItem>()
+        val seen = mutableSetOf<String>()
+
+        fun addItem(text: String, type: String, freq: String) {
+            val clean = text.trim()
+            val key = clean.lowercase()
+            if (clean.length >= 3 && seen.add(key)) {
+                out.add(SymptomAnalysisItem(symptomText = clean, type = type, frequency = freq))
+            }
+        }
+
+        // 1. Mental state & personality
+        if (form.mentalLifeSpan.isNotBlank()) {
+            form.mentalLifeSpan.split('\n', ';').map { it.trim() }.filter { it.length >= 4 }.take(3).forEach { line ->
+                val isUncommon = line.contains("<") || line.contains(">") ||
+                    line.contains("consol", ignoreCase = true) || line.contains("alone", ignoreCase = true)
+                addItem(line, "Mental General", if (isUncommon) "Uncommon" else "Common")
+            }
+        }
+
+        // 2. Physical Generals (Thermal, Thirst, Desires, Aversions, Sleep, Sweat)
+        if (form.thermalState.equals("Chilly", ignoreCase = true) || form.thermalState.equals("Hot", ignoreCase = true)) {
+            addItem("Thermal state: ${form.thermalState}", "Physical General", "Common")
+        }
+        if (form.thirst.isNotBlank()) {
+            val isUncommon = form.thirst.contains("thirstless", ignoreCase = true) || form.thirst.contains("small", ignoreCase = true)
+            addItem("Thirst: ${form.thirst.trim()}", "Physical General", if (isUncommon) "Uncommon" else "Common")
+        }
+        if (form.desire.isNotBlank()) {
+            addItem("Desires: ${form.desire.trim()}", "Physical General", "Uncommon")
+        }
+        if (form.aversion.isNotBlank()) {
+            addItem("Aversion: ${form.aversion.trim()}", "Physical General", "Uncommon")
+        }
+        if (form.perspiration.isNotBlank()) {
+            addItem("Perspiration: ${form.perspiration.trim()}", "Physical General", "Common")
+        }
+        if (form.sleep.isNotBlank()) {
+            addItem("Sleep: ${form.sleep.trim()}", "Physical General", "Common")
+        }
+
+        // 3. Acute LSMC rows
+        form.lsmcRows.forEach { row ->
+            val summary = buildString {
+                if (row.location.isNotBlank()) append(row.location.trim())
+                if (row.sensation.isNotBlank()) {
+                    if (isNotEmpty()) append(" — ")
+                    append(row.sensation.trim())
+                }
+                if (row.modality.isNotBlank()) {
+                    if (isNotEmpty()) append(" ")
+                    append("(${row.modality.trim()})")
+                }
+            }.trim()
+            if (summary.isNotBlank()) {
+                val hasModality = row.modality.isNotBlank() || row.concomitant.isNotBlank()
+                addItem(summary, "Physical Particular", if (hasModality) "Uncommon" else "Common")
+            }
+            if (row.concomitant.isNotBlank()) {
+                addItem("Concomitant: ${row.concomitant.trim()}", "Physical General", "Uncommon")
+            }
+        }
+
+        // 4. Chronic chief complaint & associated
+        if (form.chronicChiefComplaint.isNotBlank()) {
+            form.chronicChiefComplaint.split('\n', ';').map { it.trim() }.filter { it.length >= 4 }.take(3).forEach { line ->
+                val isUncommon = line.contains("<") || line.contains(">")
+                addItem(line, "Physical Particular", if (isUncommon) "Uncommon" else "Common")
+            }
+        }
+        if (form.associatedComplaints.isNotBlank()) {
+            addItem(form.associatedComplaints.trim(), "Physical Particular", "Common")
+        }
+
+        return out
+    }
+
+    fun extractQuickNoteSymptoms(rawNote: String): List<SymptomAnalysisItem> {
+        if (rawNote.isBlank()) return emptyList()
+        val mentalRegex = Regex("gussa|anger|sad|udaas|fear|dar|ro|weep|grief|tension|anxiety|consol|irritab|alone|company|jealous|mood", RegexOption.IGNORE_CASE)
+        val generalRegex = Regex("namak|salt|sweet|meetha|garmi|heat|cold|thandi|thirst|pyas|neend|sleep|sweat|pasina|appetite|bhook|chilly|hot", RegexOption.IGNORE_CASE)
+        val uncommonRegex = Regex("dhoop|sun|namak|thirstless|consol|11 ?am|4-8 ?pm|<|>|worse|better|hammer|pulsat|peculiar", RegexOption.IGNORE_CASE)
+
+        return rawNote.split(',', ';', '\n')
+            .map { it.trim() }
+            .filter { it.length >= 3 }
+            .map { part ->
+                val type = when {
+                    mentalRegex.containsMatchIn(part) -> "Mental General"
+                    generalRegex.containsMatchIn(part) -> "Physical General"
+                    else -> "Physical Particular"
+                }
+                val freq = if (uncommonRegex.containsMatchIn(part)) "Uncommon" else "Common"
+                SymptomAnalysisItem(symptomText = part, type = type, frequency = freq)
+            }
+    }
+
+    fun matchEvaluationForRubric(
+        chapter: String,
+        rubricText: String,
+        evaluationList: List<SymptomEvaluationItem>,
+        analysisList: List<SymptomAnalysisItem> = emptyList()
+    ): Pair<String, String> {
+        val chapUpper = chapter.uppercase().trim()
+        val targetTokens = "$chapter $rubricText"
+            .lowercase()
+            .split(Regex("[^a-z0-9]+"))
+            .filter { it.length >= 3 }
+            .toSet()
+
+        if (evaluationList.isNotEmpty() && targetTokens.isNotEmpty()) {
+            var bestScore = 0
+            var bestEval: SymptomEvaluationItem? = null
+            for (ev in evaluationList) {
+                val evTokens = ev.symptomText.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }.toSet()
+                val overlap = targetTokens.intersect(evTokens).size
+                if (overlap > bestScore) {
+                    bestScore = overlap
+                    bestEval = ev
+                }
+            }
+            if (bestEval != null && bestScore >= 1) {
+                return Pair(bestEval.grade.ifBlank { "+" }, bestEval.type.ifBlank { "Physical General" })
+            }
+        }
+
+        if (analysisList.isNotEmpty() && targetTokens.isNotEmpty()) {
+            var bestScore = 0
+            var bestAn: SymptomAnalysisItem? = null
+            for (an in analysisList) {
+                val anTokens = an.symptomText.lowercase().split(Regex("[^a-z0-9]+")).filter { it.length >= 3 }.toSet()
+                val overlap = targetTokens.intersect(anTokens).size
+                if (overlap > bestScore) {
+                    bestScore = overlap
+                    bestAn = an
+                }
+            }
+            if (bestAn != null && bestScore >= 1) {
+                return Pair(suggestedEvaluationGrade(bestAn.type, bestAn.frequency), bestAn.type)
+            }
+        }
+
+        // Chapter heuristic fallback
+        return when {
+            chapUpper == "MIND" -> Pair("++", "Mental General")
+            chapUpper in setOf("GENERALITIES", "SLEEP", "PERSPIRATION", "STOMACH", "CHILL", "FEVER") ->
+                Pair("+", "Physical General")
+            else -> Pair("+", "Physical Particular")
+        }
+    }
+}

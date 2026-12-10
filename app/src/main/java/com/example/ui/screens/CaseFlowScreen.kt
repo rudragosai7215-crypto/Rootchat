@@ -157,12 +157,20 @@ fun CaseFlowScreen(
         selectedRubrics = selectedRubrics.filter { it.id != rubricId }
     }
 
-    // Repertorization Results Cache
+    val handleUpdateRubric: (SelectedRubric) -> Unit = { updatedRubric ->
+        selectedRubrics = selectedRubrics.map { if (it.id == updatedRubric.id) updatedRubric else it }
+    }
+
+    // Repertorization Results Cache & Sort Mode (Score vs Coverage)
+    var sortByCoverage by remember { mutableStateOf(false) }
     var repertorizationResults by remember { mutableStateOf<List<RepertorizationScore>>(emptyList()) }
 
-    // Compute repertorization whenever selected rubrics change
-    LaunchedEffect(selectedRubrics) {
-        repertorizationResults = repertoryRepository.computeRepertorization(selectedRubrics)
+    // Compute repertorization whenever selected rubrics or sort mode change
+    LaunchedEffect(selectedRubrics, sortByCoverage) {
+        repertorizationResults = repertoryRepository.computeRepertorization(
+            selectedRubrics = selectedRubrics,
+            sortByCoverage = sortByCoverage
+        )
     }
 
     val stepTitles = remember(isAcute) {
@@ -440,6 +448,9 @@ fun CaseFlowScreen(
                         selectedRubrics = selectedRubrics,
                         onAddRubric = handleAddRubric,
                         onRemoveRubric = handleRemoveRubric,
+                        onUpdateRubric = handleUpdateRubric,
+                        sortByCoverage = sortByCoverage,
+                        onToggleSortByCoverage = { sortByCoverage = it },
                         repertoryRepository = repertoryRepository,
                         materiaMedicaRepository = materiaMedicaRepository,
                         repertorizationResults = repertorizationResults,
@@ -457,6 +468,9 @@ fun CaseFlowScreen(
                         selectedRubrics = selectedRubrics,
                         onAddRubric = handleAddRubric,
                         onRemoveRubric = handleRemoveRubric,
+                        onUpdateRubric = handleUpdateRubric,
+                        sortByCoverage = sortByCoverage,
+                        onToggleSortByCoverage = { sortByCoverage = it },
                         repertoryRepository = repertoryRepository,
                         materiaMedicaRepository = materiaMedicaRepository,
                         repertorizationResults = repertorizationResults,
@@ -672,6 +686,9 @@ private fun RenderAcuteStep(
     selectedRubrics: List<SelectedRubric>,
     onAddRubric: (SelectedRubric) -> Unit,
     onRemoveRubric: (Long) -> Unit,
+    onUpdateRubric: (SelectedRubric) -> Unit,
+    sortByCoverage: Boolean,
+    onToggleSortByCoverage: (Boolean) -> Unit,
     repertoryRepository: RepertoryRepository,
     materiaMedicaRepository: MateriaMedicaRepository?,
     repertorizationResults: List<RepertorizationScore>,
@@ -698,7 +715,7 @@ private fun RenderAcuteStep(
         14 -> EvaluationOfSymptomsStep(formData, onUpdateForm, isDark)
         15 -> TotalityOfSymptomsStep(formData, onUpdateForm, selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, isDark)
         16 -> RepertorySelectionStep(formData, onUpdateForm, repertoryRepository, rubricCount, remedyCount, onNavigateNext, isDark)
-        17 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity, repertoryType = formData.repertoryType, formData = formData)
+        17 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity, repertoryType = formData.repertoryType, formData = formData, onUpdateRubric = onUpdateRubric, sortByCoverage = sortByCoverage, onToggleSortByCoverage = onToggleSortByCoverage)
         18 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = true)
         19 -> ManagementStep(formData, onUpdateForm, isDark)
         20 -> FollowUpStep(formData, onUpdateForm, isDark)
@@ -717,6 +734,9 @@ private fun RenderChronicStep(
     selectedRubrics: List<SelectedRubric>,
     onAddRubric: (SelectedRubric) -> Unit,
     onRemoveRubric: (Long) -> Unit,
+    onUpdateRubric: (SelectedRubric) -> Unit,
+    sortByCoverage: Boolean,
+    onToggleSortByCoverage: (Boolean) -> Unit,
     repertoryRepository: RepertoryRepository,
     materiaMedicaRepository: MateriaMedicaRepository?,
     repertorizationResults: List<RepertorizationScore>,
@@ -749,7 +769,7 @@ private fun RenderChronicStep(
         20 -> EvaluationOfSymptomsStep(formData, onUpdateForm, isDark)
         21 -> TotalityOfSymptomsStep(formData, onUpdateForm, selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, isDark)
         22 -> RepertorySelectionStep(formData, onUpdateForm, repertoryRepository, rubricCount, remedyCount, onNavigateNext, isDark)
-        23 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity, repertoryType = formData.repertoryType, formData = formData)
+        23 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity, repertoryType = formData.repertoryType, formData = formData, onUpdateRubric = onUpdateRubric, sortByCoverage = sortByCoverage, onToggleSortByCoverage = onToggleSortByCoverage)
         24 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = false)
         25 -> ManagementStep(formData, onUpdateForm, isDark)
         26 -> FollowUpStep(formData, onUpdateForm, isDark)

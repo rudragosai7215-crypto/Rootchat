@@ -3,12 +3,16 @@ package com.example
 import com.example.data.CaseEntity
 import com.example.data.ClinicalFormData
 import com.example.data.FamilyHistoryRow
+import com.example.data.KentHierarchyHelper
 import com.example.data.LsmcRow
 import com.example.data.PastHistoryRow
+import com.example.data.RepertoryRepository
+import com.example.data.SelectedRubric
 import com.example.data.SymptomAnalysisItem
 import com.example.data.SymptomEvaluationItem
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -77,5 +81,48 @@ class ExampleUnitTest {
         assertFalse(restored.obstetricApplicable)
         assertEquals("ACON", restored.prescribedRemedy)
         assertEquals("Aconitum Napellus", restored.prescribedRemedyFullName)
+    }
+
+    @Test
+    fun testKentHierarchyAndSelectedRubricSerialization() {
+        assertEquals("+++", KentHierarchyHelper.suggestedEvaluationGrade("Physical Particular", "Uncommon"))
+        assertEquals("++", KentHierarchyHelper.suggestedEvaluationGrade("Mental General", "Common"))
+        assertEquals("++", KentHierarchyHelper.suggestedEvaluationGrade("Physical General", "Common"))
+        assertEquals("+", KentHierarchyHelper.suggestedEvaluationGrade("Physical Particular", "Common"))
+
+        val form = ClinicalFormData(
+            mentalLifeSpan = "Consolation agg. during sadness",
+            thermalState = "Chilly",
+            desire = "Salt",
+            lsmcRows = listOf(LsmcRow(location = "Head", sensation = "Hammering", modality = "< Sun"))
+        )
+        val extracted = KentHierarchyHelper.extractSymptomsFromForm(form)
+        assertTrue(extracted.any { it.type == "Mental General" })
+        assertTrue(extracted.any { it.type == "Physical General" && it.symptomText.contains("Chilly") })
+        assertTrue(extracted.any { it.type == "Physical Particular" && it.frequency == "Uncommon" })
+
+        val quick = KentHierarchyHelper.extractQuickNoteSymptoms("dhoop me sir dard, namak pasand, gussa")
+        assertEquals(3, quick.size)
+        assertEquals("Mental General", quick[2].type)
+
+        val rub = SelectedRubric(
+            id = 99L,
+            chapter = "MIND",
+            rubricText = "CONSOLATION — agg.",
+            remedies = mapOf("nat-m" to 3, "sep" to 2),
+            evaluationGrade = "+++",
+            symptomType = "Mental General",
+            isEliminating = true
+        )
+        assertEquals(3, rub.weight)
+        assertEquals("MG", rub.shortType)
+
+        val roundTrip = RepertoryRepository.parseSelectedRubrics(
+            RepertoryRepository.serializeSelectedRubrics(listOf(rub))
+        )
+        assertEquals(1, roundTrip.size)
+        assertEquals("+++", roundTrip[0].evaluationGrade)
+        assertEquals("Mental General", roundTrip[0].symptomType)
+        assertTrue(roundTrip[0].isEliminating)
     }
 }

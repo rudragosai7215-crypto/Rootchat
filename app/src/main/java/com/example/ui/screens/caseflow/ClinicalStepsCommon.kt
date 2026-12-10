@@ -22,14 +22,19 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
@@ -48,6 +53,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ClinicalFormData
+import com.example.data.KentHierarchyHelper
 import com.example.data.SymptomAnalysisItem
 import com.example.data.SymptomEvaluationItem
 import com.example.ui.theme.CreamIvoryMuted
@@ -55,12 +61,18 @@ import com.example.ui.theme.CreamIvoryText
 import com.example.ui.theme.DarkBrownMuted
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
+import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.DarkGlassSurfaceVariant
+import com.example.ui.theme.EditorialDividerDark
+import com.example.ui.theme.EditorialDividerLight
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightGlassBorder
-import com.example.ui.theme.DarkGlassSurfaceVariant
+import com.example.ui.theme.LightGlassSurface
 import com.example.ui.theme.LightGlassSurfaceVariant
+import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
+import com.example.ui.theme.TABULAR_NUMS
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
 
@@ -1257,139 +1269,291 @@ fun AnalysisOfSymptomsStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    val types = listOf("Mental General", "Mental Particular", "Physical General", "Physical Particular")
+    val types = KentHierarchyHelper.ALL_TYPES
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+    val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
+    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
+    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = "Analysis of symptoms",
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = if (isDark) TerracottaLight else TerracottaPrimary
-            )
-            Text(
-                text = "Classify each extracted symptom into Hahnemannian hierarchy: Type (Mental General / Particular, Physical General / Particular) and Frequency (Common / Uncommon).",
-                fontSize = 12.sp,
-                color = subtextColor
-            )
+    var quickNote by remember { mutableStateOf("") }
+    var statusNotice by remember { mutableStateOf<String?>(null) }
 
-            if (formData.symptomAnalysisList.isEmpty()) {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Quick Intake Pull + Hinglish / Raw Note Extractor
+        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    text = "Classification & Frequency (Kent Hierarchy)",
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.5.sp,
+                    color = accentTerracotta
+                )
+                Text(
+                    text = "Pull symptoms directly from your case intake or type quick notes separated by commas.",
+                    fontSize = 12.sp,
+                    color = subtextColor
+                )
+
+                OutlinedButton(
+                    onClick = {
+                        val pulled = KentHierarchyHelper.extractSymptomsFromForm(formData)
+                        if (pulled.isEmpty()) {
+                            statusNotice = "No symptoms found in earlier intake fields yet."
+                        } else {
+                            val existingKeys = formData.symptomAnalysisList.map { it.symptomText.trim().lowercase() }.toSet()
+                            val newItems = pulled.filter { it.symptomText.trim().lowercase() !in existingKeys }
+                            val merged = formData.symptomAnalysisList + newItems
+                            onUpdateForm(formData.copy(symptomAnalysisList = merged))
+                            statusNotice = if (newItems.isNotEmpty()) {
+                                "Pulled ${newItems.size} symptom(s) from case intake."
+                            } else {
+                                "All intake symptoms are already in Analysis."
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("btn_auto_pull_symptoms")
+                ) {
+                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp), tint = accentTerracotta)
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "Auto-Pull Symptoms from Case Intake",
+                        fontSize = 12.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentTerracotta
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    OutlinedTextField(
+                        value = quickNote,
+                        onValueChange = { quickNote = it },
+                        placeholder = { Text("Quick note / Hinglish (e.g. dhoop me sir dard, namak pasand)", fontSize = 12.sp, color = subtextColor) },
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        colors = OutlinedTextFieldDefaults.colors(
+                            focusedBorderColor = accentTerracotta,
+                            unfocusedBorderColor = borderColor,
+                            focusedTextColor = textColor,
+                            unfocusedTextColor = textColor,
+                            focusedContainerColor = pillBg,
+                            unfocusedContainerColor = pillBg
+                        ),
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("input_quick_extract")
+                    )
+
+                    Button(
+                        onClick = {
+                            val extracted = KentHierarchyHelper.extractQuickNoteSymptoms(quickNote)
+                            if (extracted.isNotEmpty()) {
+                                val existingKeys = formData.symptomAnalysisList.map { it.symptomText.trim().lowercase() }.toSet()
+                                val fresh = extracted.filter { it.symptomText.trim().lowercase() !in existingKeys }
+                                onUpdateForm(formData.copy(symptomAnalysisList = formData.symptomAnalysisList + fresh))
+                                quickNote = ""
+                                statusNotice = "Extracted ${fresh.size} classified symptom(s)."
+                            }
+                        },
+                        enabled = quickNote.trim().length >= 3,
+                        colors = ButtonDefaults.buttonColors(containerColor = accentTerracotta),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .height(50.dp)
+                            .testTag("btn_quick_extract")
+                    ) {
+                        Text("Extract", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                    }
+                }
+
+                if (statusNotice != null) {
+                    Text(
+                        text = statusNotice!!,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = accentSage
+                    )
+                }
+            }
+        }
+
+        if (formData.symptomAnalysisList.isEmpty()) {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 12.dp),
+                        .padding(vertical = 24.dp, horizontal = 16.dp),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text("No symptoms analyzed yet. Tap '+ Add Symptom' below.", fontSize = 12.sp, color = subtextColor)
+                    Text(
+                        text = "No symptoms analyzed yet. Tap 'Auto-Pull' above or '+ Add Symptom' below.",
+                        fontSize = 12.5.sp,
+                        color = subtextColor
+                    )
                 }
-            } else {
-                formData.symptomAnalysisList.forEachIndexed { index, item ->
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-                            .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                            .padding(12.dp),
-                        color = Color.Transparent
+            }
+        } else {
+            formData.symptomAnalysisList.forEachIndexed { index, item ->
+                GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
                             Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
-                                Text(
-                                    text = "SYMPTOM #${index + 1}",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDark) TerracottaLight else TerracottaPrimary
-                                )
-                                IconButton(
-                                    onClick = {
-                                        val updated = formData.symptomAnalysisList.toMutableList()
-                                        updated.removeAt(index)
-                                        onUpdateForm(formData.copy(symptomAnalysisList = updated))
-                                    },
-                                    modifier = Modifier.size(28.dp)
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(pillBg)
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
                                 ) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Remove symptom", tint = subtextColor, modifier = Modifier.size(16.dp))
+                                    Text(
+                                        text = (index + 1).toString().padStart(2, '0'),
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 11.sp,
+                                        color = subtextColor
+                                    )
                                 }
+                                Text(
+                                    text = "Symptom",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = subtextColor
+                                )
                             }
 
-                            ClinicalTextField(
-                                label = "SYMPTOM DESCRIPTION",
-                                value = item.symptomText,
-                                onValueChange = { newVal ->
+                            IconButton(
+                                onClick = {
                                     val updated = formData.symptomAnalysisList.toMutableList()
-                                    updated[index] = item.copy(symptomText = newVal)
+                                    updated.removeAt(index)
                                     onUpdateForm(formData.copy(symptomAnalysisList = updated))
                                 },
-                                placeholder = "e.g. Extreme thirst for large quantities of ice cold water",
-                                testTag = "input_analysis_text_$index",
-                                isDark = isDark
-                            )
-
-                            Column(
-                                modifier = Modifier.fillMaxWidth(),
-                                verticalArrangement = Arrangement.spacedBy(10.dp)
+                                modifier = Modifier.size(28.dp)
                             ) {
-                                ClinicalDropdown(
-                                    label = "SYMPTOM TYPE",
-                                    selectedValue = item.type,
-                                    options = types,
-                                    onSelect = { newType ->
-                                        val updated = formData.symptomAnalysisList.toMutableList()
-                                        updated[index] = item.copy(type = newType)
-                                        onUpdateForm(formData.copy(symptomAnalysisList = updated))
-                                    },
-                                    isDark = isDark,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    testTag = "dropdown_analysis_type_$index"
-                                )
+                                Icon(Icons.Default.Delete, contentDescription = "Remove symptom", tint = subtextColor, modifier = Modifier.size(16.dp))
+                            }
+                        }
 
-                                Column(modifier = Modifier.fillMaxWidth()) {
-                                    Text(
-                                        text = "Frequency",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                        fontFamily = InterFontFamily
-                                    )
-                                    Spacer(modifier = Modifier.height(4.dp))
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                    ) {
-                                        listOf("Common", "Uncommon").forEach { freq ->
-                                            val isSelected = item.frequency.equals(freq, ignoreCase = true)
-                                            Box(
-                                                modifier = Modifier
-                                                    .weight(1f)
-                                                    .clip(RoundedCornerShape(10.dp))
-                                                    .background(if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
-                                                    .clickable {
-                                                        val updated = formData.symptomAnalysisList.toMutableList()
-                                                        updated[index] = item.copy(frequency = freq)
-                                                        onUpdateForm(formData.copy(symptomAnalysisList = updated))
-                                                    }
-                                                    .padding(vertical = 10.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = freq,
-                                                    fontSize = 13.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    color = if (isSelected) Color.White else textColor
+                        ClinicalTextField(
+                            label = "Symptom description",
+                            value = item.symptomText,
+                            onValueChange = { newVal ->
+                                val updated = formData.symptomAnalysisList.toMutableList()
+                                updated[index] = item.copy(symptomText = newVal)
+                                onUpdateForm(formData.copy(symptomAnalysisList = updated))
+                            },
+                            placeholder = "e.g. Extreme thirst for large quantities of ice cold water",
+                            testTag = "input_analysis_text_$index",
+                            isDark = isDark
+                        )
+
+                        // 2x2 Symptom Classification Chips (Mental/Physical General/Particular)
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                text = "Symptom classification",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentTerracotta,
+                                fontFamily = InterFontFamily
+                            )
+                            types.chunked(2).forEach { rowTypes ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    rowTypes.forEach { tp ->
+                                        val isTypeSelected = item.type.equals(tp, ignoreCase = true)
+                                        Box(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .clip(RoundedCornerShape(10.dp))
+                                                .background(if (isTypeSelected) cardBg else pillBg)
+                                                .border(
+                                                    width = if (isTypeSelected) 1.2.dp else 0.8.dp,
+                                                    color = if (isTypeSelected) accentTerracotta else borderColor,
+                                                    shape = RoundedCornerShape(10.dp)
                                                 )
-                                            }
+                                                .clickable {
+                                                    val updated = formData.symptomAnalysisList.toMutableList()
+                                                    updated[index] = item.copy(type = tp)
+                                                    onUpdateForm(formData.copy(symptomAnalysisList = updated))
+                                                }
+                                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(
+                                                text = tp,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = if (isTypeSelected) FontWeight.Bold else FontWeight.Medium,
+                                                color = if (isTypeSelected) accentTerracotta else textColor,
+                                                maxLines = 1
+                                            )
                                         }
+                                    }
+                                }
+                            }
+                        }
+
+                        HorizontalDivider(thickness = 0.8.dp, color = if (isDark) EditorialDividerDark else EditorialDividerLight)
+
+                        // Frequency Toggle (Common / Uncommon) — Zero Eval badge here!
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Frequency",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = subtextColor
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(pillBg)
+                                    .padding(3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                listOf("Common", "Uncommon").forEach { freq ->
+                                    val isSelected = item.frequency.equals(freq, ignoreCase = true)
+                                    val activeBg = if (freq == "Common") accentSage else accentTerracotta
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isSelected) activeBg else Color.Transparent)
+                                            .clickable {
+                                                val updated = formData.symptomAnalysisList.toMutableList()
+                                                updated[index] = item.copy(frequency = freq)
+                                                onUpdateForm(formData.copy(symptomAnalysisList = updated))
+                                            }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = freq,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isSelected) Color.White else subtextColor
+                                        )
                                     }
                                 }
                             }
@@ -1397,21 +1561,24 @@ fun AnalysisOfSymptomsStep(
                     }
                 }
             }
+        }
 
-            Button(
-                onClick = {
-                    val updated = formData.symptomAnalysisList.toMutableList()
-                    updated.add(SymptomAnalysisItem(type = "Physical General", frequency = "Common"))
-                    onUpdateForm(formData.copy(symptomAnalysisList = updated))
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.testTag("btn_add_analysis_symptom")
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Add Symptom to Analysis")
-            }
+        Button(
+            onClick = {
+                val updated = formData.symptomAnalysisList.toMutableList()
+                updated.add(SymptomAnalysisItem(type = "Physical General", frequency = "Common"))
+                onUpdateForm(formData.copy(symptomAnalysisList = updated))
+            },
+            colors = ButtonDefaults.buttonColors(containerColor = accentTerracotta),
+            shape = RoundedCornerShape(12.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(46.dp)
+                .testTag("btn_add_analysis_symptom")
+        ) {
+            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+            Spacer(modifier = Modifier.width(6.dp))
+            Text("Add Symptom to Analysis", fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -1429,166 +1596,257 @@ fun EvaluationOfSymptomsStep(
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+    val dividerColor = if (isDark) EditorialDividerDark else EditorialDividerLight
+    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
+    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = "Evaluation of symptoms (Kent's hierarchy)",
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = if (isDark) TerracottaLight else TerracottaPrimary
-            )
-            Text(
-                text = "Select from analyzed symptoms (or add new ones) and assign clinical intensity grades (+ / ++ / +++).",
-                fontSize = 12.sp,
-                color = subtextColor
-            )
+    val count3 = formData.symptomEvaluationList.count { it.grade == "+++" }
+    val count2 = formData.symptomEvaluationList.count { it.grade == "++" }
+    val count1 = formData.symptomEvaluationList.count { it.grade == "+" }
 
-            // Button to populate from Analysis if Evaluation is currently empty
-            if (formData.symptomAnalysisList.isNotEmpty() && formData.symptomEvaluationList.isEmpty()) {
-                OutlinedButton(
-                    onClick = {
-                        val imported = formData.symptomAnalysisList.map {
-                            SymptomEvaluationItem(
-                                symptomText = it.symptomText,
-                                grade = if (it.frequency == "Uncommon") "+++" else "++",
-                                type = it.type,
-                                frequency = it.frequency
-                            )
-                        }
-                        onUpdateForm(formData.copy(symptomEvaluationList = imported))
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Text("Auto-populate from Step Analysis Symptoms (${formData.symptomAnalysisList.size})")
-                }
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Intensity Summary Strip (+++ | ++ | +)
+        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark, shape = RoundedCornerShape(14.dp)) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 10.dp, horizontal = 6.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                EvalMetricCell(count = count3, label = "+++ High", valueColor = accentTerracotta, subtextColor = subtextColor, modifier = Modifier.weight(1f))
+                Box(modifier = Modifier.width(0.8.dp).height(24.dp).background(dividerColor))
+                EvalMetricCell(count = count2, label = "++ Marked", valueColor = Color(0xFFD97724), subtextColor = subtextColor, modifier = Modifier.weight(1f))
+                Box(modifier = Modifier.width(0.8.dp).height(24.dp).background(dividerColor))
+                EvalMetricCell(count = count1, label = "+ Common", valueColor = accentSage, subtextColor = subtextColor, modifier = Modifier.weight(1f))
             }
+        }
 
-            if (formData.symptomEvaluationList.isEmpty()) {
-                Box(
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("No symptoms evaluated yet.", fontSize = 12.sp, color = subtextColor)
-                }
-            } else {
-                formData.symptomEvaluationList.forEachIndexed { index, item ->
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, borderColor, RoundedCornerShape(12.dp))
-                            .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                            .padding(12.dp),
-                        color = Color.Transparent
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            // Display badge: "[Symptom] [grade] ([Type], [Common/Uncommon])"
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .background(if (isDark) Color(0x33B5502F) else Color(0x18B5502F))
-                                    .padding(horizontal = 10.dp, vertical = 6.dp),
-                                color = Color.Transparent
-                            ) {
-                                Text(
-                                    text = item.displayLabel(),
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 12.5.sp,
-                                    color = if (isDark) TerracottaLight else TerracottaPrimary
-                                )
-                            }
+        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(
+                    text = "Evaluation of symptoms (Kent's hierarchy)",
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.5.sp,
+                    color = accentTerracotta
+                )
+                Text(
+                    text = "Grades (+ / ++ / +++) assigned here flow directly into Totality and weighted Kent Repertorization.",
+                    fontSize = 12.sp,
+                    color = subtextColor
+                )
 
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                ClinicalTextField(
-                                    label = "SYMPTOM TEXT",
-                                    value = item.symptomText,
-                                    onValueChange = { newVal ->
-                                        val updated = formData.symptomEvaluationList.toMutableList()
-                                        updated[index] = item.copy(symptomText = newVal)
-                                        onUpdateForm(formData.copy(symptomEvaluationList = updated))
-                                    },
-                                    placeholder = "Symptom",
-                                    testTag = "input_eval_text_$index",
-                                    isDark = isDark,
-                                    modifier = Modifier.weight(1.8f)
-                                )
-
-                                Column(modifier = Modifier.weight(1.2f)) {
-                                    Text(
-                                        text = "Grade",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                        fontFamily = InterFontFamily
+                if (formData.symptomAnalysisList.isNotEmpty()) {
+                    OutlinedButton(
+                        onClick = {
+                            val existingByText = formData.symptomEvaluationList.associateBy { it.symptomText.trim().lowercase() }
+                            val synced = formData.symptomAnalysisList
+                                .filter { it.symptomText.isNotBlank() }
+                                .map { an ->
+                                    val existing = existingByText[an.symptomText.trim().lowercase()]
+                                    SymptomEvaluationItem(
+                                        symptomText = an.symptomText,
+                                        grade = existing?.grade ?: KentHierarchyHelper.suggestedEvaluationGrade(an.type, an.frequency),
+                                        type = an.type,
+                                        frequency = an.frequency
                                     )
-                                    Spacer(modifier = Modifier.height(4.dp))
+                                }
+                            if (synced.isNotEmpty()) {
+                                onUpdateForm(formData.copy(symptomEvaluationList = synced))
+                            }
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp), tint = accentTerracotta)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (formData.symptomEvaluationList.isEmpty()) {
+                                "Auto-populate from Analysis (${formData.symptomAnalysisList.size})"
+                            } else {
+                                "Sync Updated Symptoms from Analysis (${formData.symptomAnalysisList.size})"
+                            },
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentTerracotta
+                        )
+                    }
+                }
+
+                if (formData.symptomEvaluationList.isEmpty()) {
+                    Box(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text("No symptoms evaluated yet.", fontSize = 12.sp, color = subtextColor)
+                    }
+                } else {
+                    formData.symptomEvaluationList.forEachIndexed { index, item ->
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(0.8.dp, borderColor, RoundedCornerShape(12.dp)),
+                            color = pillBg
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        grades.forEach { g ->
-                                            val isSelected = item.grade == g
-                                            Box(
-                                                modifier = Modifier
-                                                    .defaultMinSize(minWidth = 28.dp)
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .background(if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
-                                                    .clickable {
-                                                        val updated = formData.symptomEvaluationList.toMutableList()
-                                                        updated[index] = item.copy(grade = g)
-                                                        onUpdateForm(formData.copy(symptomEvaluationList = updated))
-                                                    }
-                                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                                contentAlignment = Alignment.Center
-                                            ) {
-                                                Text(
-                                                    text = g,
-                                                    fontSize = 12.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    maxLines = 1,
-                                                    softWrap = false,
-                                                    color = if (isSelected) Color.White else textColor
-                                                )
-                                            }
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(if (isDark) DarkGlassSurface else LightGlassSurface)
+                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(item.type, fontSize = 11.sp, fontWeight = FontWeight.Medium, color = subtextColor)
                                         }
+                                        val isUncommon = item.frequency.equals("Uncommon", ignoreCase = true)
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(if (isUncommon) accentTerracotta.copy(alpha = 0.14f) else (if (isDark) DarkGlassSurface else LightGlassSurface))
+                                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                                        ) {
+                                            Text(
+                                                text = item.frequency,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isUncommon) accentTerracotta else subtextColor
+                                            )
+                                        }
+                                    }
+
+                                    IconButton(
+                                        onClick = {
+                                            val updated = formData.symptomEvaluationList.toMutableList()
+                                            updated.removeAt(index)
+                                            onUpdateForm(formData.copy(symptomEvaluationList = updated))
+                                        },
+                                        modifier = Modifier.size(26.dp)
+                                    ) {
+                                        Icon(Icons.Default.Delete, contentDescription = "Delete item", tint = subtextColor, modifier = Modifier.size(16.dp))
                                     }
                                 }
 
-                                IconButton(
-                                    onClick = {
-                                        val updated = formData.symptomEvaluationList.toMutableList()
-                                        updated.removeAt(index)
-                                        onUpdateForm(formData.copy(symptomEvaluationList = updated))
-                                    },
-                                    modifier = Modifier.size(28.dp)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete item", tint = subtextColor, modifier = Modifier.size(16.dp))
+                                    ClinicalTextField(
+                                        label = "Symptom text",
+                                        value = item.symptomText,
+                                        onValueChange = { newVal ->
+                                            val updated = formData.symptomEvaluationList.toMutableList()
+                                            updated[index] = item.copy(symptomText = newVal)
+                                            onUpdateForm(formData.copy(symptomEvaluationList = updated))
+                                        },
+                                        placeholder = "Symptom",
+                                        testTag = "input_eval_text_$index",
+                                        isDark = isDark,
+                                        modifier = Modifier.weight(1.7f)
+                                    )
+
+                                    Column(modifier = Modifier.weight(1.3f)) {
+                                        Text(
+                                            text = "Intensity",
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = accentTerracotta,
+                                            fontFamily = InterFontFamily
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                                            grades.forEach { g ->
+                                                val isSelected = item.grade == g
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .defaultMinSize(minWidth = 28.dp)
+                                                        .clip(RoundedCornerShape(8.dp))
+                                                        .background(if (isSelected) accentTerracotta else (if (isDark) DarkGlassSurface else LightGlassSurface))
+                                                        .border(0.8.dp, if (isSelected) accentTerracotta else borderColor, RoundedCornerShape(8.dp))
+                                                        .clickable {
+                                                            val updated = formData.symptomEvaluationList.toMutableList()
+                                                            updated[index] = item.copy(grade = g)
+                                                            onUpdateForm(formData.copy(symptomEvaluationList = updated))
+                                                        }
+                                                        .padding(vertical = 8.dp),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = g,
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        maxLines = 1,
+                                                        softWrap = false,
+                                                        color = if (isSelected) Color.White else textColor
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
                         }
                     }
                 }
-            }
 
-            Button(
-                onClick = {
-                    val updated = formData.symptomEvaluationList.toMutableList()
-                    updated.add(SymptomEvaluationItem(grade = "+", type = "Physical General", frequency = "Common"))
-                    onUpdateForm(formData.copy(symptomEvaluationList = updated))
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
-                shape = RoundedCornerShape(10.dp),
-                modifier = Modifier.testTag("btn_add_eval_symptom")
-            ) {
-                Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Add Symptom to Evaluation")
+                Button(
+                    onClick = {
+                        val updated = formData.symptomEvaluationList.toMutableList()
+                        updated.add(SymptomEvaluationItem(grade = "+", type = "Physical General", frequency = "Common"))
+                        onUpdateForm(formData.copy(symptomEvaluationList = updated))
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = accentTerracotta),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .testTag("btn_add_eval_symptom")
+                ) {
+                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Add Symptom to Evaluation")
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun EvalMetricCell(
+    count: Int,
+    label: String,
+    valueColor: Color,
+    subtextColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "$count",
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 17.sp,
+            color = valueColor,
+            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = TABULAR_NUMS)
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = subtextColor,
+            maxLines = 1
+        )
     }
 }

@@ -460,6 +460,50 @@ class RootChartComprehensiveQATest {
         assertEquals(-1, gradeDiff103)
     }
 
+    @Test
+    fun testWeightedEliminatingAndCoverageSorting() = runBlocking {
+        val rMental = SelectedRubric(
+            id = 201L,
+            chapter = "MIND",
+            rubricText = "CONSOLATION — agg.",
+            remedies = mapOf("nat-m" to 3, "sep" to 2),
+            evaluationGrade = "+++",
+            symptomType = "Mental General",
+            isEliminating = true
+        )
+        val rHead = SelectedRubric(
+            id = 202L,
+            chapter = "HEAD",
+            rubricText = "PAIN — hammering",
+            remedies = mapOf("nat-m" to 2, "bell" to 3, "sep" to 1),
+            evaluationGrade = "++",
+            symptomType = "Physical Particular",
+            isEliminating = false
+        )
+        val rHeat = SelectedRubric(
+            id = 203L,
+            chapter = "GENERALITIES",
+            rubricText = "HEAT — agg.",
+            remedies = mapOf("bell" to 3, "sep" to 1),
+            evaluationGrade = "+",
+            symptomType = "Physical General",
+            isEliminating = false
+        )
+
+        // Eliminating ON on rMental -> "bell" must be excluded
+        val elimResults = repertoryRepo.computeRepertorization(listOf(rMental, rHead, rHeat), sortByCoverage = false)
+        assertTrue(elimResults.none { it.abbreviation.equals("bell", ignoreCase = true) })
+        // nat-m score = 3*3 + 2*2 = 13, sep score = 2*3 + 1*2 + 1*1 = 9
+        assertEquals("nat-m", elimResults[0].abbreviation)
+        assertEquals(13, elimResults[0].score)
+        assertEquals(2, elimResults[0].coverage)
+
+        // Coverage sort -> sep (coverage 3) ranks ahead of nat-m (coverage 2)
+        val covResults = repertoryRepo.computeRepertorization(listOf(rMental, rHead, rHeat), sortByCoverage = true)
+        assertEquals("sep", covResults[0].abbreviation)
+        assertEquals(3, covResults[0].coverage)
+    }
+
     // ==========================================
     // PHASE 13 — CASE LIBRARY CRUD
     // ==========================================

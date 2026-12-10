@@ -520,22 +520,41 @@ class RepertoryRepository(
         }
     }
 
-    suspend fun computeRepertorization(selectedRubrics: List<SelectedRubric>): List<RepertorizationScore> {
+    suspend fun computeRepertorization(
+        selectedRubrics: List<SelectedRubric>,
+        sortByCoverage: Boolean = false
+    ): List<RepertorizationScore> {
         if (selectedRubrics.isEmpty()) return emptyList()
 
         val remedyMap = getRemedyMap()
 
         return withContext(Dispatchers.Default) {
-            // remedyAbbr -> mutable accumulator (score, coverage, breakdown)
+            val eliminatingRubrics = selectedRubrics.filter { it.isEliminating }
+            val allowedByElimination: Set<String>? = if (eliminatingRubrics.isEmpty()) {
+                null
+            } else {
+                eliminatingRubrics
+                    .map { rub ->
+                        rub.remedies.entries
+                            .filter { it.value > 0 }
+                            .map { it.key.lowercase().trim() }
+                            .toSet()
+                    }
+                    .reduceOrNull { acc, set -> acc.intersect(set) }
+                    ?: emptySet()
+            }
+
+            // remedyAbbr -> mutable accumulator (weighted score, coverage, breakdown)
             val scoreMap = mutableMapOf<String, Int>()
             val coverageMap = mutableMapOf<String, Int>()
             val breakdownMap = mutableMapOf<String, MutableMap<Long, Int>>()
 
             for (rubric in selectedRubrics) {
+                val rubricWeight = rubric.weight
                 for ((abbr, grade) in rubric.remedies) {
                     val normalizedAbbr = abbr.lowercase().trim()
-                    if (grade > 0) {
-                        scoreMap[normalizedAbbr] = (scoreMap[normalizedAbbr] ?: 0) + grade
+                    if (grade > 0 && (allowedByElimination == null || normalizedAbbr in allowedByElimination)) {
+                        scoreMap[normalizedAbbr] = (scoreMap[normalizedAbbr] ?: 0) + (grade * rubricWeight)
                         coverageMap[normalizedAbbr] = (coverageMap[normalizedAbbr] ?: 0) + 1
                         val map = breakdownMap.getOrPut(normalizedAbbr) { mutableMapOf() }
                         map[rubric.id] = grade
@@ -544,6 +563,14 @@ class RepertoryRepository(
             }
 
             // Map and resolve full names from cache instantaneously
+            val comparator = if (sortByCoverage) {
+                compareByDescending<RepertorizationScore> { it.coverage }
+                    .thenByDescending { it.score }
+            } else {
+                compareByDescending<RepertorizationScore> { it.score }
+                    .thenByDescending { it.coverage }
+            }
+
             scoreMap.map { (abbr, score) ->
                 val coverage = coverageMap[abbr] ?: 0
                 val breakdown = breakdownMap[abbr] ?: emptyMap()
@@ -557,10 +584,7 @@ class RepertoryRepository(
                     coverage = coverage,
                     gradeBreakdown = breakdown
                 )
-            }.sortedWith(
-                compareByDescending<RepertorizationScore> { it.score }
-                    .thenByDescending { it.coverage }
-            )
+            }.sortedWith(comparator)
         }
     }
 
@@ -600,7 +624,20 @@ class RepertoryRepository(
                             remediesMap[key] = remediesObj.getInt(key)
                         }
                     }
-                    list.add(SelectedRubric(id = id, chapter = chapter, rubricText = text, remedies = remediesMap))
+                    val evalGrade = obj.optString("evalGrade", "+").ifBlank { "+" }
+                    val symptomType = obj.optString("symptomType", "Physical General").ifBlank { "Physical General" }
+                    val isEliminating = obj.optBoolean("isEliminating", false)
+                    list.add(
+                        SelectedRubric(
+                            id = id,
+                            chapter = chapter,
+                            rubricText = text,
+                            remedies = remediesMap,
+                            evaluationGrade = evalGrade,
+                            symptomType = symptomType,
+                            isEliminating = isEliminating
+                        )
+                    )
                 }
                 list
             } catch (e: Exception) {
@@ -620,6 +657,9 @@ class RepertoryRepository(
                     remediesObj.put(k, v)
                 }
                 obj.put("remedies", remediesObj)
+                obj.put("evalGrade", item.evaluationGrade)
+                obj.put("symptomType", item.symptomType)
+                obj.put("isEliminating", item.isEliminating)
                 array.put(obj)
             }
             return array.toString()

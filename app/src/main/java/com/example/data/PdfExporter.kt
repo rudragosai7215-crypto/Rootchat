@@ -448,7 +448,9 @@ object PdfExporter {
                 paint.color = Color.BLACK
                 paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
                 paint.textSize = 9f
-                canvas.drawText("${index + 1}. [${rubric.chapter}] ${rubric.rubricText}", leftMargin + 8f, y, paint)
+                val elimTag = if (rubric.isEliminating) " [ELIM]" else ""
+                val line = "${index + 1}. [${rubric.chapter}] ${rubric.rubricText}  (${rubric.shortType} · ${rubric.evaluationGrade})$elimTag"
+                canvas.drawText(line.take(96), leftMargin + 8f, y, paint)
                 y += 13f
             }
             y += 8f
@@ -457,7 +459,11 @@ object PdfExporter {
         }
 
         // 20. REPERTORIZATION RESULTS MATRIX
-        drawSectionHeader("20. Repertorization Matrix (Ranked Remedies)", accentColor)
+        val hasWeightsOrElim = selectedRubrics.any { it.weight > 1 || it.isEliminating }
+        drawSectionHeader(
+            if (hasWeightsOrElim) "20. Repertorization Matrix (Weighted & Filtered)" else "20. Repertorization Matrix (Ranked Remedies)",
+            accentColor
+        )
         if (repertorizationResults.isNotEmpty()) {
             checkPageBreak(22f)
             paint.color = 0xFF443329.toInt()
@@ -648,7 +654,8 @@ private fun buildFallbackReport(
     if (selectedRubrics.isNotEmpty()) {
         sb.appendLine("\nSelected Rubrics (${selectedRubrics.size}):")
         for (r in selectedRubrics) {
-            sb.appendLine("- [${r.chapter}] ${r.rubricText}")
+            val elim = if (r.isEliminating) " [ELIM]" else ""
+            sb.appendLine("- [${r.chapter}] ${r.rubricText} (${r.shortType} · ${r.evaluationGrade})$elim")
         }
     }
     if (repertorizationResults.isNotEmpty()) {

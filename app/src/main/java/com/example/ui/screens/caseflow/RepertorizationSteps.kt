@@ -4,6 +4,7 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
@@ -89,6 +90,7 @@ import com.example.data.AiRubricSuggester
 import com.example.data.CandidateRubricSuggestion
 import com.example.data.CaseEntity
 import com.example.data.ClinicalFormData
+import com.example.data.KentHierarchyHelper
 import com.example.data.MateriaMedicaRepository
 import com.example.data.RepertorizationScore
 import com.example.data.RepertoryRepository
@@ -97,19 +99,26 @@ import com.example.data.SelectedRubric
 import com.example.data.SymptomRubricGroup
 import com.example.ui.screens.materiamedica.MateriaMedicaViewerDialog
 import com.example.ui.theme.CreamIvoryMuted
+import com.example.ui.theme.CreamIvorySubtle
 import com.example.ui.theme.CreamIvoryText
 import com.example.ui.theme.DarkBgBase
 import com.example.ui.theme.DarkBrownMuted
+import com.example.ui.theme.DarkBrownSubtle
 import com.example.ui.theme.DarkBrownText
 import com.example.ui.theme.DarkGlassBorder
+import com.example.ui.theme.DarkGlassSurface
+import com.example.ui.theme.EditorialDividerDark
+import com.example.ui.theme.EditorialDividerLight
 import com.example.ui.theme.GlassPanel
 import com.example.ui.theme.InterFontFamily
 import com.example.ui.theme.LightBgBase
 import com.example.ui.theme.LightGlassBorder
+import com.example.ui.theme.LightGlassSurface
 import com.example.ui.theme.DarkGlassSurfaceVariant
 import com.example.ui.theme.LightGlassSurfaceVariant
 import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
+import com.example.ui.theme.TABULAR_NUMS
 import com.example.ui.theme.TerracottaContainer
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
@@ -135,12 +144,13 @@ fun TotalityOfSymptomsStep(
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
 
-    // Auto-generate numbered totality synthesis if empty
+    // Auto-generate numbered totality synthesis sorted by Kent Hierarchy
     LaunchedEffect(formData.symptomEvaluationList, formData.symptomAnalysisList) {
         if (formData.totalityNotes.isBlank()) {
             val sb = StringBuilder()
             val list = if (formData.symptomEvaluationList.isNotEmpty()) {
-                formData.symptomEvaluationList.map { it.displayLabel() }
+                KentHierarchyHelper.sortEvaluationsByHierarchy(formData.symptomEvaluationList)
+                    .map { it.displayLabel() }
             } else {
                 formData.symptomAnalysisList.map { "${it.symptomText} (${it.type}, ${it.frequency})" }
             }
@@ -283,7 +293,17 @@ fun TotalityOfSymptomsStep(
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             liveSuggestions.forEach { rub ->
-                                val isSelected = selectedRubrics.any { it.id == rub.id }
+                                val existingSelected = selectedRubrics.firstOrNull { it.id == rub.id }
+                                val isSelected = existingSelected != null
+                                val (matchedGrade, matchedType) = remember(rub.id, formData.symptomEvaluationList, formData.symptomAnalysisList) {
+                                    KentHierarchyHelper.matchEvaluationForRubric(
+                                        rub.chapter,
+                                        rub.rubricText,
+                                        formData.symptomEvaluationList,
+                                        formData.symptomAnalysisList
+                                    )
+                                }
+                                val displayGrade = existingSelected?.evaluationGrade ?: matchedGrade
                                 Surface(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(8.dp))
@@ -298,7 +318,9 @@ fun TotalityOfSymptomsStep(
                                                         id = rub.id,
                                                         chapter = rub.chapter,
                                                         rubricText = rub.rubricText,
-                                                        remedies = remMap
+                                                        remedies = remMap,
+                                                        evaluationGrade = matchedGrade,
+                                                        symptomType = matchedType
                                                     )
                                                 )
                                             }
@@ -308,7 +330,7 @@ fun TotalityOfSymptomsStep(
                                 ) {
                                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                         Text(
-                                            text = "[${rub.chapter}] ${rub.rubricText}",
+                                            text = "[${rub.chapter}] ${rub.rubricText} ($displayGrade)",
                                             fontSize = 11.sp,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
                                             color = if (isSelected) Color.White else textColor
@@ -946,12 +968,20 @@ fun AiSuggestedRubricsSectionA(
                                                                 OutlinedButton(
                                                                     onClick = {
                                                                         val remMap = RepertoryRepository.parseRubricRemedies(candidate.rubric.remediesJson)
+                                                                        val (mGrade, mType) = KentHierarchyHelper.matchEvaluationForRubric(
+                                                                            candidate.rubric.chapter,
+                                                                            candidate.rubric.rubricText,
+                                                                            formData?.symptomEvaluationList.orEmpty(),
+                                                                            formData?.symptomAnalysisList.orEmpty()
+                                                                        )
                                                                         onAddRubric(
                                                                             SelectedRubric(
                                                                                 id = candidate.rubric.id,
                                                                                 chapter = candidate.rubric.chapter,
                                                                                 rubricText = candidate.rubric.rubricText,
-                                                                                remedies = remMap
+                                                                                remedies = remMap,
+                                                                                evaluationGrade = mGrade,
+                                                                                symptomType = mType
                                                                             )
                                                                         )
                                                                     },
@@ -999,7 +1029,10 @@ fun RepertorizationStep(
     materiaMedicaRepository: MateriaMedicaRepository? = null,
     caseEntity: CaseEntity? = null,
     repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT,
-    formData: ClinicalFormData? = null
+    formData: ClinicalFormData? = null,
+    onUpdateRubric: (SelectedRubric) -> Unit = {},
+    sortByCoverage: Boolean = false,
+    onToggleSortByCoverage: (Boolean) -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -1017,6 +1050,8 @@ fun RepertorizationStep(
     var viewingTiedGroupDialog by remember { mutableStateOf<List<RepertorizationScore>?>(null) }
 
     var selectedTab by remember { mutableIntStateOf(0) }
+    var resultViewMode by remember { mutableIntStateOf(0) } // 0 = Kent Grid, 1 = Ranked Cards
+    var inspectedRemedyAbbr by remember { mutableStateOf<String?>(null) }
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
@@ -1213,16 +1248,16 @@ fun RepertorizationStep(
                                         modifier = Modifier.padding(vertical = 4.dp)
                                     )
                                 } else {
-                                    FlowRow(
+                                    Column(
                                         modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                                         verticalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
                                         selectedRubrics.forEach { rubric ->
-                                            RubricRemovableChip(
+                                            SelectedRubricControlRow(
                                                 rubric = rubric,
+                                                onUpdateRubric = onUpdateRubric,
                                                 onRemove = { onRemoveRubric(rubric.id) },
-                                                onClick = {
+                                                onPreviewClick = {
                                                     coroutineScope.launch {
                                                         val rubEntity = repertoryRepository.getRubricById(rubric.id)
                                                         if (rubEntity != null) {
@@ -1323,12 +1358,20 @@ fun RepertorizationStep(
                                                     onRemoveRubric(rub.id)
                                                 } else {
                                                     val remMap = RepertoryRepository.parseRubricRemedies(rub.remediesJson)
+                                                    val (mGrade, mType) = KentHierarchyHelper.matchEvaluationForRubric(
+                                                        rub.chapter,
+                                                        rub.rubricText,
+                                                        formData?.symptomEvaluationList.orEmpty(),
+                                                        formData?.symptomAnalysisList.orEmpty()
+                                                    )
                                                     onAddRubric(
                                                         SelectedRubric(
                                                             id = rub.id,
                                                             chapter = rub.chapter,
                                                             rubricText = rub.rubricText,
-                                                            remedies = remMap
+                                                            remedies = remMap,
+                                                            evaluationGrade = mGrade,
+                                                            symptomType = mType
                                                         )
                                                     )
                                                 }
@@ -1434,7 +1477,349 @@ fun RepertorizationStep(
                     val tiedGroups = remember(repertorizationResults) {
                         repertorizationResults.groupBy { it.score }.filter { it.value.size > 1 }
                     }
+                    val activeElimCount = remember(selectedRubrics) {
+                        selectedRubrics.count { it.isEliminating }
+                    }
+                    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
+                    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
+                    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+                    val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
+                    val dividerColor = if (isDark) EditorialDividerDark else EditorialDividerLight
+                    val subtleText = if (isDark) CreamIvorySubtle else DarkBrownSubtle
 
+                    // 1. 3-Metric Editorial Summary Strip (Rubrics | Remedies | Leading Rx)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .border(0.8.dp, tableBorderColor, RoundedCornerShape(12.dp)),
+                        color = pillBg
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(vertical = 10.dp, horizontal = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            GridMetricCell(
+                                value = "${selectedRubrics.size}",
+                                label = "Rubrics",
+                                valueColor = textColor,
+                                labelColor = subtextColor,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(modifier = Modifier.width(0.8.dp).height(22.dp).background(dividerColor))
+                            GridMetricCell(
+                                value = "${repertorizationResults.size}",
+                                label = "Remedies",
+                                valueColor = textColor,
+                                labelColor = subtextColor,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Box(modifier = Modifier.width(0.8.dp).height(22.dp).background(dividerColor))
+                            GridMetricCell(
+                                value = repertorizationResults.firstOrNull()?.abbreviation?.uppercase() ?: "—",
+                                label = "Leading Rx",
+                                valueColor = accentTerracotta,
+                                labelColor = subtextColor,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                    }
+
+                    // 2. Dual Controls: View Switcher (Kent Grid | Ranked Cards) + Sort (Score | Coverage)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(pillBg)
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            listOf("Kent Grid" to 0, "Cards" to 1).forEach { (lbl, mode) ->
+                                val isSel = resultViewMode == mode
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isSel) cardBg else Color.Transparent)
+                                        .clickable { resultViewMode = mode }
+                                        .padding(vertical = 7.dp)
+                                        .testTag(if (mode == 0) "btn_view_kent_grid" else "btn_view_ranked_cards"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = lbl,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSel) textColor else subtextColor,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(pillBg)
+                                .padding(3.dp),
+                            horizontalArrangement = Arrangement.spacedBy(2.dp)
+                        ) {
+                            listOf("Score" to false, "Coverage" to true).forEach { (lbl, covFlag) ->
+                                val isSel = sortByCoverage == covFlag
+                                Box(
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(if (isSel) cardBg else Color.Transparent)
+                                        .clickable { onToggleSortByCoverage(covFlag) }
+                                        .padding(vertical = 7.dp)
+                                        .testTag(if (covFlag) "btn_sort_coverage" else "btn_sort_score"),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = lbl,
+                                        fontSize = 11.5.sp,
+                                        fontWeight = if (isSel) FontWeight.Bold else FontWeight.Medium,
+                                        color = if (isSel) accentTerracotta else subtextColor,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+
+                    // 3. Active Eliminating Banner
+                    if (activeElimCount > 0) {
+                        val elimColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .border(0.8.dp, elimColor.copy(alpha = 0.7f), RoundedCornerShape(10.dp)),
+                            color = elimColor.copy(alpha = 0.11f)
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = "Eliminating ON ($activeElimCount) · ${repertorizationResults.size} matching remedies",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = elimColor,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(7.dp))
+                                        .background(elimColor.copy(alpha = 0.16f))
+                                        .clickable {
+                                            selectedRubrics
+                                                .filter { it.isEliminating }
+                                                .forEach { onUpdateRubric(it.copy(isEliminating = false)) }
+                                        }
+                                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                                ) {
+                                    Text("Reset E", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = elimColor)
+                                }
+                            }
+                        }
+                    }
+
+                    // Zero matches due to eliminating filters
+                    if (repertorizationResults.isEmpty()) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(0.8.dp, tableBorderColor, RoundedCornerShape(12.dp))
+                                .padding(18.dp),
+                            color = Color.Transparent
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Text(
+                                    text = if (activeElimCount > 0) {
+                                        "No single remedy covers all selected Eliminating (E) rubrics."
+                                    } else {
+                                        "No remedies mapped for selected rubrics."
+                                    },
+                                    fontSize = 12.sp,
+                                    color = subtextColor,
+                                    textAlign = androidx.compose.ui.text.style.TextAlign.Center
+                                )
+                                if (activeElimCount > 0) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            selectedRubrics
+                                                .filter { it.isEliminating }
+                                                .forEach { onUpdateRubric(it.copy(isEliminating = false)) }
+                                        },
+                                        shape = RoundedCornerShape(8.dp)
+                                    ) {
+                                        Text("Reset Eliminating Filters", fontSize = 11.5.sp, color = accentTerracotta)
+                                    }
+                                }
+                            }
+                        }
+                    } else if (resultViewMode == 0) {
+                        // ==================== VIEW A: CLASSICAL KENT GRID MATRIX ====================
+                        val topGridRemedies = remember(repertorizationResults) { repertorizationResults.take(15) }
+                        val activeInspect = topGridRemedies.firstOrNull {
+                            it.abbreviation.equals(inspectedRemedyAbbr, ignoreCase = true)
+                        } ?: topGridRemedies.first()
+
+                        KentGridMatrixCard(
+                            selectedRubrics = selectedRubrics,
+                            topRemedies = topGridRemedies,
+                            inspectedAbbr = activeInspect.abbreviation,
+                            onSelectRemedy = { rem -> inspectedRemedyAbbr = rem.abbreviation },
+                            isDark = isDark
+                        )
+
+                        // Top-2 Differential + Coverage Gap Indicator
+                        val missingRubrics = remember(activeInspect, selectedRubrics) {
+                            selectedRubrics.filter { (activeInspect.gradeBreakdown[it.id] ?: 0) == 0 }
+                        }
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(0.8.dp, tableBorderColor, RoundedCornerShape(12.dp)),
+                            color = pillBg
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(11.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                if (topGridRemedies.size >= 2) {
+                                    val r1 = topGridRemedies[0]
+                                    val r2 = topGridRemedies[1]
+                                    val leadDiff = r1.score - r2.score
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Text(
+                                            text = "Differential: #1 ${r1.abbreviation.uppercase()} vs #2 ${r2.abbreviation.uppercase()}",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = textColor
+                                        )
+                                        Text(
+                                            text = if (leadDiff > 0) "+$leadDiff pts lead" else "Tied at ${r1.score}",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = accentSage
+                                        )
+                                    }
+                                }
+
+                                if (missingRubrics.isEmpty()) {
+                                    Text(
+                                        text = "✓ ${activeInspect.abbreviation.uppercase()} covers all ${selectedRubrics.size} selected rubrics",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentSage
+                                    )
+                                } else {
+                                    Text(
+                                        text = "Missing in ${activeInspect.abbreviation.uppercase()}: ${missingRubrics.take(2).joinToString("; ") { "${it.chapter}: ${it.rubricText.take(26)}" }}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = Color(0xFFD97724),
+                                        maxLines = 2
+                                    )
+                                }
+                            }
+                        }
+
+                        // Quick Remedy Inspect & Boericke MM Card
+                        val inspectRank = topGridRemedies.indexOfFirst { it.abbreviation == activeInspect.abbreviation } + 1
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .border(1.dp, accentTerracotta.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+                            color = cardBg
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = "#$inspectRank ${activeInspect.fullName.ifBlank { activeInspect.abbreviation.uppercase() }}",
+                                            fontFamily = InterFontFamily,
+                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 14.sp,
+                                            color = textColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(
+                                            text = "${activeInspect.abbreviation.uppercase()} · Score ${activeInspect.score} · Coverage ${activeInspect.coverage}/${selectedRubrics.size}",
+                                            fontSize = 11.5.sp,
+                                            color = subtextColor
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = {
+                                            viewingMateriaMedicaRemedy = activeInspect.abbreviation
+                                            viewingMateriaMedicaFullName = activeInspect.fullName
+                                        },
+                                        shape = RoundedCornerShape(8.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Filled.AutoStories, contentDescription = null, modifier = Modifier.size(14.dp), tint = accentTerracotta)
+                                        Spacer(modifier = Modifier.width(5.dp))
+                                        Text("Boericke MM", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = accentTerracotta)
+                                    }
+
+                                    if (topGridRemedies.size >= 2) {
+                                        val other = topGridRemedies.firstOrNull { it.abbreviation != activeInspect.abbreviation }
+                                        if (other != null) {
+                                            Button(
+                                                onClick = { differentiationPair = Pair(activeInspect, other) },
+                                                colors = ButtonDefaults.buttonColors(containerColor = accentTerracotta),
+                                                shape = RoundedCornerShape(8.dp),
+                                                modifier = Modifier.weight(1f)
+                                            ) {
+                                                Icon(Icons.Default.CompareArrows, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
+                                                Spacer(modifier = Modifier.width(5.dp))
+                                                Text("Differentiate", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    } else {
+                        // ==================== VIEW B: RANKED CARDS (Preserved + Upgraded) ====================
                     // TIE GROUP Clean Summary Card (Matching Reference Design)
                     if (tiedGroups.isNotEmpty() && repertorizationResults.isNotEmpty()) {
                         val highestTiedScore = tiedGroups.keys.maxOrNull() ?: 0
@@ -1537,7 +1922,7 @@ fun RepertorizationStep(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "REMEDY RANKINGS",
+                            text = "REMEDY RANKINGS (${if (sortByCoverage) "BY COVERAGE" else "BY SCORE"})",
                             fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.2.sp,
@@ -1551,26 +1936,7 @@ fun RepertorizationStep(
                         )
                     }
 
-                    if (repertorizationResults.isEmpty()) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, tableBorderColor, RoundedCornerShape(12.dp))
-                                .padding(20.dp),
-                            color = Color.Transparent
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "Add rubrics to compute similimum hierarchy.",
-                                    fontSize = 12.sp,
-                                    color = subtextColor
-                                )
-                            }
-                        }
-                    } else {
-                        // Individual Remedy Cards (Matching Reference Image)
-                        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                             repertorizationResults.take(15).forEachIndexed { index, rem ->
                                 val isTop3 = index < 3
                                 val isTied = tiedGroups.containsKey(rem.score)
@@ -1589,13 +1955,13 @@ fun RepertorizationStep(
                                         .clip(RoundedCornerShape(16.dp))
                                         .border(
                                             1.dp,
-                                            if (isTop3) (if (isDark) TerracottaLight.copy(alpha = 0.4f) else TerracottaPrimary.copy(alpha = 0.35f))
+                                            if (isTop3) (if (isDark) TerracottaLight.copy(alpha = 0.45f) else TerracottaPrimary.copy(alpha = 0.35f))
                                             else tableBorderColor,
                                             RoundedCornerShape(16.dp)
                                         ),
-                                    color = if (isDark) Color(0x351F1B18) else Color(0x28FFFFFF),
+                                    color = if (isDark) DarkGlassSurface else LightGlassSurface,
                                     shape = RoundedCornerShape(16.dp),
-                                    shadowElevation = if (isTop3) 3.dp else 1.dp
+                                    shadowElevation = 0.dp
                                 ) {
                                     Column(modifier = Modifier.padding(16.dp)) {
                                         // Row 1: Rank, Remedy Abbreviation, Grade Badge
@@ -1893,15 +2259,20 @@ fun RepertorizationStep(
                                                     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                                         matchedRubrics.forEach { rubric ->
                                                             val grade = rem.gradeBreakdown[rubric.id] ?: 1
+                                                            val weightedPts = grade * rubric.weight
                                                             val gradeBadgeColor = when (grade) {
                                                                 3 -> Color(0xFFD32F2F)
                                                                 2 -> if (isDark) TerracottaLight else TerracottaPrimary
                                                                 else -> if (isDark) Color(0xFFAAAAAA) else Color(0xFF666666)
                                                             }
-                                                            val gradeLabel = when (grade) {
-                                                                3 -> "Grade 3 (3 pts) · Keynote"
-                                                                2 -> "Grade 2 (2 pts) · Moderate"
-                                                                else -> "Grade 1 (1 pt) · Plain"
+                                                            val gradeLabel = if (rubric.weight > 1) {
+                                                                "Gr $grade × ${rubric.weight} = $weightedPts pts"
+                                                            } else {
+                                                                when (grade) {
+                                                                    3 -> "Grade 3 (3 pts) · Keynote"
+                                                                    2 -> "Grade 2 (2 pts) · Moderate"
+                                                                    else -> "Grade 1 (1 pt) · Plain"
+                                                                }
                                                             }
 
                                                             Row(
@@ -1981,7 +2352,15 @@ fun RepertorizationStep(
         RepertoryBrowseDialog(
             onDismiss = { showBrowseDialog = false },
             selectedRubrics = selectedRubrics,
-            onAddRubric = onAddRubric,
+            onAddRubric = { added ->
+                val (mGrade, mType) = KentHierarchyHelper.matchEvaluationForRubric(
+                    added.chapter,
+                    added.rubricText,
+                    formData?.symptomEvaluationList.orEmpty(),
+                    formData?.symptomAnalysisList.orEmpty()
+                )
+                onAddRubric(added.copy(evaluationGrade = mGrade, symptomType = mType))
+            },
             onRemoveRubric = onRemoveRubric,
             repertoryRepository = repertoryRepository,
             materiaMedicaRepository = materiaMedicaRepository,
@@ -2003,12 +2382,20 @@ fun RepertorizationStep(
                     onRemoveRubric(rub.id)
                 } else {
                     val remMap = RepertoryRepository.parseRubricRemedies(rub.remediesJson)
+                    val (mGrade, mType) = KentHierarchyHelper.matchEvaluationForRubric(
+                        rub.chapter,
+                        rub.rubricText,
+                        formData?.symptomEvaluationList.orEmpty(),
+                        formData?.symptomAnalysisList.orEmpty()
+                    )
                     onAddRubric(
                         SelectedRubric(
                             id = rub.id,
                             chapter = rub.chapter,
                             rubricText = rub.rubricText,
-                            remedies = remMap
+                            remedies = remMap,
+                            evaluationGrade = mGrade,
+                            symptomType = mType
                         )
                     )
                 }
@@ -2076,6 +2463,409 @@ fun RepertorizationStep(
             },
             isDark = isDark
         )
+    }
+}
+
+@Composable
+private fun GridMetricCell(
+    value: String,
+    label: String,
+    valueColor: Color,
+    labelColor: Color,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = value,
+            fontFamily = InterFontFamily,
+            fontWeight = FontWeight.Bold,
+            fontSize = 15.sp,
+            color = valueColor,
+            maxLines = 1,
+            style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = TABULAR_NUMS)
+        )
+        Text(
+            text = label,
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Medium,
+            color = labelColor,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun SelectedRubricControlRow(
+    rubric: SelectedRubric,
+    onUpdateRubric: (SelectedRubric) -> Unit,
+    onRemove: () -> Unit,
+    onPreviewClick: () -> Unit,
+    isDark: Boolean
+) {
+    val textColor = if (isDark) CreamIvoryText else DarkBrownText
+    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
+    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
+    val elimColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(10.dp))
+            .border(0.8.dp, borderColor, RoundedCornerShape(10.dp))
+            .clickable { onPreviewClick() },
+        color = cardBg
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Top
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = rubric.chapter.uppercase(),
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = accentTerracotta
+                    )
+                    Text(
+                        text = rubric.rubricText,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = textColor,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(5.dp))
+                            .background(pillBg)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text(
+                            text = rubric.shortType,
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = subtextColor
+                        )
+                    }
+                    Icon(
+                        imageVector = Icons.Default.Close,
+                        contentDescription = "Remove rubric",
+                        tint = subtextColor,
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clickable { onRemove() }
+                    )
+                }
+            }
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                // + / ++ / +++ Weight Toggle
+                Row(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(pillBg)
+                        .padding(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp)
+                ) {
+                    listOf("+", "++", "+++").forEach { g ->
+                        val isSel = rubric.evaluationGrade == g
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(6.dp))
+                                .background(if (isSel) accentTerracotta else Color.Transparent)
+                                .clickable { onUpdateRubric(rubric.copy(evaluationGrade = g)) }
+                                .padding(horizontal = 9.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = g,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = if (isSel) Color.White else subtextColor
+                            )
+                        }
+                    }
+                }
+
+                // Eliminating ("E") Toggle
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(if (rubric.isEliminating) elimColor.copy(alpha = 0.14f) else pillBg)
+                        .border(
+                            0.8.dp,
+                            if (rubric.isEliminating) elimColor else borderColor,
+                            RoundedCornerShape(8.dp)
+                        )
+                        .clickable { onUpdateRubric(rubric.copy(isEliminating = !rubric.isEliminating)) }
+                        .padding(horizontal = 10.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = if (rubric.isEliminating) "E · ON" else "E",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = if (rubric.isEliminating) elimColor else subtextColor
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun KentGridMatrixCard(
+    selectedRubrics: List<SelectedRubric>,
+    topRemedies: List<RepertorizationScore>,
+    inspectedAbbr: String,
+    onSelectRemedy: (RepertorizationScore) -> Unit,
+    isDark: Boolean
+) {
+    val textColor = if (isDark) CreamIvoryText else DarkBrownText
+    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val subtleColor = if (isDark) CreamIvorySubtle else DarkBrownSubtle
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val dividerColor = if (isDark) EditorialDividerDark else EditorialDividerLight
+    val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
+    val headerBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
+    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
+    val amberColor = if (isDark) Color(0xFFF09B50) else Color(0xFFC46819)
+    val elimColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
+
+    val rowHeight = 60.dp
+    val headerHeight = 58.dp
+    val colWidth = 64.dp
+    val horizScroll = rememberScrollState()
+
+    Surface(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .border(0.8.dp, borderColor, RoundedCornerShape(14.dp)),
+        color = cardBg
+    ) {
+        Row(modifier = Modifier.fillMaxWidth()) {
+            // Fixed Left Pinned Rubric Column
+            Column(
+                modifier = Modifier
+                    .width(146.dp)
+                    .border(0.8.dp, dividerColor)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(headerHeight)
+                        .background(headerBg)
+                        .padding(horizontal = 9.dp, vertical = 6.dp),
+                    contentAlignment = Alignment.CenterStart
+                ) {
+                    Column {
+                        Text(
+                            text = "RUBRICS (${selectedRubrics.size})",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = subtextColor
+                        )
+                        Text(
+                            text = "Type · +/++/+++ · Grade",
+                            fontSize = 9.5.sp,
+                            color = subtleColor
+                        )
+                    }
+                }
+                HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
+
+                selectedRubrics.forEachIndexed { idx, rub ->
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(rowHeight)
+                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = "${rub.chapter}: ${rub.rubricText}",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = 13.sp,
+                            color = textColor,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(headerBg)
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                            ) {
+                                Text(rub.shortType, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = subtextColor)
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(4.dp))
+                                    .background(accentTerracotta.copy(alpha = 0.14f))
+                                    .padding(horizontal = 4.dp, vertical = 1.dp)
+                            ) {
+                                Text(rub.evaluationGrade, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = accentTerracotta)
+                            }
+                            if (rub.isEliminating) {
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(4.dp))
+                                        .background(elimColor.copy(alpha = 0.14f))
+                                        .padding(horizontal = 4.dp, vertical = 1.dp)
+                                ) {
+                                    Text("ELIM", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = elimColor)
+                                }
+                            }
+                        }
+                    }
+                    if (idx < selectedRubrics.lastIndex) {
+                        HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
+                    }
+                }
+            }
+
+            // Vertically Locked, Horizontally Scrollable Remedy Columns
+            Row(
+                modifier = Modifier
+                    .weight(1f)
+                    .horizontalScroll(horizScroll)
+            ) {
+                topRemedies.forEachIndexed { colIdx, rem ->
+                    val isTop1 = colIdx == 0
+                    val isInspected = rem.abbreviation.equals(inspectedAbbr, ignoreCase = true)
+                    val colTint = if (isTop1) accentTerracotta.copy(alpha = 0.05f) else Color.Transparent
+
+                    Column(
+                        modifier = Modifier
+                            .width(colWidth)
+                            .background(colTint)
+                    ) {
+                        // Remedy Column Header
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(headerHeight)
+                                .background(
+                                    when {
+                                        isInspected -> accentTerracotta.copy(alpha = 0.16f)
+                                        isTop1 -> accentTerracotta.copy(alpha = 0.08f)
+                                        else -> headerBg
+                                    }
+                                )
+                                .clickable { onSelectRemedy(rem) }
+                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                Text(
+                                    text = "#${colIdx + 1}",
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = subtextColor
+                                )
+                                Text(
+                                    text = rem.abbreviation.uppercase(),
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    color = if (isInspected || isTop1) accentTerracotta else textColor,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${rem.score}p · ${rem.coverage}/${selectedRubrics.size}",
+                                    fontSize = 9.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = subtextColor,
+                                    maxLines = 1,
+                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = TABULAR_NUMS)
+                                )
+                            }
+                        }
+                        HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
+
+                        // Grade Cells per Rubric Row
+                        selectedRubrics.forEachIndexed { rowIdx, rub ->
+                            val bookGrade = rem.gradeBreakdown[rub.id] ?: 0
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(rowHeight)
+                                    .clickable { onSelectRemedy(rem) },
+                                contentAlignment = Alignment.Center
+                            ) {
+                                when (bookGrade) {
+                                    3 -> Box(
+                                        modifier = Modifier
+                                            .size(25.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(accentTerracotta),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("3", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                    }
+                                    2 -> Box(
+                                        modifier = Modifier
+                                            .size(25.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(amberColor.copy(alpha = 0.14f))
+                                            .border(1.dp, amberColor, RoundedCornerShape(7.dp)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("2", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = amberColor)
+                                    }
+                                    1 -> Box(
+                                        modifier = Modifier
+                                            .size(25.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(accentSage.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = accentSage)
+                                    }
+                                    else -> Text("·", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = subtleColor)
+                                }
+                            }
+                            if (rowIdx < selectedRubrics.lastIndex) {
+                                HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
+                            }
+                        }
+                    }
+
+                    if (colIdx < topRemedies.lastIndex) {
+                        Box(
+                            modifier = Modifier
+                                .width(0.8.dp)
+                                .height(headerHeight + (rowHeight * selectedRubrics.size) + (0.8.dp * selectedRubrics.size))
+                                .background(dividerColor)
+                        )
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -2285,7 +3075,7 @@ fun RemedyDifferentiationDialog(
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
     val tableBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val surfaceBg = if (isDark) Color(0xFF1F1713) else Color(0xFFF9F6F0)
+    val surfaceBg = if (isDark) DarkBgBase else LightBgBase
 
     val scrollState = rememberScrollState()
 
