@@ -145,9 +145,17 @@ abstract class AppDatabase : RoomDatabase() {
         }
 
         fun getDatabase(context: Context): AppDatabase {
-            return INSTANCE ?: synchronized(this) {
-                val dbName = "rootchart_clinical_v6.db"
-                val newDbFile = context.getDatabasePath(dbName)
+            val dbName = "rootchart_clinical_v6.db"
+            val newDbFile = context.getDatabasePath(dbName)
+            val cached = INSTANCE
+            if (cached != null && cached.isOpen && newDbFile.exists()) {
+                return cached
+            }
+            return synchronized(this) {
+                val recheck = INSTANCE
+                if (recheck != null && recheck.isOpen && newDbFile.exists()) {
+                    return@synchronized recheck
+                }
                 val prevDbFiles = listOf(
                     context.getDatabasePath("rootchart_clinical_v5.db"),
                     context.getDatabasePath("rootchart_clinical_v4.db"),

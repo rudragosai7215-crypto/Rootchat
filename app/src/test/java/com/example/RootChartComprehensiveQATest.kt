@@ -1104,6 +1104,17 @@ class RootChartComprehensiveQATest {
         assertTrue("Nash AI must return only Nash source",
             nashGroup.candidates.all { it.rubric.source.equals("Nash", ignoreCase = true) }
         )
+
+        // 6. Original Kent guardrails preserved (desire ice cream & hard stool)
+        val kentIceCream = suggester.generateCandidatesForSymptom(
+            symptomIndex = 5,
+            symptomText = "desire for ice cream",
+            repertoryType = RepertoryRepository.REPERTORY_ORIGINAL_KENT
+        )
+        assertTrue("Kent AI must match desire for ice cream", kentIceCream.candidates.isNotEmpty())
+        assertTrue("Kent desire must only come from STOMACH",
+            kentIceCream.candidates.all { it.rubric.chapter.equals("STOMACH", ignoreCase = true) }
+        )
     }
 }
 
