@@ -8,6 +8,7 @@ import com.example.data.KentHierarchyHelper
 import com.example.data.KentObservationsCatalog
 import com.example.data.LsmcRow
 import com.example.data.MateriaMedicaEntity
+import com.example.data.MateriaMedicaRepository
 import com.example.data.PastHistoryRow
 import com.example.data.RemedyRelationshipRepository
 import com.example.data.RepertoryRepository
