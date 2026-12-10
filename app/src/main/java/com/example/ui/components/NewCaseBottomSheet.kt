@@ -142,11 +142,11 @@ fun NewCaseBottomSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 3. Dedicated Classical Reference & Study Hub (Organon, 12 Tissue Salts, Dewey, Duration)
+            // 3. Dedicated Study Hub (Organon Aphorisms & Remedy Duration/Relations)
             ProtocolCard(
-                title = "Organon, Tissue Salts & Dewey",
-                badge = "Study Hub",
-                description = "Organon (§1–291), Schüssler 12 Tissue Remedies, Dewey Pharmacy & Duration Chart.",
+                title = "Study Hub",
+                badge = "2 Guides",
+                description = "Organon Aphorisms (§1–291, 5th & 6th Ed.) & Remedy Duration / Relations.",
                 accentColor = accentTerracotta,
                 icon = Icons.Filled.AutoStories,
                 isDark = isDark,
@@ -366,6 +366,7 @@ private fun ProtocolCard(
 
             Column(modifier = Modifier.weight(1f)) {
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
@@ -375,20 +376,27 @@ private fun ProtocolCard(
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 15.5.sp,
                         letterSpacing = (-0.2).sp,
-                        color = textColor
+                        color = textColor,
+                        maxLines = 1,
+                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(999.dp))
-                            .background(accentColor.copy(alpha = 0.12f))
-                            .padding(horizontal = 7.dp, vertical = 2.dp)
-                    ) {
-                        Text(
-                            text = badge,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = accentColor
-                        )
+                    if (badge.isNotBlank()) {
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .background(accentColor.copy(alpha = 0.12f))
+                                .padding(horizontal = 7.dp, vertical = 2.dp)
+                        ) {
+                            Text(
+                                text = badge,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor,
+                                maxLines = 1,
+                                softWrap = false
+                            )
+                        }
                     }
                 }
                 Spacer(modifier = Modifier.height(3.dp))

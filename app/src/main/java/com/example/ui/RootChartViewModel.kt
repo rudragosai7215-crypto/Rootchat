@@ -92,15 +92,18 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
         (wsList + caseList).distinct().filter { it.isNotBlank() }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    // Dark Mode Theme preference with database persistence
-    private val _isDarkTheme = MutableStateFlow(true)
-    val isDarkTheme: StateFlow<Boolean> = _isDarkTheme.asStateFlow()
+    // Theme preference: null = follow phone system theme by default; true/false = user manual override
+    private val uiPrefs = application.getSharedPreferences("rootchart_ui_prefs", android.content.Context.MODE_PRIVATE)
+    private val _themeOverride = MutableStateFlow<Boolean?>(
+        if (uiPrefs.contains("dark_override")) uiPrefs.getBoolean("dark_override", false) else null
+    )
+    val themeOverride: StateFlow<Boolean?> = _themeOverride.asStateFlow()
 
     init {
         viewModelScope.launch {
             userProfileDao.getUserProfile().collect { profile ->
-                if (profile != null) {
-                    _isDarkTheme.value = profile.isDarkMode
+                if (profile != null && uiPrefs.contains("dark_override")) {
+                    _themeOverride.value = profile.isDarkMode
                 }
             }
         }
@@ -108,7 +111,8 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun setDarkTheme(isDark: Boolean) {
-        _isDarkTheme.value = isDark
+        uiPrefs.edit().putBoolean("dark_override", isDark).apply()
+        _themeOverride.value = isDark
         viewModelScope.launch(Dispatchers.IO) {
             try {
                 val existing = userProfileDao.getUserProfileSync()
@@ -202,7 +206,7 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
                     newWsId
                 }
 
-                val currentDark = _isDarkTheme.value
+                val currentDark = _themeOverride.value ?: false
                 userProfileDao.insertProfile(
                     UserProfile(
                         id = 1,
@@ -225,7 +229,11 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
             try {
                 val existingProfile = userProfileDao.getUserProfileSync()
                 val wsId = existingProfile?.workspaceId?.takeIf { it.isNotBlank() } ?: UUID.randomUUID().toString()
-                val currentDark = existingProfile?.isDarkMode ?: _isDarkTheme.value
+                val currentDark = if (uiPrefs.contains("dark_override")) {
+                    existingProfile?.isDarkMode ?: (_themeOverride.value ?: false)
+                } else {
+                    _themeOverride.value ?: false
+                }
                 val workspaceDao = db.workspaceDao()
                 workspaceDao.deleteByWorkspaceId(wsId)
                 workspaceDao.insertWorkspace(

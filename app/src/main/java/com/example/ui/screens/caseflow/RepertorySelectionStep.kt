@@ -1,5 +1,6 @@
 package com.example.ui.screens.caseflow
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -24,6 +25,10 @@ import androidx.compose.material3.RadioButtonDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -50,10 +55,8 @@ import com.example.ui.theme.TerracottaPrimary
 /**
  * Step: Selection of Repertory
  *
- * Placed immediately before Homeopathic Repertorization in both Acute and Chronic protocols.
- * Clean, simplified UI with only 2 selectable options:
- * 1. Original Kent Repertory (1897)
- * 2. Extended Kent Repertory
+ * Placed before Homeopathic Repertorization in Acute, Chronic & Quick Repertorization flows.
+ * Displays 6 classical repertory books numbered 1..6; descriptions expand only on tap.
  */
 @Composable
 fun RepertorySelectionStep(
@@ -65,12 +68,30 @@ fun RepertorySelectionStep(
     onNavigateNext: () -> Unit,
     isDark: Boolean
 ) {
+    val selectedType = formData.repertoryType.ifBlank { RepertoryRepository.REPERTORY_ORIGINAL_KENT }
+    RepertorySelectionCard(
+        selectedType = selectedType,
+        onSelectRepertory = { key -> onUpdateForm(formData.copy(repertoryType = key)) },
+        onContinue = onNavigateNext,
+        isDark = isDark
+    )
+}
+
+@Composable
+fun RepertorySelectionCard(
+    selectedType: String,
+    onSelectRepertory: (String) -> Unit,
+    onContinue: () -> Unit,
+    isDark: Boolean,
+    ctaText: String = "Continue to Homeopathic Repertorization"
+) {
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
     val accentColor = if (isDark) TerracottaLight else TerracottaPrimary
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 
-    val selectedType = formData.repertoryType.ifBlank { RepertoryRepository.REPERTORY_ORIGINAL_KENT }
+    // Details under each repertory stay hidden by default and reveal only when tapped
+    var expandedDetailsKey by remember { mutableStateOf<String?>(null) }
 
     GlassPanel(
         modifier = Modifier
@@ -103,7 +124,7 @@ fun RepertorySelectionStep(
                 }
                 Column {
                     Text(
-                        text = "Repertory specification · 5 classical books",
+                        text = "Repertory specification · 6 classical books",
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
@@ -122,12 +143,17 @@ fun RepertorySelectionStep(
 
             Spacer(modifier = Modifier.height(2.dp))
 
-            RepertoryRepository.ALL_REPERTORY_OPTIONS.forEach { opt ->
+            RepertoryRepository.ALL_REPERTORY_OPTIONS.forEachIndexed { idx, opt ->
                 val isSelected = selectedType == opt.key
+                val isExpanded = expandedDetailsKey == opt.key
                 val itemTag = when (opt.key) {
                     RepertoryRepository.REPERTORY_ORIGINAL_KENT -> "option_original_kent"
                     RepertoryRepository.REPERTORY_EXTENDED_KENT -> "option_extended_kent"
                     else -> "option_${opt.key.lowercase()}"
+                }
+                val handleTap = {
+                    onSelectRepertory(opt.key)
+                    expandedDetailsKey = if (expandedDetailsKey == opt.key && isSelected) null else opt.key
                 }
                 Surface(
                     modifier = Modifier
@@ -138,9 +164,7 @@ fun RepertorySelectionStep(
                             color = if (isSelected) accentColor else borderColor,
                             shape = RoundedCornerShape(12.dp)
                         )
-                        .clickable {
-                            onUpdateForm(formData.copy(repertoryType = opt.key))
-                        }
+                        .clickable { handleTap() }
                         .testTag(itemTag),
                     color = if (isSelected) {
                         if (isDark) Color(0x22B5502F) else Color(0x0EB5502F)
@@ -162,9 +186,7 @@ fun RepertorySelectionStep(
                         ) {
                             RadioButton(
                                 selected = isSelected,
-                                onClick = {
-                                    onUpdateForm(formData.copy(repertoryType = opt.key))
-                                },
+                                onClick = { handleTap() },
                                 colors = RadioButtonDefaults.colors(
                                     selectedColor = accentColor,
                                     unselectedColor = subtextColor
@@ -173,17 +195,20 @@ fun RepertorySelectionStep(
                             )
                             Column {
                                 Text(
-                                    text = opt.title,
+                                    text = "${idx + 1}. ${opt.title}",
                                     fontFamily = InterFontFamily,
                                     fontWeight = FontWeight.SemiBold,
                                     fontSize = 14.sp,
                                     color = textColor
                                 )
-                                Text(
-                                    text = opt.subtitle,
-                                    fontSize = 11.5.sp,
-                                    color = subtextColor
-                                )
+                                AnimatedVisibility(visible = isExpanded) {
+                                    Text(
+                                        text = opt.subtitle,
+                                        fontSize = 11.5.sp,
+                                        color = subtextColor,
+                                        modifier = Modifier.padding(top = 3.dp)
+                                    )
+                                }
                             }
                         }
 
@@ -209,7 +234,7 @@ fun RepertorySelectionStep(
 
             // Navigation Button to proceed to Homeopathic Repertorization
             Button(
-                onClick = onNavigateNext,
+                onClick = onContinue,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp)
@@ -222,7 +247,7 @@ fun RepertorySelectionStep(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Text(
-                        text = "Continue to Homeopathic Repertorization",
+                        text = ctaText,
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp
                     )

@@ -69,6 +69,7 @@ import com.example.data.RepertoryRepository
 import com.example.data.SelectedRubric
 import com.example.data.SymptomEvaluationItem
 import com.example.ui.screens.caseflow.RepertorizationStep
+import com.example.ui.screens.caseflow.RepertorySelectionCard
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvorySubtle
 import com.example.ui.theme.CreamIvoryText
@@ -117,13 +118,18 @@ fun QuickRepertorizationScreen(
     val scrollState = rememberScrollState()
 
     var showSaveDialog by remember { mutableStateOf(false) }
+    var isSelectingRepertory by remember { mutableStateOf(true) }
     var patientNameInput by remember { mutableStateOf("") }
     var patientAgeInput by remember { mutableStateOf("") }
     var selectedCaseType by remember { mutableStateOf("ACUTE") }
     var remedyInput by remember { mutableStateOf("") }
 
     BackHandler(enabled = !showSaveDialog) {
-        onClose()
+        if (!isSelectingRepertory) {
+            isSelectingRepertory = true
+        } else {
+            onClose()
+        }
     }
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
@@ -345,7 +351,13 @@ fun QuickRepertorizationScreen(
                     modifier = Modifier.weight(1f)
                 ) {
                     IconButton(
-                        onClick = onClose,
+                        onClick = {
+                            if (!isSelectingRepertory) {
+                                isSelectingRepertory = true
+                            } else {
+                                onClose()
+                            }
+                        },
                         modifier = Modifier.testTag("btn_close_quick_rep")
                     ) {
                         Icon(
@@ -377,10 +389,12 @@ fun QuickRepertorizationScreen(
                             )
                         }
                         Text(
-                            text = if (selectedRubrics.isEmpty()) {
-                                "Scratchpad · Not saved to Cases"
+                            text = if (isSelectingRepertory) {
+                                "Step 1 of 2 · Select Repertory"
+                            } else if (selectedRubrics.isEmpty()) {
+                                "Step 2 of 2 · Direct Repertorization"
                             } else {
-                                "${selectedRubrics.size} rubric(s) · Scratchpad"
+                                "Step 2 of 2 · ${selectedRubrics.size} rubric(s) · Scratchpad"
                             },
                             fontSize = 11.5.sp,
                             color = subtextColor,
@@ -460,112 +474,135 @@ fun QuickRepertorizationScreen(
                     .windowInsetsPadding(WindowInsets.navigationBars),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Repertory Switcher Strip (All 5 Classical Repertories + Combined)
-                LazyRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(RepertoryRepository.ALL_REPERTORY_OPTIONS) { opt ->
-                        val active = repertoryType == opt.key
-                        Surface(
+                if (isSelectingRepertory) {
+                    // Step 1: Select Repertory
+                    RepertorySelectionCard(
+                        selectedType = repertoryType,
+                        onSelectRepertory = onRepertoryTypeChanged,
+                        onContinue = { isSelectingRepertory = false },
+                        isDark = isDark,
+                        ctaText = "Continue to Quick Repertorization"
+                    )
+                } else {
+                    // Step 2: Active Repertory Pill + Switch Button
+                    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+                        Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(
-                                    width = if (active) 1.2.dp else 0.8.dp,
-                                    color = if (active) accentTerracotta else borderColor,
-                                    shape = RoundedCornerShape(10.dp)
-                                )
-                                .clickable { onRepertoryTypeChanged(opt.key) },
-                            color = if (active) accentTerracotta.copy(alpha = 0.12f) else cardBg,
-                            shape = RoundedCornerShape(10.dp)
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
+                            Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = opt.shortLabel,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (active) accentTerracotta else subtextColor,
+                                    text = "Active Repertory",
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = subtextColor
+                                )
+                                Text(
+                                    text = RepertoryRepository.repertoryDisplayTitle(repertoryType),
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.5.sp,
+                                    color = accentTerracotta,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                             }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(0.8.dp, accentTerracotta.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                                    .clickable { isSelectingRepertory = true },
+                                color = accentTerracotta.copy(alpha = 0.10f),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    text = "Change",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accentTerracotta,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                )
+                            }
                         }
                     }
-                }
 
-                // 1-Line English Clinical Symptom Bar (powers AI Suggest + Evaluation Auto-Grade)
-                GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-                    Column(
-                        modifier = Modifier.padding(12.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Text(
-                            text = "Clinical Symptom Note (Optional)",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            color = accentTerracotta
-                        )
-                        OutlinedTextField(
-                            value = clinicalNote,
-                            onValueChange = onClinicalNoteChanged,
-                            placeholder = {
-                                Text(
-                                    text = "Type symptoms in English (e.g. anxious at 2 AM, headache worse in sun, desires salt)",
-                                    fontSize = 12.sp,
-                                    color = subtleColor
-                                )
-                            },
-                            trailingIcon = {
-                                if (clinicalNote.isNotEmpty()) {
-                                    IconButton(onClick = { onClinicalNoteChanged("") }) {
-                                        Icon(
-                                            imageVector = Icons.Filled.Clear,
-                                            contentDescription = "Clear note",
-                                            tint = subtextColor,
-                                            modifier = Modifier.size(16.dp)
-                                        )
+                    // 1-Line English Clinical Symptom Bar (powers AI Suggest + Evaluation Auto-Grade)
+                    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                text = "Clinical Symptom Note (Optional)",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 12.sp,
+                                color = accentTerracotta
+                            )
+                            OutlinedTextField(
+                                value = clinicalNote,
+                                onValueChange = onClinicalNoteChanged,
+                                placeholder = {
+                                    Text(
+                                        text = "Type symptoms in English (e.g. anxious at 2 AM, headache worse in sun, desires salt)",
+                                        fontSize = 12.sp,
+                                        color = subtleColor
+                                    )
+                                },
+                                trailingIcon = {
+                                    if (clinicalNote.isNotEmpty()) {
+                                        IconButton(onClick = { onClinicalNoteChanged("") }) {
+                                            Icon(
+                                                imageVector = Icons.Filled.Clear,
+                                                contentDescription = "Clear note",
+                                                tint = subtextColor,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                        }
                                     }
-                                }
-                            },
-                            maxLines = 2,
-                            shape = RoundedCornerShape(10.dp),
-                            colors = OutlinedTextFieldDefaults.colors(
-                                focusedBorderColor = accentTerracotta,
-                                unfocusedBorderColor = borderColor,
-                                focusedTextColor = textColor,
-                                unfocusedTextColor = textColor,
-                                focusedContainerColor = pillBg,
-                                unfocusedContainerColor = pillBg
-                            ),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .testTag("input_quick_rep_note")
-                        )
+                                },
+                                maxLines = 2,
+                                shape = RoundedCornerShape(10.dp),
+                                colors = OutlinedTextFieldDefaults.colors(
+                                    focusedBorderColor = accentTerracotta,
+                                    unfocusedBorderColor = borderColor,
+                                    focusedTextColor = textColor,
+                                    unfocusedTextColor = textColor,
+                                    focusedContainerColor = pillBg,
+                                    unfocusedContainerColor = pillBg
+                                ),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("input_quick_rep_note")
+                            )
+                        }
                     }
-                }
 
-                // Direct Repertorization Engine (Select Rubrics + Kent Grid + Results + MM)
-                RepertorizationStep(
-                    selectedRubrics = selectedRubrics,
-                    onAddRubric = onAddRubric,
-                    onRemoveRubric = onRemoveRubric,
-                    repertoryRepository = repertoryRepository,
-                    repertorizationResults = repertorizationResults,
-                    rubricCount = rubricCount,
-                    remedyCount = remedyCount,
-                    isDark = isDark,
-                    materiaMedicaRepository = materiaMedicaRepository,
-                    caseEntity = syntheticCaseEntity,
-                    repertoryType = repertoryType,
-                    formData = syntheticFormData,
-                    onUpdateRubric = onUpdateRubric,
-                    sortByCoverage = sortByCoverage,
-                    onToggleSortByCoverage = onToggleSortByCoverage
-                )
+                    // Direct Repertorization Engine (Select Rubrics + Kent Grid + Results + MM)
+                    RepertorizationStep(
+                        selectedRubrics = selectedRubrics,
+                        onAddRubric = onAddRubric,
+                        onRemoveRubric = onRemoveRubric,
+                        repertoryRepository = repertoryRepository,
+                        repertorizationResults = repertorizationResults,
+                        rubricCount = rubricCount,
+                        remedyCount = remedyCount,
+                        isDark = isDark,
+                        materiaMedicaRepository = materiaMedicaRepository,
+                        caseEntity = syntheticCaseEntity,
+                        repertoryType = repertoryType,
+                        formData = syntheticFormData,
+                        onUpdateRubric = onUpdateRubric,
+                        sortByCoverage = sortByCoverage,
+                        onToggleSortByCoverage = onToggleSortByCoverage
+                    )
+                }
 
                 Spacer(modifier = Modifier.height(20.dp))
             }

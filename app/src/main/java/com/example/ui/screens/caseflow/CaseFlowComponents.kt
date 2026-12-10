@@ -4,6 +4,8 @@ import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -324,8 +326,9 @@ fun RubricDetailDialog(
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
 
-    // Group remedies by grade: 3, 2, 1
-    val grade3 = remember(remediesMap) { remediesMap.filter { it.value >= 3 }.keys.sorted() }
+    // Group remedies by grade: 4 (Boger Capitals), 3, 2, 1
+    val grade4 = remember(remediesMap) { remediesMap.filter { it.value >= 4 }.keys.sorted() }
+    val grade3 = remember(remediesMap) { remediesMap.filter { it.value == 3 }.keys.sorted() }
     val grade2 = remember(remediesMap) { remediesMap.filter { it.value == 2 }.keys.sorted() }
     val grade1 = remember(remediesMap) { remediesMap.filter { it.value == 1 }.keys.sorted() }
 
@@ -510,13 +513,52 @@ fun RubricDetailDialog(
                     Spacer(modifier = Modifier.height(8.dp))
                 }
 
-                // List of Remedies grouped by Kentian Grade
+                // List of Remedies grouped by Grade
                 LazyColumn(
                     modifier = Modifier
                         .weight(1f, fill = false)
                         .heightIn(max = 320.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    if (grade4.isNotEmpty()) {
+                        item {
+                            Column {
+                                Text(
+                                    text = "Grade 4 · Capitals / Sovereign (4 points):",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    fontFamily = InterFontFamily,
+                                    color = Color(0xFFB8860B)
+                                )
+                                Spacer(modifier = Modifier.height(4.dp))
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    grade4.forEach { rem ->
+                                        Surface(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(6.dp))
+                                                .background(Color(0xFFD4AF37).copy(alpha = 0.22f))
+                                                .border(1.2.dp, Color(0xFFD4AF37), RoundedCornerShape(6.dp))
+                                                .clickable { selectedRemedyAbbr = rem }
+                                                .padding(horizontal = 7.dp, vertical = 3.dp),
+                                            color = Color.Transparent
+                                        ) {
+                                            Text(
+                                                text = rem.uppercase(),
+                                                fontWeight = FontWeight.ExtraBold,
+                                                fontFamily = InterFontFamily,
+                                                fontSize = 11.5.sp,
+                                                color = if (isDark) Color(0xFFFFD54F) else Color(0xFF8C6200)
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
                     if (grade3.isNotEmpty()) {
                         item {
                             Column {
@@ -652,7 +694,7 @@ fun RubricDetailDialog(
                     }
 
                     if (onOpenMateriaMedica != null && remediesMap.isNotEmpty()) {
-                        val targetRemedy = selectedRemedyAbbr ?: grade3.firstOrNull() ?: grade2.firstOrNull() ?: remediesMap.keys.firstOrNull() ?: ""
+                        val targetRemedy = selectedRemedyAbbr ?: grade4.firstOrNull() ?: grade3.firstOrNull() ?: grade2.firstOrNull() ?: remediesMap.keys.firstOrNull() ?: ""
                         OutlinedButton(
                             onClick = {
                                 if (targetRemedy.isNotBlank()) {
@@ -890,7 +932,8 @@ fun RepertoryBrowseDialog(
                         .background(tomeBorderColor)
                 )
 
-                // 2. Category Selector Tabs (Part 9): Classical Chapters (33), Additional Chapters (2), Index
+                // 2. Category Selector Tabs (only Extended Kent has Additional Chapters) + Non-wrapping Index button
+                val showExtendedTabs = repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT && additionalChapters.isNotEmpty()
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -898,77 +941,109 @@ fun RepertoryBrowseDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Surface(
-                            color = if (selectedCategoryTab == 0) TerracottaPrimary else (if (isDark) Color(0xFF2E2018) else Color(0xFFEBE0D2)),
-                            border = BorderStroke(1.dp, if (selectedCategoryTab == 0) goldAccent else tomeBorderColor),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.clickable {
-                                selectedCategoryTab = 0
-                                if (selectedItem?.isClassical != true) {
-                                    val first = classicalChapters.firstOrNull()
-                                    if (first != null) {
-                                        selectedItem = first
-                                        selectedSubSection = first.subSections.firstOrNull()
-                                        chapterSearchQuery = ""
+                    if (showExtendedTabs) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .horizontalScroll(rememberScrollState()),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Surface(
+                                color = if (selectedCategoryTab == 0) TerracottaPrimary else (if (isDark) Color(0xFF2E2018) else Color(0xFFEBE0D2)),
+                                border = BorderStroke(1.dp, if (selectedCategoryTab == 0) goldAccent else tomeBorderColor),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.clickable {
+                                    selectedCategoryTab = 0
+                                    if (selectedItem?.isClassical != true) {
+                                        val first = classicalChapters.firstOrNull()
+                                        if (first != null) {
+                                            selectedItem = first
+                                            selectedSubSection = first.subSections.firstOrNull()
+                                            chapterSearchQuery = ""
+                                        }
                                     }
                                 }
+                            ) {
+                                Text(
+                                    text = "Classical Chapters (${classicalChapters.size})",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = if (selectedCategoryTab == 0) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    color = if (selectedCategoryTab == 0) Color.White else textColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
                             }
-                        ) {
-                            Text(
-                                text = "Classical Chapters (${classicalChapters.size})",
-                                fontFamily = InterFontFamily,
-                                fontWeight = if (selectedCategoryTab == 0) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp,
-                                color = if (selectedCategoryTab == 0) Color.White else textColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
 
-                        Surface(
-                            color = if (selectedCategoryTab == 1) (if (isDark) SageGreenLight.copy(alpha = 0.35f) else SageGreenPrimary.copy(alpha = 0.25f))
-                                   else (if (isDark) Color(0xFF1E2B22) else Color(0xFFDCEEE3)),
-                            border = BorderStroke(1.dp, if (selectedCategoryTab == 1) (if (isDark) SageGreenLight else SageGreenPrimary) else tomeBorderColor),
-                            shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.clickable {
-                                selectedCategoryTab = 1
-                                if (selectedItem?.isClassical == true) {
-                                    val first = additionalChapters.firstOrNull()
-                                    if (first != null) {
-                                        selectedItem = first
-                                        selectedSubSection = null
-                                        chapterSearchQuery = ""
+                            Surface(
+                                color = if (selectedCategoryTab == 1) (if (isDark) SageGreenLight.copy(alpha = 0.35f) else SageGreenPrimary.copy(alpha = 0.25f))
+                                       else (if (isDark) Color(0xFF1E2B22) else Color(0xFFDCEEE3)),
+                                border = BorderStroke(1.dp, if (selectedCategoryTab == 1) (if (isDark) SageGreenLight else SageGreenPrimary) else tomeBorderColor),
+                                shape = RoundedCornerShape(16.dp),
+                                modifier = Modifier.clickable {
+                                    selectedCategoryTab = 1
+                                    if (selectedItem?.isClassical == true) {
+                                        val first = additionalChapters.firstOrNull()
+                                        if (first != null) {
+                                            selectedItem = first
+                                            selectedSubSection = null
+                                            chapterSearchQuery = ""
+                                        }
                                     }
                                 }
+                            ) {
+                                Text(
+                                    text = "Additional Chapters (${additionalChapters.size})",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = if (selectedCategoryTab == 1) FontWeight.Bold else FontWeight.Medium,
+                                    fontSize = 11.sp,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    color = if (selectedCategoryTab == 1) (if (isDark) SageGreenLight else SageGreenPrimary) else textColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                )
                             }
-                        ) {
-                            Text(
-                                text = "Additional Chapters (${additionalChapters.size})",
-                                fontFamily = InterFontFamily,
-                                fontWeight = if (selectedCategoryTab == 1) FontWeight.Bold else FontWeight.Medium,
-                                fontSize = 11.sp,
-                                color = if (selectedCategoryTab == 1) (if (isDark) SageGreenLight else SageGreenPrimary) else textColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
                         }
-                    }
-
-                    TextButton(
-                        onClick = { showIndexDialog = true },
-                        contentPadding = PaddingValues(horizontal = 6.dp, vertical = 0.dp)
-                    ) {
-                        Icon(Icons.Default.MenuBook, contentDescription = null, tint = goldAccent, modifier = Modifier.size(13.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
+                    } else {
                         Text(
-                            text = "Index",
+                            text = "Chapters (${classicalChapters.size})",
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 11.5.sp,
-                            color = goldAccent
+                            fontSize = 12.sp,
+                            color = subtextColor,
+                            maxLines = 1,
+                            modifier = Modifier.weight(1f)
                         )
+                    }
+
+                    Spacer(modifier = Modifier.width(8.dp))
+
+                    Surface(
+                        color = goldAccent.copy(alpha = 0.12f),
+                        border = BorderStroke(0.8.dp, goldAccent.copy(alpha = 0.45f)),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { showIndexDialog = true }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(Icons.Default.MenuBook, contentDescription = null, tint = goldAccent, modifier = Modifier.size(13.dp))
+                            Text(
+                                text = "Index",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 11.5.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                                color = goldAccent
+                            )
+                        }
                     }
                 }
 
@@ -1549,7 +1624,11 @@ fun ClassicalIndexDialog(
                                 color = textColor
                             )
                             Text(
-                                text = "${classicalChapters.size} Classical Chapters • ${additionalChapters.size} Additional Chapters",
+                                text = if (additionalChapters.isNotEmpty()) {
+                                    "${classicalChapters.size} Classical Chapters • ${additionalChapters.size} Additional Chapters"
+                                } else {
+                                    "${classicalChapters.size} Chapters"
+                                },
                                 fontFamily = InterFontFamily,
                                 fontSize = 11.sp,
                                 color = subtextColor

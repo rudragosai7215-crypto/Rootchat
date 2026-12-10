@@ -171,51 +171,6 @@ fun HomeScreen(
                         )
                     }
                 }
-
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (onNavigateToMateriaMedica != null) {
-                        Surface(
-                            modifier = Modifier
-                                .size(36.dp)
-                                .clip(CircleShape)
-                                .border(0.8.dp, borderColor, CircleShape)
-                                .clickable { onNavigateToMateriaMedica() },
-                            color = cardSurface,
-                            shape = CircleShape
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Icon(
-                                    imageVector = Icons.Filled.MenuBook,
-                                    contentDescription = "Materia Medica",
-                                    tint = textColor,
-                                    modifier = Modifier.size(17.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier
-                            .size(36.dp)
-                            .clip(CircleShape)
-                            .border(0.8.dp, borderColor, CircleShape)
-                            .clickable { onToggleTheme?.invoke() },
-                        color = cardSurface,
-                        shape = CircleShape
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = if (isDark) Icons.Filled.WbSunny else Icons.Filled.NightsStay,
-                                contentDescription = "Toggle Theme",
-                                tint = if (isDark) Color(0xFFF3D07A) else textColor,
-                                modifier = Modifier.size(17.dp)
-                            )
-                        }
-                    }
-                }
             }
         }
 

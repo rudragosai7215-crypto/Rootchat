@@ -182,7 +182,10 @@ class ExampleUnitTest {
 
     @Test
     fun testMultiBookRepertoryMateriaAndDurationOfAction() {
-        assertEquals(7, RepertoryRepository.ALL_REPERTORY_OPTIONS.size)
+        assertEquals(6, RepertoryRepository.ALL_REPERTORY_OPTIONS.size)
+        assertFalse(RepertoryRepository.ALL_REPERTORY_OPTIONS.any { it.key == RepertoryRepository.REPERTORY_ALL_BOOKS })
+        assertTrue(RepertoryRepository.repertoryDisplayTitle(RepertoryRepository.REPERTORY_ORIGINAL_KENT).contains("Original Kent", ignoreCase = true))
+        assertFalse(RepertoryRepository.repertoryDisplayTitle(RepertoryRepository.REPERTORY_ORIGINAL_KENT).contains("Publicum", ignoreCase = true))
         assertEquals("Boericke", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_BOERICKE))
         assertEquals("Boger", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_BOGER))
         assertEquals("Roberts", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_ROBERTS))

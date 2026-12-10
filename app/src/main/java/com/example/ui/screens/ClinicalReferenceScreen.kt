@@ -107,7 +107,7 @@ fun ClinicalReferenceScreen(
     val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
-    // Tabs: 0 = Organon, 1 = Tissue Salts, 2 = Dewey MM, 3 = Duration & Relations
+    // Tabs: 0 = Aphorisms (§1–291), 1 = Duration & Relations
     var activeTab by remember { mutableIntStateOf(0) }
     var organonEdition by remember { mutableStateOf("ORGANON_6") }
     var searchQuery by remember { mutableStateOf("") }
@@ -120,13 +120,11 @@ fun ClinicalReferenceScreen(
 
     val activeBookKey = when (activeTab) {
         0 -> organonEdition
-        1 -> "SCHUESSLER"
-        2 -> "DEWEY"
         else -> ""
     }
 
     LaunchedEffect(activeTab, organonEdition, searchQuery) {
-        if (activeTab == 3) {
+        if (activeTab == 1) {
             isLoading = false
             return@LaunchedEffect
         }
@@ -192,7 +190,7 @@ fun ClinicalReferenceScreen(
                             color = accentSage
                         )
                         Text(
-                            text = "Organon, Biochemic & Posology",
+                            text = "Study Hub",
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.Bold,
                             fontSize = 17.sp,
@@ -212,21 +210,22 @@ fun ClinicalReferenceScreen(
                 )
             }
 
-            // 4-Tab Selector
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 4.dp)
+            // 2-Tab Selector: Aphorisms & Duration/Relations ONLY
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 val tabs = listOf(
-                    0 to "Organon (§1–291)",
-                    1 to "12 Tissue Salts",
-                    2 to "Dewey Pharmacy & MM",
-                    3 to "Duration & Relations"
+                    0 to "Aphorisms (§1–291)",
+                    1 to "Duration & Relations"
                 )
-                items(tabs) { (idx, label) ->
+                tabs.forEach { (idx, label) ->
                     val isSel = activeTab == idx
                     Surface(
                         modifier = Modifier
+                            .weight(1f)
                             .clip(RoundedCornerShape(10.dp))
                             .border(0.8.dp, if (isSel) accentTerracotta else borderColor, RoundedCornerShape(10.dp))
                             .clickable {
@@ -237,14 +236,21 @@ fun ClinicalReferenceScreen(
                             .testTag("ref_tab_$idx"),
                         color = if (isSel) accentTerracotta else pillBg
                     ) {
-                        Text(
-                            text = label,
-                            fontSize = 12.sp,
-                            fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                            color = if (isSel) Color.White else textColor,
-                            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                            maxLines = 1
-                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = label,
+                                fontSize = 12.5.sp,
+                                fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                color = if (isSel) Color.White else textColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
                     }
                 }
             }
@@ -265,8 +271,6 @@ fun ClinicalReferenceScreen(
                         Text(
                             text = when (activeTab) {
                                 0 -> "Search aphorism (e.g. §153, LM scale, vital force)..."
-                                1 -> "Search 12 tissue salts (e.g. Ferrum phos, bone, pus)..."
-                                2 -> "Search Dewey Pharmacy & MM questions..."
                                 else -> "Filter remedy (e.g. SULPH, ACON, CALC, PULS)..."
                             },
                             fontSize = 12.5.sp,
@@ -323,7 +327,7 @@ fun ClinicalReferenceScreen(
                             }
                         }
                     }
-                } else if (activeTab == 3) {
+                } else if (activeTab == 1) {
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                         listOf(
                             0 to "All (${allDurationProfiles.size})",
@@ -350,7 +354,7 @@ fun ClinicalReferenceScreen(
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                     CircularProgressIndicator(color = accentTerracotta, modifier = Modifier.size(30.dp))
                 }
-            } else if (activeTab == 3) {
+            } else if (activeTab == 1) {
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()

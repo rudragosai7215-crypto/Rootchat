@@ -13,6 +13,8 @@ class RepertoryRepository(
     val rubricCount: Flow<Int> = rubricDao.getRubricCount()
     val remedyCount: Flow<Int> = remedyDao.getRemedyCount()
 
+    private val remedyCountCache = java.util.concurrent.ConcurrentHashMap<String, Int>()
+
     suspend fun getChapters(repertoryType: String = REPERTORY_ORIGINAL_KENT): List<String> = withContext(Dispatchers.IO) {
         val src = sourceForRepertoryType(repertoryType)
         when {
@@ -30,6 +32,38 @@ class RepertoryRepository(
             src != null -> rubricDao.getRubricCountBySource(src)
             else -> rubricDao.getRubricCountSync()
         }
+    }
+
+    suspend fun getRemedyCountForType(repertoryType: String = REPERTORY_ORIGINAL_KENT): Int = withContext(Dispatchers.IO) {
+        remedyCountCache[repertoryType]?.let { return@withContext it }
+        val jsonList = when (repertoryType) {
+            REPERTORY_ORIGINAL_KENT -> rubricDao.getRemediesJsonBySourceAndChapters("Kent", ORIGINAL_KENT_CHAPTERS)
+            else -> {
+                val src = sourceForRepertoryType(repertoryType)
+                if (src != null) rubricDao.getRemediesJsonBySource(src) else emptyList()
+            }
+        }
+        val count = if (jsonList.isNotEmpty()) {
+            val unique = HashSet<String>(800)
+            for (json in jsonList) {
+                var idx = 0
+                val len = json.length
+                while (idx < len) {
+                    val q1 = json.indexOf('"', idx)
+                    if (q1 < 0) break
+                    val q2 = json.indexOf('"', q1 + 1)
+                    if (q2 < 0) break
+                    val raw = json.substring(q1 + 1, q2).trim().trimEnd('.').lowercase()
+                    if (raw.isNotEmpty()) unique.add(raw)
+                    idx = q2 + 1
+                }
+            }
+            unique.size
+        } else {
+            remedyDao.getRemedyCountSync()
+        }
+        if (count > 0) remedyCountCache[repertoryType] = count
+        count
     }
 
     suspend fun searchRubrics(query: String, repertoryType: String = REPERTORY_ORIGINAL_KENT): List<RubricEntity> {
@@ -719,13 +753,12 @@ class RepertoryRepository(
         )
 
         val ALL_REPERTORY_OPTIONS = listOf(
-            RepertoryOption(REPERTORY_ORIGINAL_KENT, "Kent Classic", "Kent Repertory (Publicum Classic)", "37 classical Kent chapters · 1–3 graded"),
-            RepertoryOption(REPERTORY_EXTENDED_KENT, "Kent Extended", "Kent + Clinical Extensions", "40 chapters incl. Clinical, Blood & Heart"),
-            RepertoryOption(REPERTORY_BOERICKE, "Boericke", "Boericke's Clinical Repertory", "Pocket Manual clinical & disease headings"),
-            RepertoryOption(REPERTORY_BOGER, "Boger BBCR", "Boger Boenninghausen (BBCR)", "True 4-grade (1–4) modalities & generals"),
-            RepertoryOption(REPERTORY_ROBERTS, "Roberts", "Roberts' Sensations As If", "44,000+ subjective 'as if' sensations"),
-            RepertoryOption(REPERTORY_NASH, "Nash", "Nash's Regional Leaders", "Concise region-wise keynote comparisons"),
-            RepertoryOption(REPERTORY_ALL_BOOKS, "All Books", "All 5 Repertories Combined", "Search across 149,600+ verified rubrics")
+            RepertoryOption(REPERTORY_ORIGINAL_KENT, "Original Kent", "Original Kent Repertory (1897)", "37 classical Kent chapters · 73,322 rubrics · 652 remedies"),
+            RepertoryOption(REPERTORY_EXTENDED_KENT, "Kent Extended", "Kent Extended Repertory", "40 chapters incl. Clinical, Blood & Heart · 74,667 rubrics"),
+            RepertoryOption(REPERTORY_BOERICKE, "Boericke", "Boericke's Clinical Repertory", "Pocket Manual clinical & disease headings · 585 remedies"),
+            RepertoryOption(REPERTORY_BOGER, "Boger BBCR", "Boger Boenninghausen (BBCR)", "True 4-grade (1–4) modalities & generals · 492 remedies"),
+            RepertoryOption(REPERTORY_ROBERTS, "Roberts", "Roberts' Sensations As If", "44,063 subjective 'as if' sensations · 554 remedies"),
+            RepertoryOption(REPERTORY_NASH, "Nash", "Nash's Regional Leaders", "Concise region-wise keynote comparisons · 146 remedies")
         )
 
         fun sourceForRepertoryType(repertoryType: String): String? = when (repertoryType) {

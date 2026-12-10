@@ -1211,13 +1211,16 @@ fun RepertorizationStep(
 
     var dynamicRubricCount by remember(repertoryType) { mutableIntStateOf(rubricCount) }
     var dynamicChapterCount by remember(repertoryType) { mutableIntStateOf(37) }
+    var dynamicRemedyCount by remember(repertoryType) { mutableIntStateOf(remedyCount) }
 
-    LaunchedEffect(repertoryType, rubricCount) {
+    LaunchedEffect(repertoryType, rubricCount, remedyCount) {
         dynamicRubricCount = repertoryRepository.getRubricCountForType(repertoryType)
         dynamicChapterCount = repertoryRepository.getChapters(repertoryType).size
+        dynamicRemedyCount = repertoryRepository.getRemedyCountForType(repertoryType)
     }
 
     val effectiveRubricCount = if (dynamicRubricCount > 0) dynamicRubricCount else rubricCount
+    val effectiveRemedyCount = if (dynamicRemedyCount > 0) dynamicRemedyCount else remedyCount
 
     // Perform live search when query changes
     LaunchedEffect(searchQuery, repertoryType) {
@@ -1308,7 +1311,7 @@ fun RepertorizationStep(
                             color = if (isDark) TerracottaLight else TerracottaPrimary
                         )
                         Text(
-                            text = "$effectiveRubricCount rubrics · $dynamicChapterCount chapters · $remedyCount remedies",
+                            text = "$effectiveRubricCount rubrics · $dynamicChapterCount chapters · $effectiveRemedyCount remedies",
                             fontSize = 11.sp,
                             color = subtextColor
                         )
@@ -2139,22 +2142,24 @@ fun RepertorizationStep(
                                                 )
                                             }
 
-                                            // Grade Pill
+                                            // Grade Pill (supports 1..4 for Boger BBCR as well as 1..3 Kent)
                                             Box(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(6.dp))
                                                     .background(
-                                                        when (maxGrade) {
-                                                            3 -> if (isDark) Color(0x33B5502F) else Color(0x20B5502F)
-                                                            2 -> if (isDark) Color(0x334A6B56) else Color(0x204A6B56)
+                                                        when {
+                                                            maxGrade >= 4 -> if (isDark) Color(0x3AD4AF37) else Color(0x28D4AF37)
+                                                            maxGrade == 3 -> if (isDark) Color(0x33B5502F) else Color(0x20B5502F)
+                                                            maxGrade == 2 -> if (isDark) Color(0x334A6B56) else Color(0x204A6B56)
                                                             else -> if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                                                         }
                                                     )
                                                     .border(
                                                         1.dp,
-                                                        when (maxGrade) {
-                                                            3 -> if (isDark) TerracottaLight else TerracottaPrimary
-                                                            2 -> if (isDark) SageGreenLight else SageGreenPrimary
+                                                        when {
+                                                            maxGrade >= 4 -> Color(0xFFD4AF37)
+                                                            maxGrade == 3 -> if (isDark) TerracottaLight else TerracottaPrimary
+                                                            maxGrade == 2 -> if (isDark) SageGreenLight else SageGreenPrimary
                                                             else -> tableBorderColor
                                                         },
                                                         RoundedCornerShape(6.dp)
@@ -2165,9 +2170,10 @@ fun RepertorizationStep(
                                                     text = "Grade $maxGrade",
                                                     fontSize = 11.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = when (maxGrade) {
-                                                        3 -> if (isDark) TerracottaLight else TerracottaPrimary
-                                                        2 -> if (isDark) SageGreenLight else SageGreenPrimary
+                                                    color = when {
+                                                        maxGrade >= 4 -> if (isDark) Color(0xFFFFD54F) else Color(0xFF8C6200)
+                                                        maxGrade == 3 -> if (isDark) TerracottaLight else TerracottaPrimary
+                                                        maxGrade == 2 -> if (isDark) SageGreenLight else SageGreenPrimary
                                                         else -> subtextColor
                                                     }
                                                 )
@@ -2409,17 +2415,19 @@ fun RepertorizationStep(
                                                         matchedRubrics.forEach { rubric ->
                                                             val grade = rem.gradeBreakdown[rubric.id] ?: 1
                                                             val weightedPts = grade * rubric.weight
-                                                            val gradeBadgeColor = when (grade) {
-                                                                3 -> Color(0xFFD32F2F)
-                                                                2 -> if (isDark) TerracottaLight else TerracottaPrimary
+                                                            val gradeBadgeColor = when {
+                                                                grade >= 4 -> Color(0xFFB8860B)
+                                                                grade == 3 -> Color(0xFFD32F2F)
+                                                                grade == 2 -> if (isDark) TerracottaLight else TerracottaPrimary
                                                                 else -> if (isDark) Color(0xFFAAAAAA) else Color(0xFF666666)
                                                             }
                                                             val gradeLabel = if (rubric.weight > 1) {
                                                                 "Gr $grade × ${rubric.weight} = $weightedPts pts"
                                                             } else {
-                                                                when (grade) {
-                                                                    3 -> "Grade 3 (3 pts) · Keynote"
-                                                                    2 -> "Grade 2 (2 pts) · Moderate"
+                                                                when {
+                                                                    grade >= 4 -> "Grade 4 (4 pts) · Capital"
+                                                                    grade == 3 -> "Grade 3 (3 pts) · Keynote"
+                                                                    grade == 2 -> "Grade 2 (2 pts) · Moderate"
                                                                     else -> "Grade 1 (1 pt) · Plain"
                                                                 }
                                                             }
@@ -2974,6 +2982,15 @@ private fun KentGridMatrixCard(
                                 contentAlignment = Alignment.Center
                             ) {
                                 when (bookGrade) {
+                                    4 -> Box(
+                                        modifier = Modifier
+                                            .size(25.dp)
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(Color(0xFFB8860B)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text("4", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
+                                    }
                                     3 -> Box(
                                         modifier = Modifier
                                             .size(25.dp)

@@ -89,6 +89,12 @@ interface RubricDao {
     @Query("SELECT COUNT(*) FROM kent_rubrics WHERE source = :source COLLATE NOCASE")
     suspend fun getRubricCountBySource(source: String): Int
 
+    @Query("SELECT remediesJson FROM kent_rubrics WHERE source = :source COLLATE NOCASE")
+    suspend fun getRemediesJsonBySource(source: String): List<String>
+
+    @Query("SELECT remediesJson FROM kent_rubrics WHERE source = :source COLLATE NOCASE AND chapter IN (:chapters)")
+    suspend fun getRemediesJsonBySourceAndChapters(source: String, chapters: List<String>): List<String>
+
     @Query("SELECT * FROM kent_rubrics WHERE source = :source COLLATE NOCASE AND chapter = :chapter ORDER BY rubricText ASC LIMIT :limit OFFSET :offset")
     suspend fun getRubricsByChapterAndSource(chapter: String, source: String, limit: Int = 100, offset: Int = 0): List<RubricEntity>
 
