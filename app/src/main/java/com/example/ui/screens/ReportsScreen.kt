@@ -32,6 +32,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.CaseEntity
+import com.example.data.ClinicalFormData
+import com.example.data.KentObservationsCatalog
+import com.example.data.RepertoryRepository
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvorySubtle
 import com.example.ui.theme.CreamIvoryText
@@ -146,6 +149,45 @@ fun ReportsScreen(
             .toList()
             .sortedByDescending { it.second }
             .take(6)
+    }
+
+    // Repertory Books Used + Follow-up Outcomes
+    val repertoryUsage = remember(caseList) {
+        caseList
+            .map { c ->
+                val repKey = try {
+                    ClinicalFormData.fromCaseEntity(c).repertoryType
+                } catch (_: Exception) {
+                    RepertoryRepository.REPERTORY_ORIGINAL_KENT
+                }
+                RepertoryRepository.repertoryDisplayTitle(repKey)
+            }
+            .groupBy { it }
+            .mapValues { it.value.size }
+            .toList()
+            .sortedByDescending { it.second }
+    }
+
+    val followUpStats = remember(caseList) {
+        var totalVisits = 0
+        val obsCounts = mutableMapOf<Int, Int>()
+        for (c in caseList) {
+            val visits = try {
+                ClinicalFormData.fromCaseEntity(c).followUpVisits
+            } catch (_: Exception) {
+                emptyList()
+            }
+            totalVisits += visits.size
+            for (v in visits) {
+                if (v.kentObservationId > 0) {
+                    obsCounts[v.kentObservationId] = (obsCounts[v.kentObservationId] ?: 0) + 1
+                }
+            }
+        }
+        val topObs = obsCounts.entries.sortedByDescending { it.value }.take(4).mapNotNull { (id, cnt) ->
+            KentObservationsCatalog.getById(id)?.let { obs -> "${obs.id}. ${obs.title}" to cnt }
+        }
+        Pair(totalVisits, topObs)
     }
 
     LazyColumn(
@@ -526,6 +568,115 @@ fun ReportsScreen(
                                             maxLines = 1
                                         )
                                     }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 6. Repertory Books Used
+        if (repertoryUsage.isNotEmpty()) {
+            item {
+                GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark, shape = RoundedCornerShape(14.dp)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Text(
+                            text = "Repertory books used",
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 15.sp,
+                            color = textColor
+                        )
+                        val rMax = repertoryUsage.maxOfOrNull { it.second } ?: 1
+                        repertoryUsage.forEach { (bookTitle, cnt) ->
+                            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = bookTitle,
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.Medium,
+                                        color = textColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Text(
+                                        text = "$cnt ${if (cnt == 1) "case" else "cases"}",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = accentTerracotta,
+                                        style = TextStyle(fontFeatureSettings = TABULAR_NUMS),
+                                        maxLines = 1
+                                    )
+                                }
+                                LinearProgressIndicator(
+                                    progress = { cnt.toFloat() / rMax },
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(5.dp)
+                                        .clip(RoundedCornerShape(3.dp)),
+                                    color = accentTerracotta,
+                                    trackColor = pillBg
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // 7. Follow-Up & Kent Observation Outcomes
+        if (followUpStats.first > 0) {
+            item {
+                GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark, shape = RoundedCornerShape(14.dp)) {
+                    Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Follow-up & Kent observations",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                color = textColor,
+                                modifier = Modifier.weight(1f)
+                            )
+                            Text(
+                                text = "${followUpStats.first} visits logged",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentSage
+                            )
+                        }
+                        if (followUpStats.second.isNotEmpty()) {
+                            followUpStats.second.forEach { (obsLabel, cnt) ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = obsLabel,
+                                        fontSize = 12.5.sp,
+                                        color = textColor,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Text(
+                                        text = "$cnt×",
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentSage
+                                    )
                                 }
                             }
                         }

@@ -67,7 +67,6 @@ import com.example.data.CaseEntity
 import com.example.data.ImportProgress
 import com.example.data.MateriaMedicaEntity
 import com.example.data.MateriaMedicaRepository
-import com.example.data.OorepMateriaMedicaImporter
 import com.example.data.RemedyNameEntity
 import com.example.data.RemedyRelationshipRepository
 import com.example.data.RemedyRelationshipSet
@@ -575,7 +574,7 @@ fun MateriaMedicaViewerDialog(
                                 modifier = Modifier.size(32.dp)
                             )
                             Text(
-                                text = "Loading Boericke Materia Medica...",
+                                text = "Loading ${MateriaMedicaRepository.bookDisplayTitle(selectedBook)}...",
                                 fontSize = 12.sp,
                                 color = subtextColor
                             )
@@ -612,7 +611,7 @@ fun MateriaMedicaViewerDialog(
                                 color = textColor
                             )
                             Text(
-                                text = "\"$remedyDisplayName\" ($remedyAbbreviation) is not present in Boericke's Pocket Manual of Materia Medica.",
+                                text = "\"$remedyDisplayName\" ($remedyAbbreviation) is not present in ${MateriaMedicaRepository.bookDisplayTitle(selectedBook)}.",
                                 fontSize = 12.sp,
                                 color = subtextColor,
                                 lineHeight = 17.sp,

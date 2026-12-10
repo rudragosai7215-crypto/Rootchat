@@ -146,9 +146,10 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
-                val dbName = "rootchart_clinical_v5.db"
+                val dbName = "rootchart_clinical_v6.db"
                 val newDbFile = context.getDatabasePath(dbName)
                 val prevDbFiles = listOf(
+                    context.getDatabasePath("rootchart_clinical_v5.db"),
                     context.getDatabasePath("rootchart_clinical_v4.db"),
                     context.getDatabasePath("rootchart_clinical_v3.db"),
                     context.getDatabasePath("rootchart_clinical_v2.db"),
@@ -200,7 +201,7 @@ abstract class AppDatabase : RoomDatabase() {
                                 } catch (_: Exception) {}
 
                                 val migrationPrefs = context.getSharedPreferences("rootchart_db_prefs", Context.MODE_PRIVATE)
-                                val legacyMigrated = migrationPrefs.getBoolean("legacy_migration_v5_done", false)
+                                val legacyMigrated = migrationPrefs.getBoolean("legacy_migration_v6_done", false)
 
                                 if (!legacyMigrated) {
                                     var profileCount = 0
@@ -279,7 +280,7 @@ abstract class AppDatabase : RoomDatabase() {
                                             }
                                         }
                                     }
-                                    migrationPrefs.edit().putBoolean("legacy_migration_v5_done", true).apply()
+                                    migrationPrefs.edit().putBoolean("legacy_migration_v6_done", true).apply()
                                 }
 
                                 // Verify and ensure Materia Medica is populated
@@ -299,13 +300,13 @@ abstract class AppDatabase : RoomDatabase() {
                                             }
                                         }
                                         val assetDb = SQLiteDatabase.openDatabase(tempAssetDb.path, null, SQLiteDatabase.OPEN_READONLY)
-                                        val secCursor = assetDb.rawQuery("SELECT remedyAbbreviation, remedyFullName, section, symptomText FROM materia_medica", null)
+                                        val secCursor = assetDb.rawQuery("SELECT remedyAbbreviation, remedyFullName, section, symptomText, bookSource FROM materia_medica", null)
                                         db.beginTransaction()
                                         try {
                                             while (secCursor.moveToNext()) {
                                                 db.execSQL(
-                                                    "INSERT OR IGNORE INTO materia_medica (remedyAbbreviation, remedyFullName, section, symptomText) VALUES (?, ?, ?, ?)",
-                                                    arrayOf(secCursor.getString(0), secCursor.getString(1), secCursor.getString(2), secCursor.getString(3))
+                                                    "INSERT OR IGNORE INTO materia_medica (remedyAbbreviation, remedyFullName, section, symptomText, bookSource) VALUES (?, ?, ?, ?, ?)",
+                                                    arrayOf(secCursor.getString(0), secCursor.getString(1), secCursor.getString(2), secCursor.getString(3), secCursor.getString(4) ?: "Boericke")
                                                 )
                                             }
                                             db.setTransactionSuccessful()

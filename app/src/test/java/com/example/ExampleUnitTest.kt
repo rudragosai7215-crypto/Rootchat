@@ -207,5 +207,12 @@ class ExampleUnitTest {
         val todayFmt = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date())
         val caution = RemedyRelationshipRepository.checkRepetitionTimingCaution("Sulphur", todayFmt)
         assertTrue(caution != null && caution.contains("SULPH"))
+
+        assertTrue(RemedyRelationshipRepository.matchesPolarityFilter("Ars", "CHILLY"))
+        assertFalse(RemedyRelationshipRepository.matchesPolarityFilter("Puls", "CHILLY"))
+        assertTrue(RemedyRelationshipRepository.matchesPolarityFilter("Puls", "HOT"))
+        assertTrue(RemedyRelationshipRepository.matchesPolarityFilter("Puls", "THIRSTLESS"))
+        assertTrue(RemedyRelationshipRepository.matchesPolarityFilter("Lach", "LEFT"))
+        assertTrue(RemedyRelationshipRepository.matchesPolarityFilter("Lyc", "RIGHT"))
     }
 }

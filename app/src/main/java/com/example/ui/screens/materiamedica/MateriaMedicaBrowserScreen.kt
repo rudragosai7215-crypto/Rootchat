@@ -26,6 +26,8 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bolt
@@ -55,10 +57,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
@@ -399,6 +403,8 @@ fun MateriaMedicaBrowserScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .testTag("mm_search_input"),
+            singleLine = true,
+            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             shape = RoundedCornerShape(14.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = accentTerracotta,
@@ -455,6 +461,14 @@ fun MateriaMedicaBrowserScreen(
                     .padding(24.dp),
                 contentAlignment = Alignment.Center
             ) {
+                val activeBookName = when (selectedBook) {
+                    MateriaMedicaRepository.BOOK_ALL -> "Materia Medica"
+                    MateriaMedicaRepository.BOOK_ALLEN -> "Allen's Keynotes"
+                    MateriaMedicaRepository.BOOK_CLARKE -> "Clarke's Dictionary"
+                    MateriaMedicaRepository.BOOK_BOGER -> "Boger's Synoptic Key"
+                    MateriaMedicaRepository.BOOK_KENT -> "Kent's Lectures"
+                    else -> "Boericke Materia Medica"
+                }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
@@ -464,7 +478,7 @@ fun MateriaMedicaBrowserScreen(
                         modifier = Modifier.size(32.dp)
                     )
                     Text(
-                        text = "Loading Boericke Materia Medica",
+                        text = "Loading $activeBookName",
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 16.sp,
@@ -478,6 +492,14 @@ fun MateriaMedicaBrowserScreen(
                 }
             }
         } else if (searchMode == 1) {
+            val activeBookName = when (selectedBook) {
+                MateriaMedicaRepository.BOOK_ALL -> "Materia Medica (5 books)"
+                MateriaMedicaRepository.BOOK_ALLEN -> "Allen's Keynotes"
+                MateriaMedicaRepository.BOOK_CLARKE -> "Clarke's Dictionary"
+                MateriaMedicaRepository.BOOK_BOGER -> "Boger Synoptic"
+                MateriaMedicaRepository.BOOK_KENT -> "Kent's Lectures"
+                else -> "Boericke"
+            }
             when {
                 searchQuery.trim().length < 3 -> {
                     Box(
@@ -505,7 +527,7 @@ fun MateriaMedicaBrowserScreen(
                                 color = textColor
                             )
                             Text(
-                                text = "Enter at least 3 characters (e.g. thirstless, dry cough, vertigo morning) to find matching Boericke remedies.",
+                                text = "Enter at least 3 characters (e.g. thirstless, dry cough, vertigo morning) to find matching $activeBookName remedies.",
                                 fontSize = 12.5.sp,
                                 color = subtextColor
                             )
@@ -530,7 +552,7 @@ fun MateriaMedicaBrowserScreen(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No Boericke sections matched \"$searchQuery\"",
+                            text = "No $activeBookName sections matched \"$searchQuery\"",
                             fontSize = 13.sp,
                             color = subtextColor
                         )

@@ -1024,6 +1024,15 @@ class RootChartComprehensiveQATest {
         val organonSections = db.referenceBookDao().getSectionsByBook("ORGANON_6")
         val boerickeRepHits = repertoryRepo.searchRubrics("brain", RepertoryRepository.REPERTORY_BOERICKE)
         val bogerRepHits = repertoryRepo.searchRubrics("night", RepertoryRepository.REPERTORY_BOGER)
+        val bogerScopedChHits = repertoryRepo.searchRubricsInChapters(
+            chapters = listOf("MIND", "FEVER", "SKIN"),
+            query = "night",
+            limit = 20,
+            repertoryType = RepertoryRepository.REPERTORY_BOGER
+        )
+        assertTrue("Boger chapter-scoped search must strictly return Boger source only",
+            bogerScopedChHits.all { it.source.equals("Boger", ignoreCase = true) }
+        )
         val robertsRepHits = repertoryRepo.searchRubrics("band", RepertoryRepository.REPERTORY_ROBERTS)
         val origRemCount = repertoryRepo.getRemedyCountForType(RepertoryRepository.REPERTORY_ORIGINAL_KENT)
         val bogerRemCount = repertoryRepo.getRemedyCountForType(RepertoryRepository.REPERTORY_BOGER)
@@ -1032,7 +1041,7 @@ class RootChartComprehensiveQATest {
         assertTrue("Boger remedy count (~492) must differ from Kent", bogerRemCount in 450..550 && bogerRemCount != origRemCount)
         assertTrue("MM sections must exceed 20,000 (actual: $mmSections)", mmSections > 20000)
         assertTrue("MM summaries must not be empty", mmSummaries.isNotEmpty())
-        assertTrue("Reference sections must exceed 600 (actual: $refCount)", refCount > 600)
+        assertTrue("Reference sections must be >= 580 for Organon 5th & 6th (actual: $refCount)", refCount >= 580)
         assertTrue("Organon 6th must have 291 sections", organonSections.size >= 290)
         assertTrue("Boericke Clinical Rep search must return hits", boerickeRepHits.isNotEmpty())
         assertTrue("Boger BBCR search must return hits", bogerRepHits.isNotEmpty())

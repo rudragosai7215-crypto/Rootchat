@@ -574,7 +574,8 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
     }
 
     fun checkAndImportLocalMateriaMedicaDump() {
-        viewModelScope.launch {
+        viewModelScope.launch(Dispatchers.IO) {
+            if (db.materiaMedicaDao().getTotalSectionCountSync() > 0) return@launch
             com.example.data.OorepMateriaMedicaImporter.autoCheckAndImportWorkspaceFiles(
                 context = getApplication(),
                 materiaMedicaDao = db.materiaMedicaDao(),

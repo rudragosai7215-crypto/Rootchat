@@ -332,4 +332,58 @@ object RemedyRelationshipRepository {
             compare = compare.distinct()
         )
     }
+
+    // Classical Thermal, Thirst & Laterality Reference Sets for Quick Results Filtering
+    val chillyRemedies = setOf(
+        "ACON", "AGAR", "ALUM", "AM-C", "ARS", "ASAR", "AUR", "BAR-C", "BELL", "BORX", "BOV", "CALC",
+        "CALC-P", "CAMPH", "CAPS", "CARB-AN", "CARB-V", "CAUST", "CHAM", "CHIN", "CIC", "CINA", "COCC",
+        "CON", "CYCL", "DULC", "FERR", "GRAPH", "HEL", "HELL", "HEP", "HYOS", "IGN", "KALI-AR", "KALI-BI",
+        "KALI-C", "KALI-P", "MAG-C", "MAG-M", "MAG-P", "MERC", "MEZ", "MOSCH", "MUR-AC", "NAT-AR", "NAT-C",
+        "NIT-AC", "NUX-M", "NUX-V", "PETR", "PHOS", "PLB", "POD", "PSOR", "PYROG", "RAN-B", "RHEUM",
+        "RHOD", "RHUS-T", "RUMX", "RUTA", "SABAD", "SARS", "SEP", "SIL", "SPIG", "STAPH", "STRAM", "STRONT-C",
+        "THER", "THUJ", "VERAT", "ZINC"
+    )
+
+    val hotRemedies = setOf(
+        "AESC", "ALL-C", "ALOE", "AMBR", "APIS", "ARG-M", "ARG-N", "ARN", "AUR", "BRY", "CACT", "CALC-S",
+        "CHAM", "CROC", "FL-AC", "GLON", "HAM", "IOD", "KALI-I", "KALI-S", "LACH", "LED", "LIL-T", "LYC",
+        "MED", "MERC", "NAT-M", "NAT-S", "OP", "PH-AC", "PLAT", "PULS", "SABIN", "SEC", "SPONG", "SULPH",
+        "TUB", "UST", "VERAT-V"
+    )
+
+    val thirstyRemedies = setOf(
+        "ACON", "ARS", "BELL", "BRY", "CHAM", "CHIN", "CROC", "EUP-PER", "HELL", "HYOS", "MERC",
+        "NAT-M", "PHOS", "RHUS-T", "SEC", "STRAM", "SULPH", "VERAT"
+    )
+
+    val thirstlessRemedies = setOf(
+        "APIS", "ANT-T", "BRY", "CHIN-S", "GELS", "HELL", "IP", "MENY", "NUX-M", "PH-AC",
+        "PULS", "SABAD", "SEP"
+    )
+
+    val leftSidedRemedies = setOf(
+        "ASAF", "BROM", "CALC-F", "CAPS", "CIMIC", "CLEM", "COLOC", "CROC", "EUP-PUR", "GRAPH",
+        "KALI-BI", "LACH", "LIL-T", "MEZ", "NAJA", "PHOS", "RHUS-T", "SEP", "SPIG", "STANN",
+        "SULPH", "THER", "THUJ"
+    )
+
+    val rightSidedRemedies = setOf(
+        "APIS", "ARS", "AUR", "BELL", "BRY", "CALC", "CARB-AN", "CAUST", "CHEL", "COLCH",
+        "CON", "CROT-H", "GRAPH", "HEP", "KALI-C", "LYC", "MAG-P", "MERC", "NUX-V", "PALL",
+        "PHYT", "PODO", "PULS", "RHUS-T", "SANG", "SARS", "SIL", "TUB"
+    )
+
+    fun matchesPolarityFilter(remedyAbbr: String, filterKey: String): Boolean {
+        val canon = normalizeAbbr(remedyAbbr)
+        if (canon.isBlank()) return false
+        return when (filterKey.uppercase()) {
+            "CHILLY" -> canon in chillyRemedies
+            "HOT" -> canon in hotRemedies
+            "THIRSTY" -> canon in thirstyRemedies
+            "THIRSTLESS" -> canon in thirstlessRemedies
+            "LEFT" -> canon in leftSidedRemedies
+            "RIGHT" -> canon in rightSidedRemedies
+            else -> true
+        }
+    }
 }

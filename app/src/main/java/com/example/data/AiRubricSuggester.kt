@@ -270,14 +270,17 @@ class AiRubricSuggester(
         val q = query.trim()
         if (q.isBlank()) return emptyList()
 
-        if (targetChapters.isNotEmpty()) {
-            val inChapters = repertoryRepository.searchRubricsInChapters(targetChapters, q, limit = 60)
-            val filtered = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
-                inChapters.filter { RepertoryRepository.ORIGINAL_KENT_CHAPTERS.contains(it.chapter.uppercase().trim()) }
-            } else inChapters
-
-            if (filtered.isNotEmpty()) {
-                return filtered
+        val isKentBook = repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT ||
+            repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT
+        if (isKentBook && targetChapters.isNotEmpty()) {
+            val inChapters = repertoryRepository.searchRubricsInChapters(
+                targetChapters,
+                q,
+                limit = 60,
+                repertoryType = repertoryType
+            )
+            if (inChapters.isNotEmpty()) {
+                return inChapters
             }
 
             // Strip chapter name tokens and retry inside target chapters
@@ -287,20 +290,21 @@ class AiRubricSuggester(
                 .trim()
 
             if (strippedQ.isNotBlank() && strippedQ != q) {
-                val inChaptersStripped = repertoryRepository.searchRubricsInChapters(targetChapters, strippedQ, limit = 60)
-                val filteredStripped = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
-                    inChaptersStripped.filter { RepertoryRepository.ORIGINAL_KENT_CHAPTERS.contains(it.chapter.uppercase().trim()) }
-                } else inChaptersStripped
-
-                if (filteredStripped.isNotEmpty()) {
-                    return filteredStripped
+                val inChaptersStripped = repertoryRepository.searchRubricsInChapters(
+                    targetChapters,
+                    strippedQ,
+                    limit = 60,
+                    repertoryType = repertoryType
+                )
+                if (inChaptersStripped.isNotEmpty()) {
+                    return inChaptersStripped
                 }
             }
         }
 
         val fullResults = repertoryRepository.searchRubrics(q, repertoryType)
-        return if (targetChapters.isNotEmpty()) {
-            fullResults.filter { targetChapters.contains(it.chapter.uppercase().trim()) }
+        return if (isKentBook && targetChapters.isNotEmpty()) {
+            fullResults.filter { targetChapters.contains(it.chapter.uppercase().trim()) }.ifEmpty { fullResults }
         } else {
             fullResults
         }
@@ -613,19 +617,38 @@ class AiRubricSuggester(
             if (candidatePool.size >= 28) break
         }
 
-        // Stage 2b: Multi-token intersection inside target chapters
+        // Stage 2b: Multi-token intersection inside target chapters (source-scoped!)
         if (candidatePool.size < 10 && interpretation.keywords.size >= 2) {
             val kws = interpretation.keywords.filter { it.length >= 3 }
             if (kws.size >= 2) {
-                val multiMatches = if (targetChapters.isNotEmpty()) {
-                    repertoryRepository.rubricDao.searchRubricsMultiInChapters(
-                        chapters = targetChapters,
-                        term1 = kws[0],
-                        term2 = kws[1],
-                        limit = 30
-                    )
-                } else {
-                    repertoryRepository.rubricDao.searchRubricsMulti(kws[0], kws[1], limit = 30)
+                val src = RepertoryRepository.sourceForRepertoryType(repertoryType)
+                val isKent = repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT ||
+                    repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT
+                val multiMatches = when {
+                    src != null && isKent && targetChapters.isNotEmpty() ->
+                        repertoryRepository.rubricDao.searchRubricsMultiInChaptersAndSource(
+                            chapters = targetChapters,
+                            source = src,
+                            term1 = kws[0],
+                            term2 = kws[1],
+                            limit = 30
+                        )
+                    src != null ->
+                        repertoryRepository.rubricDao.searchRubricsMultiBySource(
+                            source = src,
+                            term1 = kws[0],
+                            term2 = kws[1],
+                            limit = 30
+                        )
+                    targetChapters.isNotEmpty() ->
+                        repertoryRepository.rubricDao.searchRubricsMultiInChapters(
+                            chapters = targetChapters,
+                            term1 = kws[0],
+                            term2 = kws[1],
+                            limit = 30
+                        )
+                    else ->
+                        repertoryRepository.rubricDao.searchRubricsMulti(kws[0], kws[1], limit = 30)
                 }
                 for (match in multiMatches) {
                     addCandidate(

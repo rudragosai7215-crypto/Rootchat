@@ -189,6 +189,57 @@ interface RubricDao {
     @Query("SELECT * FROM kent_rubrics WHERE source = :source COLLATE NOCASE AND chapter IN (:chapters) AND rubricText LIKE '%' || :query || '%' ORDER BY LENGTH(rubricText) ASC LIMIT :limit OFFSET :offset")
     suspend fun searchRubricsInChaptersAndSource(chapters: List<String>, source: String, query: String, limit: Int = 180, offset: Int = 0): List<RubricEntity>
 
+    @Query("""
+        SELECT * FROM kent_rubrics
+        WHERE source = :source COLLATE NOCASE
+        AND chapter IN (:chapters)
+        AND rubricText LIKE '%' || :term1 || '%'
+        AND rubricText LIKE '%' || :term2 || '%'
+        ORDER BY LENGTH(rubricText) ASC
+        LIMIT :limit
+    """)
+    suspend fun searchRubricsMultiInChaptersAndSource(
+        chapters: List<String>,
+        source: String,
+        term1: String,
+        term2: String,
+        limit: Int = 80
+    ): List<RubricEntity>
+
+    @Query("""
+        SELECT * FROM kent_rubrics
+        WHERE source = :source COLLATE NOCASE
+        AND chapter IN (:chapters)
+        AND rubricText LIKE '%' || :term1 || '%'
+        AND rubricText LIKE '%' || :term2 || '%'
+        AND rubricText LIKE '%' || :term3 || '%'
+        ORDER BY LENGTH(rubricText) ASC
+        LIMIT :limit
+    """)
+    suspend fun searchRubricsTripleInChaptersAndSource(
+        chapters: List<String>,
+        source: String,
+        term1: String,
+        term2: String,
+        term3: String,
+        limit: Int = 80
+    ): List<RubricEntity>
+
+    @Query("""
+        SELECT * FROM kent_rubrics
+        WHERE source = :source COLLATE NOCASE
+        AND (rubricText LIKE '%' || :term1 || '%' OR chapter LIKE '%' || :term1 || '%')
+        AND (rubricText LIKE '%' || :term2 || '%' OR chapter LIKE '%' || :term2 || '%')
+        ORDER BY LENGTH(rubricText) ASC
+        LIMIT :limit
+    """)
+    suspend fun searchRubricsMultiBySource(
+        source: String,
+        term1: String,
+        term2: String,
+        limit: Int = 40
+    ): List<RubricEntity>
+
     @Query("SELECT * FROM kent_rubrics WHERE id = :id LIMIT 1")
     suspend fun getRubricById(id: Long): RubricEntity?
 

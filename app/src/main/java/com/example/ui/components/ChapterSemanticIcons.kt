@@ -67,11 +67,11 @@ fun ChapterSemanticIcon(
                 drawBrain(tint, strokeWidth, w, h)
             }
             // 2. VERTIGO -> Spinning spiral / vortex
-            norm == "VERTIGO" || norm.contains("VERTIGO") -> {
+            norm == "VERTIGO" || norm.contains("VERTIGO") || norm.contains("SENSORIUM") -> {
                 drawSpiral(tint, strokeWidth, w, h)
             }
             // 3. HEAD -> Head/skull profile silhouette
-            norm == "HEAD" -> {
+            norm == "HEAD" || norm.contains("HEADEXTERNAL") || norm.contains("HEAD INTERNAL") -> {
                 drawHeadProfile(tint, strokeWidth, w, h)
             }
             // 5. VISION -> Eye with radiant rays
@@ -91,7 +91,7 @@ fun ChapterSemanticIcon(
                 drawEar(tint, strokeWidth, w, h)
             }
             // 8. NOSE -> Nose profile with nostril
-            norm == "NOSE" || norm.contains("NOSE") || norm.contains("SMELL") -> {
+            norm == "NOSE" || norm.contains("NOSE") || norm.contains("SMELL") || norm.contains("CORYZA") -> {
                 drawNose(tint, strokeWidth, w, h)
             }
             // 9. FACE -> Face profile silhouette
@@ -99,15 +99,15 @@ fun ChapterSemanticIcon(
                 drawFace(tint, strokeWidth, w, h)
             }
             // 10. MOUTH -> Lips / mouth outline
-            norm == "MOUTH" || norm.contains("MOUTH") -> {
+            norm == "MOUTH" || norm.contains("MOUTH") || norm.contains("TONGUE") || norm.contains("TASTE") -> {
                 drawLips(tint, strokeWidth, w, h)
             }
             // 11. TEETH -> Molar tooth with anatomical roots
-            norm == "TEETH" || norm.contains("TOOTH") || norm.contains("TEETH") -> {
+            norm == "TEETH" || norm.contains("TOOTH") || norm.contains("TEETH") || norm.contains("GUMS") -> {
                 drawTooth(tint, strokeWidth, w, h)
             }
             // 13. EXTERNAL THROAT -> Neck with thyroid & clavicle anchors
-            norm == "EXTERNAL THROAT" || norm.contains("EXTERNAL THROAT") -> {
+            norm == "EXTERNAL THROAT" || norm.contains("EXTERNAL THROAT") || norm.contains("NECK") || norm.contains("GLAND") -> {
                 drawExternalThroat(tint, strokeWidth, w, h)
             }
             // 12. THROAT -> Neck / throat contours
@@ -115,15 +115,15 @@ fun ChapterSemanticIcon(
                 drawThroat(tint, strokeWidth, w, h)
             }
             // 14. STOMACH -> Stomach organ contour
-            norm == "STOMACH" || norm.contains("STOMACH") -> {
+            norm == "STOMACH" || norm.contains("STOMACH") || norm.contains("APPETITE") || norm.contains("ERUCTATION") || norm.contains("GASTRIC") -> {
                 drawStomach(tint, strokeWidth, w, h)
             }
             // 15. ABDOMEN -> Intestines / abdominal organ coils
-            norm == "ABDOMEN" || norm.contains("ABDOMEN") -> {
+            norm == "ABDOMEN" || norm.contains("ABDOMEN") || norm.contains("FLATULENCE") || norm.contains("HYPOCHONDR") -> {
                 drawAbdomen(tint, strokeWidth, w, h)
             }
             // 16. RECTUM -> Rectal & colon tract
-            norm == "RECTUM" || norm.contains("RECTUM") -> {
+            norm == "RECTUM" || norm.contains("RECTUM") || norm.contains("ANUS") -> {
                 drawRectum(tint, strokeWidth, w, h)
             }
             // 17. STOOL -> Digestive elimination / swirl
@@ -135,15 +135,15 @@ fun ChapterSemanticIcon(
                 drawUrinaryOrgans(tint, strokeWidth, w, h)
             }
             // 20. FEMALE GENITALIA -> Venus symbol ♀ (check FEMALE before MALE!)
-            norm.contains("FEMALE") || norm.contains("GENITALIA FEMALE") -> {
+            norm.contains("FEMALE") || norm.contains("GENITALIA FEMALE") || norm.contains("MENSES") -> {
                 drawVenusSymbol(tint, strokeWidth, w, h)
             }
             // 19. MALE GENITALIA -> Mars symbol ♂
-            norm.contains("MALE") || norm.contains("GENITALIA MALE") -> {
+            norm.contains("MALE") || norm.contains("GENITALIA") || norm.contains("SEXUAL") -> {
                 drawMarsSymbol(tint, strokeWidth, w, h)
             }
             // 21. LARYNX AND TRACHEA -> Vocal box and ribbed airway
-            norm.contains("LARYNX") || norm.contains("TRACHEA") -> {
+            norm.contains("LARYNX") || norm.contains("TRACHEA") || norm.contains("VOICE") -> {
                 drawLarynxTrachea(tint, strokeWidth, w, h)
             }
             // 23. COUGH -> Head coughing with blast indication
@@ -151,15 +151,15 @@ fun ChapterSemanticIcon(
                 drawCough(tint, strokeWidth, w, h)
             }
             // 24. EXPECTORATION -> Airway with bronchial secretions
-            norm == "EXPECTORATION" || norm.contains("EXPECTORATION") -> {
+            norm == "EXPECTORATION" || norm.contains("EXPECTORATION") || norm.contains("SPUTUM") -> {
                 drawExpectoration(tint, strokeWidth, w, h)
             }
             // 22. RESPIRATION -> Lungs with bronchial tree
-            norm == "RESPIRATION" || norm.contains("RESPIRATION") || norm.contains("LUNG") -> {
+            norm == "RESPIRATION" || norm.contains("RESPIR") || norm.contains("LUNG") -> {
                 drawLungs(tint, strokeWidth, w, h)
             }
             // 25. CHEST -> Ribcage / Thorax
-            norm == "CHEST" || norm.contains("CHEST") -> {
+            norm == "CHEST" || norm.contains("CHEST") || norm.contains("MAMMAE") -> {
                 drawRibcage(tint, strokeWidth, w, h)
             }
             // 26. BACK -> Spinal vertebral column
@@ -167,7 +167,7 @@ fun ChapterSemanticIcon(
                 drawSpine(tint, strokeWidth, w, h)
             }
             // 27. EXTREMITIES -> Limb joint / bone junction
-            norm == "EXTREMITIES" || norm.contains("EXTREMITIES") -> {
+            norm == "EXTREMITIES" || norm.contains("EXTREMIT") || norm.contains("LOCOMOTOR") || norm.contains("BONE") -> {
                 drawJoint(tint, strokeWidth, w, h)
             }
             // 28. SLEEP -> Bed with zzz indication
@@ -190,12 +190,20 @@ fun ChapterSemanticIcon(
             norm == "SKIN" || norm.contains("SKIN") -> {
                 drawSkinHand(tint, strokeWidth, w, h)
             }
+            // Brain / Nervous System (Boericke / Boger)
+            norm.contains("NERVOUS") -> {
+                drawBrain(tint, strokeWidth, w, h)
+            }
+            // Modalities / Causes / Time / Agg & Amel / Sensations
+            norm.contains("MODALITY") || norm.contains("MODALIT") || norm.contains("AGGRAV") || norm.contains("CONDITION") || norm.contains("CAUSE") || norm.contains("TIME") || norm.contains("SENSATION") -> {
+                drawClinicalClipboard(tint, strokeWidth, w, h)
+            }
             // 33. GENERALITIES -> Standing human figure
-            norm == "GENERALITIES" || norm.contains("GENERAL") -> {
+            norm == "GENERALITIES" || norm.contains("GENERAL") || norm.contains("CONSTITU") -> {
                 drawHumanFigure(tint, strokeWidth, w, h)
             }
-            // ADDITIONAL 1: BLOOD -> Blood drop
-            norm == "BLOOD" || norm.contains("BLOOD") || (norm.contains("CIRCULATION") && !norm.contains("HEART")) -> {
+            // ADDITIONAL 1: BLOOD / CIRCULATORY -> Blood drop
+            norm == "BLOOD" || norm.contains("BLOOD") || norm.contains("CIRCULAT") -> {
                 drawBloodDrop(tint, strokeWidth, w, h)
             }
             // ADDITIONAL 3: CLINICAL -> Clipboard with clinical cross

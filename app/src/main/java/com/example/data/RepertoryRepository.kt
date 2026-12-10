@@ -313,21 +313,40 @@ class RepertoryRepository(
         }
     }
 
-    private suspend fun queryFtsRubricsInChapters(chapters: List<String>, tokens: List<String>, limit: Int): List<RubricEntity> {
-        val ftsExpr = buildFtsMatchExpression(tokens) ?: return emptyList()
+    private suspend fun queryFtsRubricsInChapters(
+        chapters: List<String>,
+        tokens: List<String>,
+        limit: Int,
+        sourceFilter: String? = null
+    ): List<RubricEntity> {
+        val baseExpr = buildFtsMatchExpression(tokens) ?: return emptyList()
         if (chapters.isEmpty()) return emptyList()
+        val ftsExpr = if (sourceFilter != null) "$baseExpr source:$sourceFilter" else baseExpr
         return try {
             val placeholders = chapters.joinToString(",") { "?" }
-            val sql = """
-                SELECT r.* FROM kent_rubrics r
-                JOIN kent_rubrics_fts f ON r.id = f.docid
-                WHERE kent_rubrics_fts MATCH ?
-                AND +r.chapter IN ($placeholders)
-                ORDER BY LENGTH(r.rubricText) ASC
-                LIMIT ?
-            """.trimIndent()
-            val args = ArrayList<Any>(chapters.size + 2).apply {
+            val sql = if (sourceFilter != null) {
+                """
+                    SELECT r.* FROM kent_rubrics r
+                    JOIN kent_rubrics_fts f ON r.id = f.docid
+                    WHERE kent_rubrics_fts MATCH ?
+                    AND +r.source = ? COLLATE NOCASE
+                    AND +r.chapter IN ($placeholders)
+                    ORDER BY LENGTH(r.rubricText) ASC
+                    LIMIT ?
+                """.trimIndent()
+            } else {
+                """
+                    SELECT r.* FROM kent_rubrics r
+                    JOIN kent_rubrics_fts f ON r.id = f.docid
+                    WHERE kent_rubrics_fts MATCH ?
+                    AND +r.chapter IN ($placeholders)
+                    ORDER BY LENGTH(r.rubricText) ASC
+                    LIMIT ?
+                """.trimIndent()
+            }
+            val args = ArrayList<Any>(chapters.size + 3).apply {
                 add(ftsExpr)
+                if (sourceFilter != null) add(sourceFilter)
                 addAll(chapters)
                 add(limit)
             }
@@ -532,10 +551,26 @@ class RepertoryRepository(
         }
     }
 
-    suspend fun searchRubricsInChapters(chapters: List<String>, query: String, limit: Int = 180): List<RubricEntity> = withContext(Dispatchers.IO) {
+    suspend fun searchRubricsInChapters(
+        chapters: List<String>,
+        query: String,
+        limit: Int = 180,
+        repertoryType: String = REPERTORY_ALL_BOOKS
+    ): List<RubricEntity> = withContext(Dispatchers.IO) {
         if (chapters.isEmpty()) return@withContext emptyList()
+        val src = sourceForRepertoryType(repertoryType)
+        val effectiveChapters = if (repertoryType == REPERTORY_ORIGINAL_KENT) {
+            chapters.filter { ORIGINAL_KENT_CHAPTERS.contains(it.uppercase().trim()) }
+        } else {
+            chapters
+        }
+        if (effectiveChapters.isEmpty()) return@withContext emptyList()
         if (query.isBlank()) {
-            return@withContext rubricDao.getRubricsByChapters(chapters, limit, 0)
+            return@withContext if (src != null) {
+                rubricDao.getRubricsByChaptersAndSource(effectiveChapters, src, limit, 0)
+            } else {
+                rubricDao.getRubricsByChapters(effectiveChapters, limit, 0)
+            }
         }
 
         val q = query.trim()
@@ -546,45 +581,75 @@ class RepertoryRepository(
             .trim()
         val tokens = cleanedQuery.split(" ").filter { it.length >= 2 }
         if (tokens.isEmpty()) {
-            return@withContext rubricDao.getRubricsByChapters(chapters, limit, 0)
+            return@withContext if (src != null) {
+                rubricDao.getRubricsByChaptersAndSource(effectiveChapters, src, limit, 0)
+            } else {
+                rubricDao.getRubricsByChapters(effectiveChapters, limit, 0)
+            }
         }
 
         val candidates = LinkedHashMap<Long, RubricEntity>()
 
-        // 0. Instant FTS4 lookup scoped to selected chapters
-        queryFtsRubricsInChapters(chapters, tokens, limit = limit).forEach { candidates[it.id] = it }
+        // 0. Instant FTS4 lookup scoped to selected chapters & source
+        queryFtsRubricsInChapters(effectiveChapters, tokens, limit = limit, sourceFilter = src).forEach { candidates[it.id] = it }
 
         if (candidates.size < 12) {
-            // 1. Fetch exact phrase candidates from chapters
-            rubricDao.searchRubricsInChapters(chapters, q, limit).forEach { candidates[it.id] = it }
-            if (cleanedQuery != q.lowercase()) {
-                rubricDao.searchRubricsInChapters(chapters, cleanedQuery, limit).forEach { candidates[it.id] = it }
+            // 1. Fetch exact phrase candidates from chapters & source
+            if (src != null) {
+                rubricDao.searchRubricsInChaptersAndSource(effectiveChapters, src, q, limit, 0).forEach { candidates[it.id] = it }
+                if (cleanedQuery != q.lowercase()) {
+                    rubricDao.searchRubricsInChaptersAndSource(effectiveChapters, src, cleanedQuery, limit, 0).forEach { candidates[it.id] = it }
+                }
+            } else {
+                rubricDao.searchRubricsInChapters(effectiveChapters, q, limit).forEach { candidates[it.id] = it }
+                if (cleanedQuery != q.lowercase()) {
+                    rubricDao.searchRubricsInChapters(effectiveChapters, cleanedQuery, limit).forEach { candidates[it.id] = it }
+                }
             }
 
-            // 2. Fetch multi-token candidates from chapters
+            // 2. Fetch multi-token candidates from chapters & source
             if (tokens.size >= 3) {
-                rubricDao.searchRubricsTripleInChapters(chapters, tokens[0], tokens[1], tokens[2], limit = 80).forEach { candidates[it.id] = it }
+                val triple = if (src != null) {
+                    rubricDao.searchRubricsTripleInChaptersAndSource(effectiveChapters, src, tokens[0], tokens[1], tokens[2], limit = 80)
+                } else {
+                    rubricDao.searchRubricsTripleInChapters(effectiveChapters, tokens[0], tokens[1], tokens[2], limit = 80)
+                }
+                triple.forEach { candidates[it.id] = it }
             }
             if (tokens.size >= 2) {
-                rubricDao.searchRubricsMultiInChapters(chapters, tokens[0], tokens[1], limit = 80).forEach { candidates[it.id] = it }
+                val multi1 = if (src != null) {
+                    rubricDao.searchRubricsMultiInChaptersAndSource(effectiveChapters, src, tokens[0], tokens[1], limit = 80)
+                } else {
+                    rubricDao.searchRubricsMultiInChapters(effectiveChapters, tokens[0], tokens[1], limit = 80)
+                }
+                multi1.forEach { candidates[it.id] = it }
                 if (tokens.size >= 3) {
-                    rubricDao.searchRubricsMultiInChapters(chapters, tokens[0], tokens[2], limit = 60).forEach { candidates[it.id] = it }
+                    val multi2 = if (src != null) {
+                        rubricDao.searchRubricsMultiInChaptersAndSource(effectiveChapters, src, tokens[0], tokens[2], limit = 60)
+                    } else {
+                        rubricDao.searchRubricsMultiInChapters(effectiveChapters, tokens[0], tokens[2], limit = 60)
+                    }
+                    multi2.forEach { candidates[it.id] = it }
                 }
             }
 
             // 3. Individual words + synonyms via FTS4 first
             for (tok in tokens.take(4)) {
                 if (tok.length >= 3) {
-                    queryFtsRubricsInChapters(chapters, listOf(tok), limit = 60).forEach { candidates[it.id] = it }
+                    queryFtsRubricsInChapters(effectiveChapters, listOf(tok), limit = 60, sourceFilter = src).forEach { candidates[it.id] = it }
                     if (candidates.size < 12) {
-                        rubricDao.searchRubricsInChapters(chapters, tok, limit = 60).forEach { candidates[it.id] = it }
+                        if (src != null) {
+                            rubricDao.searchRubricsInChaptersAndSource(effectiveChapters, src, tok, limit = 60, offset = 0).forEach { candidates[it.id] = it }
+                        } else {
+                            rubricDao.searchRubricsInChapters(effectiveChapters, tok, limit = 60).forEach { candidates[it.id] = it }
+                        }
                     }
                 }
                 val syns = symptomSynonyms[tok]
                 if (syns != null) {
                     for (syn in syns) {
                         if (syn.length >= 3 && !tokens.contains(syn)) {
-                            queryFtsRubricsInChapters(chapters, listOf(syn), limit = 40).forEach { candidates[it.id] = it }
+                            queryFtsRubricsInChapters(effectiveChapters, listOf(syn), limit = 40, sourceFilter = src).forEach { candidates[it.id] = it }
                         }
                     }
                 }

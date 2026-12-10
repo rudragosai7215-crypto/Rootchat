@@ -31,6 +31,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -206,10 +207,23 @@ fun TotalityOfSymptomsStep(
             }
 
             val collected = LinkedHashMap<Long, RubricEntity>()
+            val isKentRepertory = formData.repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT ||
+                formData.repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT
             for ((phrase, cat) in candidateItems.distinctBy { it.first.lowercase() }.take(5)) {
-                val targetChaps = liveAiSuggester.getTargetChaptersForCategory(cat, phrase)
+                val targetChaps = if (isKentRepertory) {
+                    liveAiSuggester.getTargetChaptersForCategory(cat, phrase)
+                } else {
+                    emptyList()
+                }
                 val results = if (targetChaps.isNotEmpty()) {
-                    repertoryRepository.searchRubricsInChapters(targetChaps, phrase, limit = 15)
+                    repertoryRepository.searchRubricsInChapters(
+                        chapters = targetChaps,
+                        query = phrase,
+                        limit = 15,
+                        repertoryType = formData.repertoryType
+                    ).ifEmpty {
+                        repertoryRepository.searchRubrics(phrase, formData.repertoryType)
+                    }
                 } else {
                     repertoryRepository.searchRubrics(phrase, formData.repertoryType)
                 }
@@ -454,7 +468,7 @@ fun AiSuggestedRubricsSectionA(
                                 ) {
                                     Text(
                                         text = detectedSourceMode.label,
-                                        fontSize = 10.5.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = accentColor,
                                         maxLines = 1
@@ -1204,6 +1218,7 @@ fun RepertorizationStep(
     var selectedTab by remember { mutableIntStateOf(0) }
     var resultViewMode by remember { mutableIntStateOf(0) } // 0 = Kent Grid, 1 = Ranked Cards
     var inspectedRemedyAbbr by remember { mutableStateOf<String?>(null) }
+    var selectedPolarityFilter by remember { mutableStateOf("ALL") }
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
@@ -1443,6 +1458,7 @@ fun RepertorizationStep(
                         }
                     },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = androidx.compose.ui.text.input.ImeAction.Search),
                     shape = RoundedCornerShape(12.dp),
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = TerracottaPrimary,
@@ -1625,9 +1641,19 @@ fun RepertorizationStep(
                         }
                     }
                 } else {
+                    val filteredResults = remember(repertorizationResults, selectedPolarityFilter) {
+                        if (selectedPolarityFilter == "ALL") {
+                            repertorizationResults
+                        } else {
+                            repertorizationResults.filter {
+                                RemedyRelationshipRepository.matchesPolarityFilter(it.abbreviation, selectedPolarityFilter)
+                            }
+                        }
+                    }
+
                     // Compute Tied Groups
-                    val tiedGroups = remember(repertorizationResults) {
-                        repertorizationResults.groupBy { it.score }.filter { it.value.size > 1 }
+                    val tiedGroups = remember(filteredResults) {
+                        filteredResults.groupBy { it.score }.filter { it.value.size > 1 }
                     }
                     val activeElimCount = remember(selectedRubrics) {
                         selectedRubrics.count { it.isEliminating }
@@ -1662,15 +1688,15 @@ fun RepertorizationStep(
                             )
                             Box(modifier = Modifier.width(0.8.dp).height(22.dp).background(dividerColor))
                             GridMetricCell(
-                                value = "${repertorizationResults.size}",
-                                label = "Remedies",
+                                value = "${filteredResults.size}",
+                                label = if (selectedPolarityFilter == "ALL") "Remedies" else "Filtered",
                                 valueColor = textColor,
                                 labelColor = subtextColor,
                                 modifier = Modifier.weight(1f)
                             )
                             Box(modifier = Modifier.width(0.8.dp).height(22.dp).background(dividerColor))
                             GridMetricCell(
-                                value = repertorizationResults.firstOrNull()?.abbreviation?.uppercase() ?: "—",
+                                value = filteredResults.firstOrNull()?.abbreviation?.uppercase() ?: "—",
                                 label = "Leading Rx",
                                 valueColor = accentTerracotta,
                                 labelColor = subtextColor,
@@ -1747,6 +1773,47 @@ fun RepertorizationStep(
                         }
                     }
 
+                    // 2b. Quick Thermal, Thirst & Laterality Filter Strip
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        listOf(
+                            "ALL" to "All Polarities",
+                            "CHILLY" to "Chilly",
+                            "HOT" to "Hot",
+                            "THIRSTY" to "Thirsty",
+                            "THIRSTLESS" to "Thirstless",
+                            "LEFT" to "Left-Sided",
+                            "RIGHT" to "Right-Sided"
+                        ).forEach { (key, label) ->
+                            val active = selectedPolarityFilter == key
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(
+                                        0.8.dp,
+                                        if (active) accentTerracotta else tableBorderColor,
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable { selectedPolarityFilter = key },
+                                color = if (active) accentTerracotta.copy(alpha = 0.14f) else pillBg
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (active) accentTerracotta else subtextColor,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                )
+                            }
+                        }
+                    }
+
                     // 3. Active Eliminating Banner
                     if (activeElimCount > 0) {
                         val elimColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
@@ -1765,7 +1832,7 @@ fun RepertorizationStep(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "Eliminating ON ($activeElimCount) · ${repertorizationResults.size} matching remedies",
+                                    text = "Eliminating ON ($activeElimCount) · ${filteredResults.size} matching remedies",
                                     fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = elimColor,
@@ -1788,8 +1855,8 @@ fun RepertorizationStep(
                         }
                     }
 
-                    // Zero matches due to eliminating filters
-                    if (repertorizationResults.isEmpty()) {
+                    // Zero matches due to eliminating / polarity filters
+                    if (filteredResults.isEmpty()) {
                         Surface(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1803,32 +1870,33 @@ fun RepertorizationStep(
                                 verticalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 Text(
-                                    text = if (activeElimCount > 0) {
-                                        "No single remedy covers all selected Eliminating (E) rubrics."
-                                    } else {
-                                        "No remedies mapped for selected rubrics."
+                                    text = when {
+                                        selectedPolarityFilter != "ALL" -> "No candidate remedies match the '$selectedPolarityFilter' filter."
+                                        activeElimCount > 0 -> "No single remedy covers all selected Eliminating (E) rubrics."
+                                        else -> "No remedies mapped for selected rubrics."
                                     },
                                     fontSize = 12.sp,
                                     color = subtextColor,
                                     textAlign = androidx.compose.ui.text.style.TextAlign.Center
                                 )
-                                if (activeElimCount > 0) {
+                                if (selectedPolarityFilter != "ALL" || activeElimCount > 0) {
                                     OutlinedButton(
                                         onClick = {
+                                            selectedPolarityFilter = "ALL"
                                             selectedRubrics
                                                 .filter { it.isEliminating }
                                                 .forEach { onUpdateRubric(it.copy(isEliminating = false)) }
                                         },
                                         shape = RoundedCornerShape(8.dp)
                                     ) {
-                                        Text("Reset Eliminating Filters", fontSize = 11.5.sp, color = accentTerracotta)
+                                        Text("Reset Filters", fontSize = 11.5.sp, color = accentTerracotta)
                                     }
                                 }
                             }
                         }
                     } else if (resultViewMode == 0) {
                         // ==================== VIEW A: CLASSICAL KENT GRID MATRIX ====================
-                        val topGridRemedies = remember(repertorizationResults) { repertorizationResults.take(15) }
+                        val topGridRemedies = remember(filteredResults) { filteredResults.take(15) }
                         val activeInspect = topGridRemedies.firstOrNull {
                             it.abbreviation.equals(inspectedRemedyAbbr, ignoreCase = true)
                         } ?: topGridRemedies.first()
@@ -1949,7 +2017,7 @@ fun RepertorizationStep(
                                     ) {
                                         Icon(Icons.Filled.AutoStories, contentDescription = null, modifier = Modifier.size(14.dp), tint = accentTerracotta)
                                         Spacer(modifier = Modifier.width(5.dp))
-                                        Text("Boericke MM", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = accentTerracotta)
+                                        Text("Materia Medica", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = accentTerracotta, maxLines = 1, softWrap = false)
                                     }
 
                                     if (topGridRemedies.size >= 2) {
@@ -1973,7 +2041,7 @@ fun RepertorizationStep(
                     } else {
                         // ==================== VIEW B: RANKED CARDS (Preserved + Upgraded) ====================
                     // TIE GROUP Clean Summary Card (Matching Reference Design)
-                    if (tiedGroups.isNotEmpty() && repertorizationResults.isNotEmpty()) {
+                    if (tiedGroups.isNotEmpty() && filteredResults.isNotEmpty()) {
                         val highestTiedScore = tiedGroups.keys.maxOrNull() ?: 0
                         val highestTiedGroup = tiedGroups[highestTiedScore] ?: emptyList()
                         if (highestTiedGroup.size >= 2) {
@@ -2082,22 +2150,22 @@ fun RepertorizationStep(
                             fontFamily = InterFontFamily
                         )
                         Text(
-                            text = "${repertorizationResults.size} candidates",
-                            fontSize = 11.sp,
+                            text = "${filteredResults.size} candidates",
+                            fontSize = 11.5.sp,
                             color = subtextColor
                         )
                     }
 
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                            repertorizationResults.take(15).forEachIndexed { index, rem ->
+                            filteredResults.take(15).forEachIndexed { index, rem ->
                                 val isTop3 = index < 3
                                 val isTied = tiedGroups.containsKey(rem.score)
                                 val isExpanded = expandedRemedies.contains(rem.abbreviation)
                                 val otherTiedRemedy = if (isTied) {
                                     tiedGroups[rem.score]?.firstOrNull { it.abbreviation != rem.abbreviation }
                                 } else {
-                                    val targetIdx = if (index == 0 && repertorizationResults.size > 1) 1 else 0
-                                    repertorizationResults.getOrNull(targetIdx)
+                                    val targetIdx = if (index == 0 && filteredResults.size > 1) 1 else 0
+                                    filteredResults.getOrNull(targetIdx)
                                 }
                                 val maxGrade = rem.gradeBreakdown.values.maxOrNull() ?: 1
 
@@ -2581,17 +2649,13 @@ fun RepertorizationStep(
     }
 
     // Direct Materia Medica Viewer Dialog from active repertorization
-    if (viewingMateriaMedicaRemedy != null) {
-        val repo = materiaMedicaRepository ?: remember {
-            val appDb = com.example.data.AppDatabase.getDatabase(context)
-            MateriaMedicaRepository(appDb.materiaMedicaDao(), appDb.remedyDao())
-        }
+    if (viewingMateriaMedicaRemedy != null && materiaMedicaRepository != null) {
         MateriaMedicaViewerDialog(
             remedyAbbreviation = viewingMateriaMedicaRemedy!!,
             initialFullName = viewingMateriaMedicaFullName,
             selectedRubrics = selectedRubrics,
             caseEntity = caseEntity,
-            materiaMedicaRepository = repo,
+            materiaMedicaRepository = materiaMedicaRepository,
             onDismiss = {
                 viewingMateriaMedicaRemedy = null
                 viewingMateriaMedicaFullName = null
@@ -2690,7 +2754,7 @@ private fun SelectedRubricControlRow(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = rubric.chapter.uppercase(),
-                        fontSize = 10.5.sp,
+                        fontSize = 11.5.sp,
                         fontWeight = FontWeight.Bold,
                         color = accentTerracotta
                     )
@@ -2716,7 +2780,7 @@ private fun SelectedRubricControlRow(
                     ) {
                         Text(
                             text = rubric.shortType,
-                            fontSize = 10.5.sp,
+                            fontSize = 11.5.sp,
                             fontWeight = FontWeight.Bold,
                             color = subtextColor
                         )
@@ -2790,1904 +2854,3 @@ private fun SelectedRubricControlRow(
     }
 }
 
-@Composable
-private fun KentGridMatrixCard(
-    selectedRubrics: List<SelectedRubric>,
-    topRemedies: List<RepertorizationScore>,
-    inspectedAbbr: String,
-    onSelectRemedy: (RepertorizationScore) -> Unit,
-    isDark: Boolean
-) {
-    val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val subtleColor = if (isDark) CreamIvorySubtle else DarkBrownSubtle
-    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val dividerColor = if (isDark) EditorialDividerDark else EditorialDividerLight
-    val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
-    val headerBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
-    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
-    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
-    val amberColor = if (isDark) Color(0xFFF09B50) else Color(0xFFC46819)
-    val elimColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
-
-    val rowHeight = 68.dp
-    val headerHeight = 68.dp
-    val colWidth = 74.dp
-    val horizScroll = rememberScrollState()
-
-    Surface(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(14.dp))
-            .border(0.8.dp, borderColor, RoundedCornerShape(14.dp)),
-        color = cardBg
-    ) {
-        Row(modifier = Modifier.fillMaxWidth()) {
-            // Fixed Left Pinned Rubric Column
-            Column(
-                modifier = Modifier
-                    .width(146.dp)
-                    .border(0.8.dp, dividerColor)
-            ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(headerHeight)
-                        .background(headerBg)
-                        .padding(horizontal = 9.dp, vertical = 6.dp),
-                    contentAlignment = Alignment.CenterStart
-                ) {
-                    Column {
-                        Text(
-                            text = "RUBRICS (${selectedRubrics.size})",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.Bold,
-                            color = subtextColor
-                        )
-                        Text(
-                            text = "Type · +/++/+++ · Grade",
-                            fontSize = 9.5.sp,
-                            color = subtleColor
-                        )
-                    }
-                }
-                HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
-
-                selectedRubrics.forEachIndexed { idx, rub ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(rowHeight)
-                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                        verticalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = "${rub.chapter}: ${rub.rubricText}",
-                            fontSize = 10.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            lineHeight = 13.sp,
-                            color = textColor,
-                            maxLines = 2,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(headerBg)
-                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                            ) {
-                                Text(rub.shortType, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = subtextColor)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(4.dp))
-                                    .background(accentTerracotta.copy(alpha = 0.14f))
-                                    .padding(horizontal = 4.dp, vertical = 1.dp)
-                            ) {
-                                Text(rub.evaluationGrade, fontSize = 9.sp, fontWeight = FontWeight.Bold, color = accentTerracotta)
-                            }
-                            if (rub.isEliminating) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(elimColor.copy(alpha = 0.14f))
-                                        .padding(horizontal = 4.dp, vertical = 1.dp)
-                                ) {
-                                    Text("ELIM", fontSize = 9.sp, fontWeight = FontWeight.Bold, color = elimColor)
-                                }
-                            }
-                        }
-                    }
-                    if (idx < selectedRubrics.lastIndex) {
-                        HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
-                    }
-                }
-            }
-
-            // Vertically Locked, Horizontally Scrollable Remedy Columns
-            Row(
-                modifier = Modifier
-                    .weight(1f)
-                    .horizontalScroll(horizScroll)
-            ) {
-                topRemedies.forEachIndexed { colIdx, rem ->
-                    val isTop1 = colIdx == 0
-                    val isInspected = rem.abbreviation.equals(inspectedAbbr, ignoreCase = true)
-                    val colTint = if (isTop1) accentTerracotta.copy(alpha = 0.05f) else Color.Transparent
-
-                    Column(
-                        modifier = Modifier
-                            .width(colWidth)
-                            .background(colTint)
-                    ) {
-                        // Remedy Column Header
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(headerHeight)
-                                .background(
-                                    when {
-                                        isInspected -> accentTerracotta.copy(alpha = 0.16f)
-                                        isTop1 -> accentTerracotta.copy(alpha = 0.08f)
-                                        else -> headerBg
-                                    }
-                                )
-                                .clickable { onSelectRemedy(rem) }
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
-                            ) {
-                                Text(
-                                    text = "#${colIdx + 1}",
-                                    fontSize = 9.sp,
-                                    lineHeight = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = subtextColor
-                                )
-                                Text(
-                                    text = rem.abbreviation.uppercase(),
-                                    fontSize = 11.5.sp,
-                                    lineHeight = 14.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    color = if (isInspected || isTop1) accentTerracotta else textColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis
-                                )
-                                Text(
-                                    text = "${rem.score}p · ${rem.coverage}/${selectedRubrics.size}",
-                                    fontSize = 9.5.sp,
-                                    lineHeight = 12.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = subtextColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = TABULAR_NUMS)
-                                )
-                            }
-                        }
-                        HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
-
-                        // Grade Cells per Rubric Row
-                        selectedRubrics.forEachIndexed { rowIdx, rub ->
-                            val bookGrade = rem.gradeBreakdown[rub.id] ?: 0
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(rowHeight)
-                                    .clickable { onSelectRemedy(rem) },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                when (bookGrade) {
-                                    4 -> Box(
-                                        modifier = Modifier
-                                            .size(25.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(Color(0xFFB8860B)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("4", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                    }
-                                    3 -> Box(
-                                        modifier = Modifier
-                                            .size(25.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(accentTerracotta),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("3", fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, color = Color.White)
-                                    }
-                                    2 -> Box(
-                                        modifier = Modifier
-                                            .size(25.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(amberColor.copy(alpha = 0.14f))
-                                            .border(1.dp, amberColor, RoundedCornerShape(7.dp)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("2", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = amberColor)
-                                    }
-                                    1 -> Box(
-                                        modifier = Modifier
-                                            .size(25.dp)
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(accentSage.copy(alpha = 0.14f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text("1", fontSize = 12.sp, fontWeight = FontWeight.Bold, color = accentSage)
-                                    }
-                                    else -> Text("·", fontSize = 14.sp, fontWeight = FontWeight.Bold, color = subtleColor)
-                                }
-                            }
-                            if (rowIdx < selectedRubrics.lastIndex) {
-                                HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
-                            }
-                        }
-                    }
-
-                    if (colIdx < topRemedies.lastIndex) {
-                        Box(
-                            modifier = Modifier
-                                .width(0.8.dp)
-                                .height(headerHeight + (rowHeight * selectedRubrics.size) + (0.8.dp * selectedRubrics.size))
-                                .background(dividerColor)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-// -------------------------------------------------------------------------------------------------
-// Tied Group Remedies Dialog
-// -------------------------------------------------------------------------------------------------
-@Composable
-fun TiedGroupListDialog(
-    remedies: List<RepertorizationScore>,
-    score: Int,
-    onDismiss: () -> Unit,
-    onSelectRemedy: (RepertorizationScore) -> Unit,
-    onOpenMateriaMedica: (String, String) -> Unit,
-    isDark: Boolean
-) {
-    var filterQuery by remember { mutableStateOf("") }
-    val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val tableBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-
-    val filtered = remember(filterQuery, remedies) {
-        if (filterQuery.isBlank()) remedies
-        else {
-            val q = filterQuery.trim().lowercase()
-            remedies.filter {
-                it.abbreviation.lowercase().contains(q) ||
-                it.fullName.lowercase().contains(q)
-            }
-        }
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.92f)
-                .fillMaxHeight(0.82f)
-                .clip(RoundedCornerShape(20.dp)),
-            color = if (isDark) DarkBgBase else LightBgBase,
-            shape = RoundedCornerShape(20.dp),
-            tonalElevation = 0.dp
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column {
-                        Text(
-                            text = "Tied Remedies Group",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp,
-                            color = textColor
-                        )
-                        Text(
-                            text = "${remedies.size} remedies tied with score of $score pts",
-                            fontSize = 12.sp,
-                            color = if (isDark) TerracottaLight else TerracottaPrimary
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = textColor)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(14.dp))
-
-                OutlinedTextField(
-                    value = filterQuery,
-                    onValueChange = { filterQuery = it },
-                    placeholder = { Text("Filter ${remedies.size} remedies...", fontSize = 13.sp) },
-                    singleLine = true,
-                    leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, tint = subtextColor) },
-                    shape = RoundedCornerShape(12.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = TerracottaPrimary,
-                        unfocusedBorderColor = tableBorderColor,
-                        focusedTextColor = textColor,
-                        unfocusedTextColor = textColor
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                LazyColumn(
-                    modifier = Modifier.weight(1f),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    items(filtered, key = { it.abbreviation }) { rem ->
-                        val maxGrade = rem.gradeBreakdown.values.maxOrNull() ?: 1
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(12.dp),
-                            color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
-                            border = BorderStroke(1.dp, tableBorderColor)
-                        ) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(12.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Row(
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
-                                        Text(
-                                            text = rem.abbreviation.uppercase(),
-                                            fontFamily = InterFontFamily,
-                                            fontWeight = FontWeight.Bold,
-                                            fontSize = 14.sp,
-                                            color = textColor
-                                        )
-                                        Box(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(4.dp))
-                                                .background(if (isDark) Color(0x2AFFFFFF) else Color(0x14000000))
-                                                .padding(horizontal = 5.dp, vertical = 1.dp)
-                                        ) {
-                                            Text(
-                                                text = "Grade $maxGrade",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = subtextColor
-                                            )
-                                        }
-                                    }
-                                    Text(
-                                        text = rem.fullName.ifBlank { rem.abbreviation.uppercase() },
-                                        fontSize = 11.5.sp,
-                                        color = subtextColor,
-                                        maxLines = 1
-                                    )
-                                }
-
-                                Row(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .clickable { onOpenMateriaMedica(rem.abbreviation, rem.fullName) }
-                                            .border(1.dp, if (isDark) Color(0x66D4AF37) else Color(0x44B8860B), RoundedCornerShape(6.dp))
-                                            .padding(horizontal = 8.dp, vertical = 4.dp),
-                                        color = if (isDark) Color(0x22D4AF37) else Color(0x12D4AF37)
-                                    ) {
-                                        Text(
-                                            text = "MM",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
-                                        )
-                                    }
-
-                                    Button(
-                                        onClick = { onSelectRemedy(rem) },
-                                        colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
-                                        shape = RoundedCornerShape(6.dp),
-                                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp)
-                                    ) {
-                                        Text(
-                                            text = "Diff",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}
-
-// -------------------------------------------------------------------------------------------------
-// Remedy Differentiation Dialog (Tie-Breaking & Grade Hierarchy Comparison)
-// -------------------------------------------------------------------------------------------------
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun RemedyDifferentiationDialog(
-    initialRemedy1: RepertorizationScore,
-    initialRemedy2: RepertorizationScore,
-    allCandidates: List<RepertorizationScore>,
-    selectedRubrics: List<SelectedRubric>,
-    onDismiss: () -> Unit,
-    materiaMedicaRepository: MateriaMedicaRepository? = null,
-    caseEntity: CaseEntity? = null,
-    isDark: Boolean
-) {
-    val context = LocalContext.current
-    var rem1 by remember { mutableStateOf(initialRemedy1) }
-    var rem2 by remember { mutableStateOf(initialRemedy2) }
-    var viewingMateriaMedicaRemedy by remember { mutableStateOf<String?>(null) }
-    var viewingMateriaMedicaFullName by remember { mutableStateOf<String?>(null) }
-
-    val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val tableBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val surfaceBg = if (isDark) DarkBgBase else LightBgBase
-
-    val scrollState = rememberScrollState()
-
-    // Comparative calculations
-    val rem1LeadsCount = remember(rem1, rem2, selectedRubrics) {
-        selectedRubrics.count { rub ->
-            val g1 = rem1.gradeBreakdown[rub.id] ?: 0
-            val g2 = rem2.gradeBreakdown[rub.id] ?: 0
-            g1 > g2
-        }
-    }
-    val rem2LeadsCount = remember(rem1, rem2, selectedRubrics) {
-        selectedRubrics.count { rub ->
-            val g1 = rem1.gradeBreakdown[rub.id] ?: 0
-            val g2 = rem2.gradeBreakdown[rub.id] ?: 0
-            g2 > g1
-        }
-    }
-    val tiedCount = remember(rem1, rem2, selectedRubrics) {
-        selectedRubrics.count { rub ->
-            val g1 = rem1.gradeBreakdown[rub.id] ?: 0
-            val g2 = rem2.gradeBreakdown[rub.id] ?: 0
-            g1 == g2 && g1 > 0
-        }
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.96f)
-                .fillMaxHeight(0.92f)
-                .clip(RoundedCornerShape(20.dp))
-                .border(1.dp, tableBorderColor, RoundedCornerShape(20.dp)),
-            color = surfaceBg
-        ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(18.dp)
-            ) {
-                // Header Row
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Icon(
-                            imageVector = Icons.Default.CompareArrows,
-                            contentDescription = null,
-                            tint = if (isDark) TerracottaLight else TerracottaPrimary,
-                            modifier = Modifier.size(24.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "Remedy differentiation & tie-breaking",
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
-                                color = if (isDark) TerracottaLight else TerracottaPrimary
-                            )
-                            Text(
-                                text = "Side-by-side rubric coverage and grade hierarchy comparison",
-                                fontSize = 11.sp,
-                                color = subtextColor
-                            )
-                        }
-                    }
-
-                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = subtextColor)
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(12.dp))
-
-                // Scrollable Content
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .verticalScroll(scrollState),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
-                ) {
-                    // Side-by-side remedy selector cards
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Remedy 1 Card
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(1.dp, if (isDark) Color(0x55B5502F) else Color(0x33B5502F), RoundedCornerShape(14.dp)),
-                            color = if (isDark) Color(0x22B5502F) else Color(0x12B5502F)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "REMEDY A",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.2.sp,
-                                    color = if (isDark) TerracottaLight else TerracottaPrimary
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = rem1.abbreviation.uppercase(),
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
-                                    color = textColor
-                                )
-                                Text(
-                                    text = rem1.fullName,
-                                    fontSize = 11.sp,
-                                    color = subtextColor,
-                                    maxLines = 1
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        text = "${rem1.score} PTS",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = if (isDark) TerracottaLight else TerracottaPrimary
-                                    )
-                                    Text(
-                                        text = "• ${rem1.coverage}/${selectedRubrics.size} cov",
-                                        fontSize = 11.5.sp,
-                                        color = subtextColor
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .border(1.dp, if (isDark) Color(0x66D4AF37) else Color(0x44B8860B), RoundedCornerShape(6.dp))
-                                        .clickable {
-                                            viewingMateriaMedicaRemedy = rem1.abbreviation
-                                            viewingMateriaMedicaFullName = rem1.fullName
-                                        }
-                                        .padding(vertical = 4.dp, horizontal = 6.dp),
-                                    color = if (isDark) Color(0x22D4AF37) else Color(0x12D4AF37)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.AutoStories,
-                                            contentDescription = null,
-                                            tint = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B),
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "View MM",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Remedy 2 Card
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(1.dp, if (isDark) Color(0x555B7E68) else Color(0x335B7E68), RoundedCornerShape(14.dp)),
-                            color = if (isDark) Color(0x225B7E68) else Color(0x125B7E68)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "REMEDY B",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.2.sp,
-                                    color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = rem2.abbreviation.uppercase(),
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
-                                    color = textColor
-                                )
-                                Text(
-                                    text = rem2.fullName,
-                                    fontSize = 11.sp,
-                                    color = subtextColor,
-                                    maxLines = 1
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        text = "${rem2.score} PTS",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                    )
-                                    Text(
-                                        text = "• ${rem2.coverage}/${selectedRubrics.size} cov",
-                                        fontSize = 11.5.sp,
-                                        color = subtextColor
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .border(1.dp, if (isDark) Color(0x66D4AF37) else Color(0x44B8860B), RoundedCornerShape(6.dp))
-                                        .clickable {
-                                            viewingMateriaMedicaRemedy = rem2.abbreviation
-                                            viewingMateriaMedicaFullName = rem2.fullName
-                                        }
-                                        .padding(vertical = 4.dp, horizontal = 6.dp),
-                                    color = if (isDark) Color(0x22D4AF37) else Color(0x12D4AF37)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.AutoStories,
-                                            contentDescription = null,
-                                            tint = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B),
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "View MM",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Candidate switch chips (if user wants to compare with another tied/top remedy)
-                    if (allCandidates.size > 2) {
-                        Column {
-                            Text(
-                                text = "SWITCH COMPARISON CANDIDATES:",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.2.sp,
-                                color = subtextColor
-                            )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            FlowRow(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                allCandidates.forEach { cand ->
-                                    val isA = cand.abbreviation == rem1.abbreviation
-                                    val isB = cand.abbreviation == rem2.abbreviation
-                                    Surface(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .border(
-                                                1.dp,
-                                                if (isA) TerracottaPrimary else if (isB) Color(0xFF2E7D32) else tableBorderColor,
-                                                RoundedCornerShape(6.dp)
-                                            )
-                                            .clickable {
-                                                if (!isA && !isB) {
-                                                    rem2 = cand
-                                                }
-                                            }
-                                            .padding(horizontal = 7.dp, vertical = 3.dp),
-                                        color = if (isA) (if (isDark) Color(0x33B5502F) else Color(0x18B5502F))
-                                        else if (isB) (if (isDark) Color(0x335B7E68) else Color(0x185B7E68))
-                                        else Color.Transparent
-                                    ) {
-                                        Text(
-                                            text = "${cand.abbreviation.uppercase()} (${cand.score}p)",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = if (isA || isB) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isA) (if (isDark) TerracottaLight else TerracottaPrimary)
-                                            else if (isB) (if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32))
-                                            else textColor
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Comparison Metrics Banner
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                            .padding(10.dp),
-                        color = Color.Transparent
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceAround,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "$rem1LeadsCount",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDark) TerracottaLight else TerracottaPrimary
-                                )
-                                Text(
-                                    text = "${rem1.abbreviation.uppercase()} Leads",
-                                    fontSize = 11.sp,
-                                    color = subtextColor
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "$tiedCount",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textColor
-                                )
-                                Text(
-                                    text = "Equal Grade",
-                                    fontSize = 11.sp,
-                                    color = subtextColor
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "$rem2LeadsCount",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                )
-                                Text(
-                                    text = "${rem2.abbreviation.uppercase()} Leads",
-                                    fontSize = 11.sp,
-                                    color = subtextColor
-                                )
-                            }
-                        }
-                    }
-
-                    // Side-by-Side Rubric Coverage Table
-                    Text(
-                        text = "Rubric coverage & grade hierarchy",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        color = if (isDark) TerracottaLight else TerracottaPrimary
-                    )
-
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(0.8.dp, tableBorderColor, RoundedCornerShape(12.dp)),
-                        color = Color.Transparent
-                    ) {
-                        Column {
-                            // Table Header (Weighted Columns — never overflows)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(if (isDark) Color(0x33B5502F) else Color(0x20B5502F))
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Rubric",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = textColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1.6f)
-                                )
-                                Text(
-                                    text = rem1.abbreviation.uppercase(),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(0.55f)
-                                )
-                                Text(
-                                    text = rem2.abbreviation.uppercase(),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(0.55f)
-                                )
-                                Text(
-                                    text = "Lead",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = textColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(0.85f)
-                                )
-                            }
-
-                            // Table Rows
-                            selectedRubrics.forEachIndexed { idx, rubric ->
-                                val g1 = rem1.gradeBreakdown[rubric.id] ?: 0
-                                val g2 = rem2.gradeBreakdown[rubric.id] ?: 0
-
-                                val isRem1Leading = g1 > g2
-                                val isRem2Leading = g2 > g1
-
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(
-                                            if (idx % 2 == 1) (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                                            else Color.Transparent
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    // Rubric Name & Chapter
-                                    Column(modifier = Modifier.weight(1.6f)) {
-                                        Text(
-                                            text = rubric.rubricText,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = textColor,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = rubric.chapter.lowercase().replaceFirstChar { it.uppercase() },
-                                            fontSize = 10.5.sp,
-                                            color = subtextColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    // Remedy 1 Grade Column
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(0.55f)
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(
-                                                if (isRem1Leading) (if (isDark) Color(0x33B5502F) else Color(0x22B5502F))
-                                                else Color.Transparent
-                                            )
-                                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = if (g1 > 0) "Gr $g1" else "—",
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isRem1Leading) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (isRem1Leading) (if (isDark) TerracottaLight else TerracottaPrimary)
-                                            else if (g1 > 0) textColor else subtextColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    // Remedy 2 Grade Column
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(0.55f)
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(
-                                                if (isRem2Leading) (if (isDark) Color(0x335B7E68) else Color(0x225B7E68))
-                                                else Color.Transparent
-                                            )
-                                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = if (g2 > 0) "Gr $g2" else "—",
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isRem2Leading) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (isRem2Leading) (if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32))
-                                            else if (g2 > 0) textColor else subtextColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    // Outcome Badge
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(0.85f)
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(
-                                                when {
-                                                    g1 > 0 && g2 == 0 -> if (isDark) Color(0x33B5502F) else Color(0x20B5502F)
-                                                    g2 > 0 && g1 == 0 -> if (isDark) Color(0x335B7E68) else Color(0x205B7E68)
-                                                    g1 > g2 -> if (isDark) Color(0x22B5502F) else Color(0x14B5502F)
-                                                    g2 > g1 -> if (isDark) Color(0x225B7E68) else Color(0x145B7E68)
-                                                    g1 > 0 && g1 == g2 -> if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
-                                                    else -> Color.Transparent
-                                                }
-                                            )
-                                            .padding(horizontal = 5.dp, vertical = 3.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = when {
-                                                g1 > 0 && g2 == 0 -> "Only ${rem1.abbreviation.uppercase()}"
-                                                g2 > 0 && g1 == 0 -> "Only ${rem2.abbreviation.uppercase()}"
-                                                g1 > g2 -> "${rem1.abbreviation.uppercase()} +${g1-g2}"
-                                                g2 > g1 -> "${rem2.abbreviation.uppercase()} +${g2-g1}"
-                                                g1 > 0 && g1 == g2 -> "Tie ($g1)"
-                                                else -> "—"
-                                            },
-                                            fontSize = 10.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = when {
-                                                g1 > 0 && g2 == 0 || g1 > g2 -> if (isDark) TerracottaLight else TerracottaPrimary
-                                                g2 > 0 && g1 == 0 || g2 > g1 -> if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                                else -> subtextColor
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Kentian & Hahnemannian Tie-Breaking Guideline
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, if (isDark) Color(0x33D4AF37) else Color(0x33B8860B), RoundedCornerShape(12.dp)),
-                        color = if (isDark) Color(0x15D4AF37) else Color(0x0DD4AF37)
-                    ) {
-                        Column(modifier = Modifier.padding(12.dp)) {
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                Icon(
-                                    imageVector = Icons.Default.Info,
-                                    contentDescription = null,
-                                    tint = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B),
-                                    modifier = Modifier.size(16.dp)
-                                )
-                                Text(
-                                    text = "KENTIAN PRINCIPLE FOR TIE-BREAKING",
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 11.sp,
-                                    letterSpacing = 0.2.sp,
-                                    color = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
-                                )
-                            }
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Text(
-                                text = "When total mathematical scores are tied, Dr. J.T. Kent advises breaking the tie by examining symptom hierarchy: give precedence to the remedy covering Generals (thermal reaction, modalities, desires/aversions) and Mentals with higher grades over common or particular physical symptoms.",
-                                fontSize = 11.sp,
-                                color = textColor,
-                                lineHeight = 16.sp
-                            )
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    if (viewingMateriaMedicaRemedy != null) {
-        val repo = materiaMedicaRepository ?: remember {
-            val appDb = com.example.data.AppDatabase.getDatabase(context)
-            MateriaMedicaRepository(appDb.materiaMedicaDao(), appDb.remedyDao())
-        }
-        MateriaMedicaViewerDialog(
-            remedyAbbreviation = viewingMateriaMedicaRemedy!!,
-            initialFullName = viewingMateriaMedicaFullName,
-            selectedRubrics = selectedRubrics,
-            caseEntity = caseEntity,
-            materiaMedicaRepository = repo,
-            onDismiss = {
-                viewingMateriaMedicaRemedy = null
-                viewingMateriaMedicaFullName = null
-            },
-            isDark = isDark
-        )
-    }
-}
-
-// -------------------------------------------------------------------------------------------------
-// Prescription Step
-// -------------------------------------------------------------------------------------------------
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun PrescriptionStep(
-    formData: ClinicalFormData,
-    onUpdateForm: (ClinicalFormData) -> Unit,
-    repertorizationResults: List<RepertorizationScore>,
-    isDark: Boolean,
-    isAcute: Boolean,
-    materiaMedicaRepository: MateriaMedicaRepository? = null
-) {
-    val top3 = remember(repertorizationResults) { repertorizationResults.take(3) }
-    val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
-    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
-    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
-    val potencies = listOf("30C", "200C", "1M", "10M", "LM 1", "6X", "Q")
-
-    val focusRemedyAbbr = remember(formData.prescribedRemedy, top3) {
-        formData.prescribedRemedy.ifBlank { top3.firstOrNull()?.abbreviation.orEmpty() }
-    }
-    var relSet by remember { mutableStateOf<RemedyRelationshipSet?>(null) }
-    var viewingRelationshipRemedy by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(focusRemedyAbbr) {
-        relSet = if (focusRemedyAbbr.isNotBlank()) {
-            RemedyRelationshipRepository.getRelationshipsForRemedy(focusRemedyAbbr, materiaMedicaRepository)
-        } else null
-    }
-
-    // Check Inimical conflict against previous follow-up visits or other top candidates
-    val inimicalWarning = remember(formData.prescribedRemedy, formData.followUpVisits) {
-        val current = formData.prescribedRemedy
-        if (current.isBlank()) {
-            null
-        } else {
-            val prevRemedies = formData.followUpVisits.map { it.remedy }.filter { it.isNotBlank() }
-            prevRemedies.firstNotNullOfOrNull { prev ->
-                val (hasConflict, msg) = RemedyRelationshipRepository.checkInimicalConflict(current, prev)
-                if (hasConflict) msg else null
-            }
-        }
-    }
-
-    if (viewingRelationshipRemedy != null && materiaMedicaRepository != null) {
-        MateriaMedicaViewerDialog(
-            remedyAbbreviation = viewingRelationshipRemedy!!,
-            materiaMedicaRepository = materiaMedicaRepository,
-            onDismiss = { viewingRelationshipRemedy = null },
-            isDark = isDark
-        )
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        if (inimicalWarning != null) {
-            val warnColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(1.dp, warnColor.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
-                color = warnColor.copy(alpha = 0.12f)
-            ) {
-                Row(
-                    modifier = Modifier.padding(12.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Icon(Icons.Default.Warning, contentDescription = null, tint = warnColor, modifier = Modifier.size(18.dp))
-                    Text(
-                        text = inimicalWarning,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = warnColor,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-            }
-        }
-
-        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(
-                    text = if (isAcute) "Selection of acute similimum" else "Selection of constitutional similimum",
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.5.sp,
-                    color = accentTerracotta
-                )
-
-                // Top-3 quick-select chips
-                if (top3.isNotEmpty()) {
-                    Text(
-                        text = "Top repertorized candidates (tap to select)",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = subtextColor,
-                        fontFamily = InterFontFamily
-                    )
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        top3.forEachIndexed { idx, rem ->
-                            val isSelected = formData.prescribedRemedy.equals(rem.abbreviation, ignoreCase = true)
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .border(0.8.dp, if (isSelected) accentTerracotta else borderColor, RoundedCornerShape(10.dp))
-                                    .clickable {
-                                        onUpdateForm(
-                                            formData.copy(
-                                                prescribedRemedy = rem.abbreviation.uppercase(),
-                                                prescribedRemedyFullName = rem.fullName
-                                            )
-                                        )
-                                    }
-                                    .testTag("chip_top_${idx + 1}_remedy"),
-                                color = if (isSelected) accentTerracotta.copy(alpha = 0.16f) else pillBg,
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    Text(
-                                        text = "#${idx + 1} ${rem.abbreviation.uppercase()}",
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp,
-                                        color = if (isSelected) accentTerracotta else textColor
-                                    )
-                                    Text(
-                                        text = "(${rem.score} pts)",
-                                        fontSize = 11.5.sp,
-                                        color = subtextColor
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                ClinicalTextField(
-                    label = "Prescribed remedy (Abbreviation) *",
-                    value = formData.prescribedRemedy,
-                    onValueChange = { onUpdateForm(formData.copy(prescribedRemedy = it)) },
-                    placeholder = "e.g. Acon, Bell, Ars, Puls, Nux-v",
-                    testTag = "input_prescribed_remedy",
-                    isDark = isDark
-                )
-
-                ClinicalTextField(
-                    label = "Remedy full scientific name",
-                    value = formData.prescribedRemedyFullName,
-                    onValueChange = { onUpdateForm(formData.copy(prescribedRemedyFullName = it)) },
-                    placeholder = "e.g. Aconitum Napellus",
-                    testTag = "input_prescribed_remedy_fullname",
-                    isDark = isDark
-                )
-
-                // Potency Quick Chips
-                Text(
-                    text = "Potency quick select",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = subtextColor,
-                    fontFamily = InterFontFamily
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    potencies.forEach { p ->
-                        val isPotencySelected = formData.potency.equals(p, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isPotencySelected) accentTerracotta else pillBg)
-                                .clickable { onUpdateForm(formData.copy(potency = p)) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = p,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isPotencySelected) Color.White else textColor
-                            )
-                        }
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ClinicalTextField(
-                        label = "Potency",
-                        value = formData.potency,
-                        onValueChange = { onUpdateForm(formData.copy(potency = it)) },
-                        placeholder = "e.g. 200C / 1M / LM 1",
-                        testTag = "input_potency",
-                        isDark = isDark,
-                        modifier = Modifier.weight(1f)
-                    )
-                    ClinicalTextField(
-                        label = "Dose",
-                        value = formData.dose,
-                        onValueChange = { onUpdateForm(formData.copy(dose = it)) },
-                        placeholder = "e.g. 4 pills / 2 drops in water",
-                        testTag = "input_dose",
-                        isDark = isDark,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                ClinicalTextField(
-                    label = "Repetition",
-                    value = formData.repetition,
-                    onValueChange = { onUpdateForm(formData.copy(repetition = it)) },
-                    placeholder = "e.g. Stat single dose / Every 4 hours / Weekly once",
-                    testTag = "input_repetition",
-                    isDark = isDark
-                )
-
-                ClinicalTextField(
-                    label = "Clinical instructions & dietary regimen",
-                    value = formData.instructions,
-                    onValueChange = { onUpdateForm(formData.copy(instructions = it)) },
-                    placeholder = "Avoid strong coffee, camphor, raw onion; clean mouth before dose; report any aggravation.",
-                    minLines = 3,
-                    testTag = "input_instructions",
-                    isDark = isDark
-                )
-            }
-        }
-
-        // Clinical Remedy Relationships Card (Complementary, Follows Well, Antidotes, Inimical)
-        val activeRels = relSet
-        if (activeRels != null && !activeRels.isEmpty) {
-            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Remedy relationships (${activeRels.remedyAbbreviation})",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.5.sp,
-                            color = accentTerracotta,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (materiaMedicaRepository != null) {
-                            Text(
-                                text = "Tap to read MM",
-                                fontSize = 11.sp,
-                                color = subtextColor
-                            )
-                        }
-                    }
-
-                    val durInfo = activeRels.durationInfo
-                    if (durInfo != null) {
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(0.8.dp, accentSage.copy(alpha = 0.45f), RoundedCornerShape(8.dp)),
-                            color = accentSage.copy(alpha = 0.08f)
-                        ) {
-                            Text(
-                                text = "Duration of Action (Gibson-Miller): ${durInfo.durationLabel} · ${durInfo.actionCategory}",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = textColor,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
-                            )
-                        }
-                    }
-
-                    val onChipClick: (String) -> Unit = { abbr ->
-                        if (materiaMedicaRepository != null) {
-                            viewingRelationshipRemedy = abbr
-                        } else {
-                            onUpdateForm(formData.copy(prescribedRemedy = abbr, prescribedRemedyFullName = ""))
-                        }
-                    }
-
-                    if (activeRels.complementary.isNotEmpty()) {
-                        PrescriptionRelRow("Complementary (Acute → Chronic)", activeRels.complementary, accentSage, onChipClick)
-                    }
-                    if (activeRels.followsWell.isNotEmpty()) {
-                        PrescriptionRelRow("Follows well", activeRels.followsWell, accentTerracotta, onChipClick)
-                    }
-                    if (activeRels.antidotes.isNotEmpty()) {
-                        PrescriptionRelRow("Antidotes", activeRels.antidotes, if (isDark) Color(0xFFFFB74D) else Color(0xFFB76E00), onChipClick)
-                    }
-                    if (activeRels.inimical.isNotEmpty()) {
-                        PrescriptionRelRow("Inimical (Do not follow)", activeRels.inimical, if (isDark) Color(0xFFF07171) else Color(0xFFC62828), onChipClick)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun PrescriptionRelRow(
-    title: String,
-    items: List<String>,
-    tint: Color,
-    onTap: (String) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(text = title, fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = tint)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            items.forEach { abbr ->
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .border(0.8.dp, tint.copy(alpha = 0.4f), RoundedCornerShape(8.dp))
-                        .clickable { onTap(abbr) },
-                    color = tint.copy(alpha = 0.1f),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        text = abbr.uppercase(),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tint,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                        maxLines = 1
-                    )
-                }
-            }
-        }
-    }
-}
-
-// -------------------------------------------------------------------------------------------------
-// Management Step (Advices)
-// -------------------------------------------------------------------------------------------------
-@Composable
-fun ManagementStep(
-    formData: ClinicalFormData,
-    onUpdateForm: (ClinicalFormData) -> Unit,
-    isDark: Boolean
-) {
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ClinicalTextField(
-                label = "Management (Advices, diet & auxiliary measures) *",
-                value = formData.managementAdvices,
-                onValueChange = { onUpdateForm(formData.copy(managementAdvices = it)) },
-                placeholder = "Dietary guidelines, posture, rest, hydration, avoidance of allergens/cold drafts, exercise regimen, and auxiliary supportive care...",
-                minLines = 7,
-                testTag = "input_management_advices",
-                isDark = isDark
-            )
-        }
-    }
-}
-
-// -------------------------------------------------------------------------------------------------
-// Follow Up Step (Kent's 12 Observations + Second Prescription Guide + Visit Timeline)
-// -------------------------------------------------------------------------------------------------
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-fun FollowUpStep(
-    formData: ClinicalFormData,
-    onUpdateForm: (ClinicalFormData) -> Unit,
-    isDark: Boolean
-) {
-    val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
-    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
-    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
-
-    val fmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
-    var draftVisitDate by remember { mutableStateOf(fmt.format(Date())) }
-    var draftVisitSymptoms by remember { mutableStateOf("") }
-    var draftObservationId by remember { mutableIntStateOf(0) }
-    var draftAction by remember { mutableStateOf("") }
-    var draftRemedy by remember { mutableStateOf("") }
-    var draftPotency by remember { mutableStateOf("") }
-    var showKentPicker by remember { mutableStateOf(false) }
-
-    val previousRemedy = remember(formData.followUpVisits, formData.prescribedRemedy) {
-        formData.followUpVisits.lastOrNull { it.remedy.isNotBlank() }?.remedy
-            ?: formData.prescribedRemedy
-    }
-    val previousVisitDate = remember(formData.followUpVisits) {
-        formData.followUpVisits.lastOrNull { it.date.isNotBlank() }?.date
-    }
-    val repetitionTimingCaution = remember(previousRemedy, previousVisitDate, draftRemedy) {
-        val target = draftRemedy.ifBlank { previousRemedy }
-        if (target.isNotBlank() && target.equals(previousRemedy, ignoreCase = true)) {
-            RemedyRelationshipRepository.checkRepetitionTimingCaution(previousRemedy, previousVisitDate)
-        } else null
-    }
-    val draftInimicalAlert = remember(draftRemedy, previousRemedy) {
-        if (draftRemedy.isNotBlank() && previousRemedy.isNotBlank()) {
-            RemedyRelationshipRepository.checkInimicalConflict(previousRemedy, draftRemedy).second
-        } else null
-    }
-    val selectedObs = remember(draftObservationId) {
-        KentObservationsCatalog.getById(draftObservationId)
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // 1. Add Follow-Up Visit + Kent's 12 Observations Card
-        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Follow-up visit & Kent's 12 observations",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        color = accentTerracotta,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "${formData.followUpVisits.size} visit(s)",
-                        fontSize = 11.5.sp,
-                        color = subtextColor
-                    )
-                }
-
-                // Quick date chips
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    listOf("Today" to 0, "+7 days" to 7, "+14 days" to 14, "+1 month" to 30).forEach { (lbl, days) ->
-                        Surface(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .border(0.8.dp, borderColor, RoundedCornerShape(8.dp))
-                                .clickable {
-                                    val cal = Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, days) }
-                                    draftVisitDate = fmt.format(cal.time)
-                                },
-                            color = pillBg,
-                            shape = RoundedCornerShape(8.dp)
-                        ) {
-                            Text(
-                                text = lbl,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = textColor,
-                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                            )
-                        }
-                    }
-                }
-
-                ClinicalTextField(
-                    label = "Visit date",
-                    value = draftVisitDate,
-                    onValueChange = { draftVisitDate = it },
-                    placeholder = "e.g. 12 Dec 2026",
-                    testTag = "input_followup_visit_date",
-                    isDark = isDark
-                )
-
-                ClinicalTextField(
-                    label = "Symptom reaction since last prescription",
-                    value = draftVisitSymptoms,
-                    onValueChange = { draftVisitSymptoms = it },
-                    placeholder = "e.g. Joint pain worsened briefly on day 1, now 70% better and sleeping deeply.",
-                    minLines = 2,
-                    testTag = "input_followup_visit_symptoms",
-                    isDark = isDark
-                )
-
-                // Kent's 12 Observations Picker Toggle
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(0.8.dp, if (draftObservationId > 0) accentSage else borderColor, RoundedCornerShape(10.dp))
-                        .clickable { showKentPicker = !showKentPicker },
-                    color = if (draftObservationId > 0) accentSage.copy(alpha = 0.1f) else pillBg,
-                    shape = RoundedCornerShape(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = if (selectedObs != null) {
-                                    "Kent #${selectedObs.id}: ${selectedObs.title}"
-                                } else {
-                                    "Select Kent's observation (1–12)"
-                                },
-                                fontSize = 12.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (selectedObs != null) accentSage else textColor
-                            )
-                            Text(
-                                text = selectedObs?.let { "${it.prognosis} · ${it.secondPrescriptionAction}" }
-                                    ?: "Evaluates reaction to guide 2nd prescription",
-                                fontSize = 11.5.sp,
-                                color = subtextColor
-                            )
-                        }
-                        Icon(
-                            imageVector = if (showKentPicker) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
-                            contentDescription = null,
-                            tint = subtextColor
-                        )
-                    }
-                }
-
-                if (repetitionTimingCaution != null) {
-                    val amberColor = if (isDark) Color(0xFFFFB74D) else Color(0xFFB76E00)
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(0.8.dp, amberColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp)),
-                        color = amberColor.copy(alpha = 0.1f)
-                    ) {
-                        Text(
-                            text = "Duration Caution: $repetitionTimingCaution",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = amberColor,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-
-                AnimatedVisibility(visible = showKentPicker) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(0.8.dp, borderColor, RoundedCornerShape(10.dp))
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        KentObservationsCatalog.observations.forEach { obs ->
-                            val isChosen = draftObservationId == obs.id
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .border(0.8.dp, if (isChosen) accentSage else borderColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        draftObservationId = obs.id
-                                        draftAction = obs.secondPrescriptionAction
-                                        showKentPicker = false
-                                    },
-                                color = if (isChosen) accentSage.copy(alpha = 0.14f) else Color.Transparent,
-                                shape = RoundedCornerShape(8.dp)
-                            ) {
-                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                                    Text(
-                                        text = "${obs.id}. ${obs.title}",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isChosen) accentSage else textColor
-                                    )
-                                    Text(
-                                        text = "${obs.prognosis} -> ${obs.secondPrescriptionAction}",
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = accentTerracotta
-                                    )
-                                    Text(
-                                        text = obs.clinicalGuidance,
-                                        fontSize = 11.sp,
-                                        color = subtextColor
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-
-                if (selectedObs != null) {
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(0.8.dp, accentSage.copy(alpha = 0.4f), RoundedCornerShape(10.dp)),
-                        color = accentSage.copy(alpha = 0.08f)
-                    ) {
-                        Text(
-                            text = "Guidance: ${selectedObs.clinicalGuidance}",
-                            fontSize = 11.5.sp,
-                            lineHeight = 16.sp,
-                            color = textColor,
-                            modifier = Modifier.padding(10.dp)
-                        )
-                    }
-                }
-
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ClinicalTextField(
-                        label = "Second Rx / Action",
-                        value = draftAction,
-                        onValueChange = { draftAction = it },
-                        placeholder = "Sac Lac / Repeat / Remedy",
-                        testTag = "input_followup_visit_action",
-                        isDark = isDark,
-                        modifier = Modifier.weight(1.3f)
-                    )
-                    ClinicalTextField(
-                        label = "Remedy (if changed)",
-                        value = draftRemedy,
-                        onValueChange = { draftRemedy = it },
-                        placeholder = "e.g. Calc / Sac Lac",
-                        testTag = "input_followup_visit_remedy",
-                        isDark = isDark,
-                        modifier = Modifier.weight(1f)
-                    )
-                }
-
-                if (draftInimicalAlert != null) {
-                    val warnColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(0.8.dp, warnColor, RoundedCornerShape(8.dp)),
-                        color = warnColor.copy(alpha = 0.12f)
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(10.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = warnColor, modifier = Modifier.size(16.dp))
-                            Text(text = draftInimicalAlert, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = warnColor)
-                        }
-                    }
-                }
-
-                Button(
-                    onClick = {
-                        val newVisit = FollowUpVisitItem(
-                            date = draftVisitDate.trim().ifBlank { fmt.format(Date()) },
-                            symptoms = draftVisitSymptoms.trim(),
-                            kentObservationId = draftObservationId,
-                            improvementStatus = selectedObs?.prognosis.orEmpty(),
-                            secondPrescriptionAction = draftAction.trim(),
-                            remedy = draftRemedy.trim().uppercase(),
-                            potency = draftPotency.trim()
-                        )
-                        val updatedVisits = formData.followUpVisits + newVisit
-                        onUpdateForm(
-                            formData.copy(
-                                followUpVisits = updatedVisits,
-                                followUpDate = newVisit.date,
-                                followUpCurrentSymptoms = newVisit.symptoms.ifBlank { formData.followUpCurrentSymptoms },
-                                followUpImprovementStatus = selectedObs?.let { "Kent #${it.id}: ${it.title} (${it.prognosis})" }
-                                    ?: formData.followUpImprovementStatus,
-                                followUpNextPrescription = buildString {
-                                    if (newVisit.secondPrescriptionAction.isNotBlank()) append(newVisit.secondPrescriptionAction)
-                                    if (newVisit.remedy.isNotBlank()) {
-                                        if (isNotEmpty()) append(" — ")
-                                        append(newVisit.remedy)
-                                    }
-                                }.ifBlank { formData.followUpNextPrescription }
-                            )
-                        )
-                        draftVisitSymptoms = ""
-                        draftObservationId = 0
-                        draftAction = ""
-                        draftRemedy = ""
-                        draftPotency = ""
-                    },
-                    enabled = draftVisitSymptoms.isNotBlank() || draftObservationId > 0 || draftAction.isNotBlank() || draftRemedy.isNotBlank(),
-                    colors = ButtonDefaults.buttonColors(containerColor = accentTerracotta),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 44.dp)
-                        .testTag("btn_add_followup_visit")
-                ) {
-                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp), tint = Color.White)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text("Record Visit to Timeline", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
-                }
-            }
-        }
-
-        // 2. Chronological Visit Timeline
-        if (formData.followUpVisits.isNotEmpty()) {
-            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Follow-up visit timeline",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp,
-                        color = accentSage
-                    )
-
-                    formData.followUpVisits.forEachIndexed { idx, visit ->
-                        val obs = KentObservationsCatalog.getById(visit.kentObservationId)
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
-                                .border(0.8.dp, borderColor, RoundedCornerShape(10.dp)),
-                            color = pillBg,
-                            shape = RoundedCornerShape(10.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = "Visit #${idx + 1} · ${visit.date.ifBlank { "Scheduled" }}",
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = textColor,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                    IconButton(
-                                        onClick = {
-                                            val remaining = formData.followUpVisits.filterNot { it.id == visit.id }
-                                            onUpdateForm(formData.copy(followUpVisits = remaining))
-                                        },
-                                        modifier = Modifier.size(26.dp)
-                                    ) {
-                                        Icon(Icons.Default.Close, contentDescription = "Remove visit", tint = subtextColor, modifier = Modifier.size(15.dp))
-                                    }
-                                }
-                                if (obs != null) {
-                                    Text(
-                                        text = "Kent #${obs.id}: ${obs.title} (${obs.prognosis})",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        color = accentSage
-                                    )
-                                }
-                                if (visit.symptoms.isNotBlank()) {
-                                    Text(text = visit.symptoms, fontSize = 12.sp, color = textColor)
-                                }
-                                if (visit.secondPrescriptionAction.isNotBlank() || visit.remedy.isNotBlank()) {
-                                    Text(
-                                        text = "Plan: ${visit.secondPrescriptionAction} ${visit.remedy}".trim(),
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = accentTerracotta
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-
-        // 3. Summary Notes Card (Preserves compatibility with direct proforma notes)
-        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Overall follow-up summary",
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.5.sp,
-                    color = subtextColor
-                )
-
-                ClinicalTextField(
-                    label = "Scheduled follow-up date",
-                    value = formData.followUpDate,
-                    onValueChange = { onUpdateForm(formData.copy(followUpDate = it)) },
-                    placeholder = "e.g. In 7 days / In 14 days / In 1 month",
-                    testTag = "input_follow_up_date",
-                    isDark = isDark
-                )
-
-                ClinicalTextField(
-                    label = "Current symptoms at follow-up",
-                    value = formData.followUpCurrentSymptoms,
-                    onValueChange = { onUpdateForm(formData.copy(followUpCurrentSymptoms = it)) },
-                    placeholder = "Record status of presenting symptoms, new complaints, or sensations...",
-                    minLines = 3,
-                    testTag = "input_follow_up_symptoms",
-                    isDark = isDark
-                )
-
-                ClinicalTextField(
-                    label = "Improvement status (Hering's law)",
-                    value = formData.followUpImprovementStatus,
-                    onValueChange = { onUpdateForm(formData.copy(followUpImprovementStatus = it)) },
-                    placeholder = "General well-being, energy, sleep, direction of cure (above downward, within outward).",
-                    minLines = 2,
-                    testTag = "input_follow_up_status",
-                    isDark = isDark
-                )
-
-                ClinicalTextField(
-                    label = "Next prescription (Placebo / Repeat / Complementary)",
-                    value = formData.followUpNextPrescription,
-                    onValueChange = { onUpdateForm(formData.copy(followUpNextPrescription = it)) },
-                    placeholder = "e.g. Sac Lac / Wait and watch; or repeat potency when improvement ceases.",
-                    minLines = 2,
-                    testTag = "input_follow_up_next_rx",
-                    isDark = isDark
-                )
-            }
-        }
-    }
-}

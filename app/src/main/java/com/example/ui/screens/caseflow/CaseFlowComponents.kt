@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoStories
@@ -41,6 +42,7 @@ import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -1153,6 +1155,7 @@ fun RepertoryBrowseDialog(
                         }
                     },
                     singleLine = true,
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1167,7 +1170,15 @@ fun RepertoryBrowseDialog(
                     )
                 )
 
-                // 5. Selected Chapter Info Bar
+                // 5. Selected Chapter Info Bar (with active selected count badge)
+                val currentChapterRawSet = remember(selectedItem, selectedSubSection) {
+                    (selectedSubSection?.rawChapters ?: selectedItem?.rawChapters ?: emptyList())
+                        .map { it.uppercase().trim() }
+                        .toSet()
+                }
+                val chapterSelectedCount = remember(selectedRubrics, currentChapterRawSet) {
+                    selectedRubrics.count { it.chapter.uppercase().trim() in currentChapterRawSet }
+                }
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -1177,7 +1188,8 @@ fun RepertoryBrowseDialog(
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.weight(1f)
                     ) {
                         ChapterSemanticIcon(
                             chapterName = selectedItem?.title ?: "",
@@ -1189,15 +1201,38 @@ fun RepertoryBrowseDialog(
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
-                            color = if (isDark) goldAccent else TerracottaPrimary
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            color = if (isDark) goldAccent else TerracottaPrimary,
+                            modifier = Modifier.weight(1f, fill = false)
                         )
+                        if (chapterSelectedCount > 0) {
+                            Surface(
+                                color = goldAccent.copy(alpha = 0.16f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = "$chapterSelectedCount added",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = goldAccent,
+                                    maxLines = 1,
+                                    softWrap = false,
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                )
+                            }
+                        }
                     }
+
+                    Spacer(modifier = Modifier.width(6.dp))
 
                     Text(
                         text = "$totalRubricCount rubrics →",
                         fontFamily = InterFontFamily,
                         fontStyle = FontStyle.Italic,
                         fontSize = 11.5.sp,
+                        maxLines = 1,
+                        softWrap = false,
                         color = subtextColor
                     )
                 }

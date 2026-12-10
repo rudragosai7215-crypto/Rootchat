@@ -496,7 +496,7 @@ fun QuickRepertorizationScreen(
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = "Active Repertory",
-                                    fontSize = 10.5.sp,
+                                    fontSize = 11.5.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = subtextColor
                                 )

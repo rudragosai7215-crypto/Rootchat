@@ -27,11 +27,9 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MedicalServices
-import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -92,9 +90,7 @@ fun HomeScreen(
     onOpenCase: (String) -> Unit,
     onViewAllLibrary: () -> Unit,
     onNavigateToReports: (() -> Unit)? = null,
-    onNavigateToMateriaMedica: (() -> Unit)? = null,
     onNavigateToProfile: (() -> Unit)? = null,
-    onToggleTheme: (() -> Unit)? = null,
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {

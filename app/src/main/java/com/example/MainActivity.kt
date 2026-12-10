@@ -240,9 +240,7 @@ fun MainDashboard(
                             onOpenCase = { id -> viewModel.openExistingCase(id) },
                             onViewAllLibrary = { onTabSelected(NavTab.LIBRARY) },
                             onNavigateToReports = { onTabSelected(NavTab.REPORTS) },
-                            onNavigateToMateriaMedica = { onTabSelected(NavTab.MATERIA_MEDICA) },
                             onNavigateToProfile = { onTabSelected(NavTab.PROFILE) },
-                            onToggleTheme = { viewModel.setDarkTheme(!isDark) },
                             isDark = isDark
                         )
 
@@ -272,13 +270,9 @@ fun MainDashboard(
 
                         NavTab.PROFILE -> ProfileScreen(
                             userProfile = com.example.data.UserProfile(clinicianName = clinicianName, role = clinicianRole),
-                            rubricCount = rubricCount,
-                            remedyCount = remedyCount,
                             isDark = isDark,
                             onToggleTheme = { viewModel.setDarkTheme(it) },
                             onUpdateProfile = { name, role -> viewModel.updateCurrentProfile(name, role) },
-                            onImportRepertory = { viewModel.triggerRepertoryImport() },
-                            importProgress = importProgress,
                             onLogout = { viewModel.logout() }
                         )
                     }
