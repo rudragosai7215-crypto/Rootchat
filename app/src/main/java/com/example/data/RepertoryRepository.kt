@@ -14,19 +14,21 @@ class RepertoryRepository(
     val remedyCount: Flow<Int> = remedyDao.getRemedyCount()
 
     suspend fun getChapters(repertoryType: String = REPERTORY_ORIGINAL_KENT): List<String> = withContext(Dispatchers.IO) {
-        val all = rubricDao.getAllChapters()
-        if (repertoryType == REPERTORY_ORIGINAL_KENT) {
-            all.filter { ORIGINAL_KENT_CHAPTERS.contains(it.uppercase().trim()) }
-        } else {
-            all
+        val src = sourceForRepertoryType(repertoryType)
+        when {
+            repertoryType == REPERTORY_ORIGINAL_KENT ->
+                rubricDao.getChaptersBySource("Kent").filter { ORIGINAL_KENT_CHAPTERS.contains(it.uppercase().trim()) }
+            src != null -> rubricDao.getChaptersBySource(src)
+            else -> rubricDao.getAllChapters()
         }
     }
 
     suspend fun getRubricCountForType(repertoryType: String = REPERTORY_ORIGINAL_KENT): Int = withContext(Dispatchers.IO) {
-        if (repertoryType == REPERTORY_ORIGINAL_KENT) {
-            rubricDao.getRubricCountInChapters(ORIGINAL_KENT_CHAPTERS)
-        } else {
-            rubricDao.getRubricCountSync()
+        val src = sourceForRepertoryType(repertoryType)
+        when {
+            repertoryType == REPERTORY_ORIGINAL_KENT -> rubricDao.getRubricCountInChapters(ORIGINAL_KENT_CHAPTERS)
+            src != null -> rubricDao.getRubricCountBySource(src)
+            else -> rubricDao.getRubricCountSync()
         }
     }
 
@@ -35,7 +37,8 @@ class RepertoryRepository(
         if (q.isBlank()) return emptyList()
 
         return withContext(Dispatchers.IO) {
-            val rawResults = searchRubricsRaw(q)
+            val src = sourceForRepertoryType(repertoryType)
+            val rawResults = searchRubricsRaw(q, src)
             if (repertoryType == REPERTORY_ORIGINAL_KENT) {
                 rawResults.filter { ORIGINAL_KENT_CHAPTERS.contains(it.chapter.uppercase().trim()) }
             } else {
@@ -44,7 +47,7 @@ class RepertoryRepository(
         }
     }
 
-    private suspend fun searchRubricsRaw(query: String): List<RubricEntity> {
+    private suspend fun searchRubricsRaw(query: String, sourceFilter: String? = null): List<RubricEntity> {
         val q = query.trim()
         if (q.isBlank()) return emptyList()
 
@@ -59,31 +62,39 @@ class RepertoryRepository(
 
             val candidates = LinkedHashMap<Long, RubricEntity>()
 
-            // 0. Instant FTS4 Full-Text Index Search (< 3ms across 74k+ rubrics)
-            queryFtsRubrics(tokens, limit = 150).forEach { candidates[it.id] = it }
+            fun addFiltered(list: List<RubricEntity>) {
+                for (item in list) {
+                    if (sourceFilter == null || (item.source ?: "Kent").equals(sourceFilter, ignoreCase = true)) {
+                        candidates[item.id] = item
+                    }
+                }
+            }
+
+            // 0. Instant FTS4 Full-Text Index Search (< 3ms across 149k+ rubrics)
+            addFiltered(queryFtsRubrics(tokens, limit = 150, sourceFilter = sourceFilter))
 
             // 1. Direct exact/prefix fast supplements + LIKE fallback when FTS hits are sparse
             if (candidates.size < 12) {
-                rubricDao.searchRubrics(q, limit = 120).forEach { candidates[it.id] = it }
-                rubricDao.searchRubricsPrefix(q, limit = 120).forEach { candidates[it.id] = it }
+                addFiltered(rubricDao.searchRubrics(q, limit = 140))
+                addFiltered(rubricDao.searchRubricsPrefix(q, limit = 140))
                 if (cleanedQuery != q.lowercase()) {
-                    rubricDao.searchRubrics(cleanedQuery, limit = 120).forEach { candidates[it.id] = it }
-                    rubricDao.searchRubricsPrefix(cleanedQuery, limit = 120).forEach { candidates[it.id] = it }
+                    addFiltered(rubricDao.searchRubrics(cleanedQuery, limit = 140))
+                    addFiltered(rubricDao.searchRubricsPrefix(cleanedQuery, limit = 140))
                 }
 
                 if (tokens.size >= 3) {
-                    rubricDao.searchRubricsTriple(tokens[0], tokens[1], tokens[2], limit = 80).forEach { candidates[it.id] = it }
+                    addFiltered(rubricDao.searchRubricsTriple(tokens[0], tokens[1], tokens[2], limit = 80))
                 }
                 if (tokens.size >= 2) {
-                    rubricDao.searchRubricsMulti(tokens[0], tokens[1], limit = 80).forEach { candidates[it.id] = it }
+                    addFiltered(rubricDao.searchRubricsMulti(tokens[0], tokens[1], limit = 80))
                 }
 
                 // 2. Individual token searches (OR FTS for multi-word clinical phrases)
                 for (tok in tokens.take(4)) {
                     if (tok.length >= 3) {
-                        queryFtsRubrics(listOf(tok), limit = 60).forEach { candidates[it.id] = it }
+                        addFiltered(queryFtsRubrics(listOf(tok), limit = 80, sourceFilter = sourceFilter))
                         if (candidates.size < 12) {
-                            rubricDao.searchRubrics(tok, limit = 60).forEach { candidates[it.id] = it }
+                            addFiltered(rubricDao.searchRubrics(tok, limit = 80))
                         }
                     }
                 }
@@ -98,9 +109,9 @@ class RepertoryRepository(
             }
             if (expandedSynonyms.isNotEmpty() && candidates.size < 25) {
                 val cleanSyns = expandedSynonyms.distinct().take(4)
-                queryFtsRubrics(cleanSyns.take(2), limit = 40).forEach { candidates[it.id] = it }
+                addFiltered(queryFtsRubrics(cleanSyns.take(2), limit = 60, sourceFilter = sourceFilter))
                 for (syn in cleanSyns) {
-                    queryFtsRubrics(listOf(syn), limit = 30).forEach { candidates[it.id] = it }
+                    addFiltered(queryFtsRubrics(listOf(syn), limit = 40, sourceFilter = sourceFilter))
                 }
             }
 
@@ -109,10 +120,10 @@ class RepertoryRepository(
                 for (tok in tokens) {
                     if (tok.length >= 4) {
                         val prefix = tok.take(4)
-                        rubricDao.searchRubricsByPattern("%$prefix%", limit = 30).forEach { candidates[it.id] = it }
+                        addFiltered(rubricDao.searchRubricsByPattern("%$prefix%", limit = 40))
                         if (tok.length >= 6) {
                             val prefix5 = tok.take(5)
-                            rubricDao.searchRubricsByPattern("%$prefix5%", limit = 30).forEach { candidates[it.id] = it }
+                            addFiltered(rubricDao.searchRubricsByPattern("%$prefix5%", limit = 40))
                         }
                     }
                 }
@@ -239,17 +250,30 @@ class RepertoryRepository(
         }
     }
 
-    private suspend fun queryFtsRubrics(tokens: List<String>, limit: Int): List<RubricEntity> {
-        val ftsExpr = buildFtsMatchExpression(tokens) ?: return emptyList()
+    private suspend fun queryFtsRubrics(tokens: List<String>, limit: Int, sourceFilter: String? = null): List<RubricEntity> {
+        val baseExpr = buildFtsMatchExpression(tokens) ?: return emptyList()
+        val ftsExpr = if (sourceFilter != null) "$baseExpr source:$sourceFilter" else baseExpr
         return try {
-            val sql = """
-                SELECT r.* FROM kent_rubrics r
-                JOIN kent_rubrics_fts f ON r.id = f.docid
-                WHERE kent_rubrics_fts MATCH ?
-                ORDER BY LENGTH(r.rubricText) ASC
-                LIMIT ?
-            """.trimIndent()
-            rubricDao.searchRubricsFtsRaw(SimpleSQLiteQuery(sql, arrayOf(ftsExpr, limit)))
+            if (sourceFilter != null) {
+                val sql = """
+                    SELECT r.* FROM kent_rubrics r
+                    JOIN kent_rubrics_fts f ON r.id = f.docid
+                    WHERE kent_rubrics_fts MATCH ?
+                    AND +r.source = ? COLLATE NOCASE
+                    ORDER BY LENGTH(r.rubricText) ASC
+                    LIMIT ?
+                """.trimIndent()
+                rubricDao.searchRubricsFtsRaw(SimpleSQLiteQuery(sql, arrayOf(ftsExpr, sourceFilter, limit)))
+            } else {
+                val sql = """
+                    SELECT r.* FROM kent_rubrics r
+                    JOIN kent_rubrics_fts f ON r.id = f.docid
+                    WHERE kent_rubrics_fts MATCH ?
+                    ORDER BY LENGTH(r.rubricText) ASC
+                    LIMIT ?
+                """.trimIndent()
+                rubricDao.searchRubricsFtsRaw(SimpleSQLiteQuery(sql, arrayOf(ftsExpr, limit)))
+            }
         } catch (_: Exception) {
             emptyList()
         }
@@ -264,7 +288,7 @@ class RepertoryRepository(
                 SELECT r.* FROM kent_rubrics r
                 JOIN kent_rubrics_fts f ON r.id = f.docid
                 WHERE kent_rubrics_fts MATCH ?
-                AND r.chapter IN ($placeholders)
+                AND +r.chapter IN ($placeholders)
                 ORDER BY LENGTH(r.rubricText) ASC
                 LIMIT ?
             """.trimIndent()
@@ -424,26 +448,45 @@ class RepertoryRepository(
         rubricDao.getAllChapters()
     }
 
-    suspend fun getRubricsByChapter(chapter: String, limit: Int = 100, offset: Int = 0): List<RubricEntity> = withContext(Dispatchers.IO) {
-        rubricDao.getRubricsByChapter(chapter, limit, offset)
+    suspend fun getRubricsByChapter(chapter: String, limit: Int = 100, offset: Int = 0, repertoryType: String = REPERTORY_ALL_BOOKS): List<RubricEntity> = withContext(Dispatchers.IO) {
+        val src = sourceForRepertoryType(repertoryType)
+        if (src != null) {
+            rubricDao.getRubricsByChapterAndSource(chapter, src, limit, offset)
+        } else {
+            rubricDao.getRubricsByChapter(chapter, limit, offset)
+        }
     }
 
     suspend fun getRubricsInChaptersPaged(
         chapters: List<String>,
         query: String,
         limit: Int = 100,
-        offset: Int = 0
+        offset: Int = 0,
+        repertoryType: String = REPERTORY_ALL_BOOKS
     ): Pair<List<RubricEntity>, Int> = withContext(Dispatchers.IO) {
         if (chapters.isEmpty()) return@withContext Pair(emptyList(), 0)
         val q = query.trim()
-        if (q.isBlank()) {
-            val total = rubricDao.getRubricCountInChapters(chapters)
-            val list = rubricDao.getRubricsByChapters(chapters, limit, offset)
-            Pair(list, total)
+        val src = sourceForRepertoryType(repertoryType)
+        if (src != null) {
+            if (q.isBlank()) {
+                val total = rubricDao.getRubricCountInChaptersAndSource(chapters, src)
+                val list = rubricDao.getRubricsByChaptersAndSource(chapters, src, limit, offset)
+                Pair(list, total)
+            } else {
+                val total = rubricDao.getSearchRubricCountInChaptersAndSource(chapters, src, q)
+                val list = rubricDao.searchRubricsInChaptersAndSource(chapters, src, q, limit, offset)
+                Pair(list, total)
+            }
         } else {
-            val total = rubricDao.getSearchRubricCountInChapters(chapters, q)
-            val list = rubricDao.searchRubricsInChapters(chapters, q, limit, offset)
-            Pair(list, total)
+            if (q.isBlank()) {
+                val total = rubricDao.getRubricCountInChapters(chapters)
+                val list = rubricDao.getRubricsByChapters(chapters, limit, offset)
+                Pair(list, total)
+            } else {
+                val total = rubricDao.getSearchRubricCountInChapters(chapters, q)
+                val list = rubricDao.searchRubricsInChapters(chapters, q, limit, offset)
+                Pair(list, total)
+            }
         }
     }
 
@@ -659,9 +702,44 @@ class RepertoryRepository(
     companion object {
         const val REPERTORY_ORIGINAL_KENT = "ORIGINAL_KENT"
         const val REPERTORY_EXTENDED_KENT = "EXTENDED_KENT"
+        const val REPERTORY_BOERICKE = "BOERICKE_CLINICAL"
+        const val REPERTORY_BOGER = "BOGER_BBCR"
+        const val REPERTORY_ROBERTS = "ROBERTS_SENSATIONS"
+        const val REPERTORY_NASH = "NASH_REGIONAL"
+        const val REPERTORY_ALL_BOOKS = "ALL_REPERTORIES"
 
         const val ORIGINAL_KENT_RUBRIC_COUNT = 73322
         const val EXTENDED_KENT_RUBRIC_COUNT = 74667
+
+        data class RepertoryOption(
+            val key: String,
+            val shortLabel: String,
+            val title: String,
+            val subtitle: String
+        )
+
+        val ALL_REPERTORY_OPTIONS = listOf(
+            RepertoryOption(REPERTORY_ORIGINAL_KENT, "Kent Classic", "Kent Repertory (Publicum Classic)", "37 classical Kent chapters · 1–3 graded"),
+            RepertoryOption(REPERTORY_EXTENDED_KENT, "Kent Extended", "Kent + Clinical Extensions", "40 chapters incl. Clinical, Blood & Heart"),
+            RepertoryOption(REPERTORY_BOERICKE, "Boericke", "Boericke's Clinical Repertory", "Pocket Manual clinical & disease headings"),
+            RepertoryOption(REPERTORY_BOGER, "Boger BBCR", "Boger Boenninghausen (BBCR)", "True 4-grade (1–4) modalities & generals"),
+            RepertoryOption(REPERTORY_ROBERTS, "Roberts", "Roberts' Sensations As If", "44,000+ subjective 'as if' sensations"),
+            RepertoryOption(REPERTORY_NASH, "Nash", "Nash's Regional Leaders", "Concise region-wise keynote comparisons"),
+            RepertoryOption(REPERTORY_ALL_BOOKS, "All Books", "All 5 Repertories Combined", "Search across 149,600+ verified rubrics")
+        )
+
+        fun sourceForRepertoryType(repertoryType: String): String? = when (repertoryType) {
+            REPERTORY_ORIGINAL_KENT, REPERTORY_EXTENDED_KENT -> "Kent"
+            REPERTORY_BOERICKE -> "Boericke"
+            REPERTORY_BOGER -> "Boger"
+            REPERTORY_ROBERTS -> "Roberts"
+            REPERTORY_NASH -> "Nash"
+            else -> null
+        }
+
+        fun repertoryDisplayTitle(repertoryType: String): String =
+            ALL_REPERTORY_OPTIONS.firstOrNull { it.key == repertoryType }?.title
+                ?: "Homoeopathic Repertory"
 
         val ORIGINAL_KENT_CHAPTERS: List<String> = listOf(
             "MIND", "VERTIGO", "HEAD", "EYE", "VISION", "EAR", "HEARING", "NOSE",

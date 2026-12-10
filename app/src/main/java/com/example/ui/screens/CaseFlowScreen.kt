@@ -1,6 +1,7 @@
 package com.example.ui.screens
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -275,6 +276,18 @@ fun CaseFlowScreen(
         delay(300)
         isAutosaving = false
         saveStatusText = "Autosaved"
+    }
+
+    // Intercept Android System Back so clinicians never lose work or exit the app accidentally
+    BackHandler {
+        if (currentStep > 0) {
+            val updated = updateCaseWithRubrics()
+            onSaveCase(updated)
+            currentStep--
+        } else {
+            val updated = updateCaseWithRubrics()
+            onCancel(updated)
+        }
     }
 
     GlassBackgroundScaffold(isDark = isDark) {

@@ -8,7 +8,8 @@ import androidx.room.PrimaryKey
     tableName = "materia_medica",
     indices = [
         Index(value = ["remedyAbbreviation"]),
-        Index(value = ["section"])
+        Index(value = ["section"]),
+        Index(value = ["bookSource"])
     ]
 )
 data class MateriaMedicaEntity(
@@ -16,7 +17,8 @@ data class MateriaMedicaEntity(
     val remedyAbbreviation: String,
     val remedyFullName: String,
     val section: String,
-    val symptomText: String
+    val symptomText: String,
+    val bookSource: String = "Boericke"
 )
 
 data class MateriaMedicaRemedySummary(

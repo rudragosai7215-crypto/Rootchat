@@ -106,6 +106,7 @@ fun MateriaMedicaBrowserScreen(
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
     var searchMode by remember { mutableIntStateOf(0) } // 0 = By Remedy, 1 = By Symptom
+    var selectedBook by remember { mutableStateOf(MateriaMedicaRepository.BOOK_ALL) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedLetter by remember { mutableStateOf<Char?>(null) }
     var symptomResults by remember { mutableStateOf<List<MateriaMedicaEntity>>(emptyList()) }
@@ -113,15 +114,15 @@ fun MateriaMedicaBrowserScreen(
     var viewingRemedyAbbrev by remember { mutableStateOf<String?>(null) }
     var viewingRemedyName by remember { mutableStateOf<String?>(null) }
 
-    val allSummaries by materiaMedicaRepository.getAllRemediesSummary().collectAsState(initial = emptyList())
+    val allSummaries by materiaMedicaRepository.getAllRemediesSummary(selectedBook).collectAsState(initial = emptyList())
     val totalSections by materiaMedicaRepository.getTotalSectionCount().collectAsState(initial = 0)
     val distinctRemedies by materiaMedicaRepository.getDistinctRemedyCount().collectAsState(initial = 0)
 
-    LaunchedEffect(searchMode, searchQuery) {
+    LaunchedEffect(searchMode, searchQuery, selectedBook) {
         if (searchMode == 1 && searchQuery.trim().length >= 3) {
             isSearchingSymptoms = true
             delay(200)
-            symptomResults = materiaMedicaRepository.searchSymptomText(searchQuery)
+            symptomResults = materiaMedicaRepository.searchSymptomText(searchQuery, selectedBook)
             isSearchingSymptoms = false
         } else {
             symptomResults = emptyList()
@@ -159,7 +160,11 @@ fun MateriaMedicaBrowserScreen(
         ) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
-                    text = "Boericke (1906)",
+                    text = if (selectedBook == MateriaMedicaRepository.BOOK_ALL) {
+                        "5 Classical Materia Medicas"
+                    } else {
+                        selectedBook
+                    },
                     fontSize = 12.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = accentTerracotta
@@ -178,7 +183,7 @@ fun MateriaMedicaBrowserScreen(
                     text = if (distinctRemedies > 0) {
                         "$distinctRemedies remedies · $totalSections sections"
                     } else {
-                        "Pocket Manual of Homoeopathic Materia Medica"
+                        "Boericke · Allen · Clarke · Boger · Kent"
                     },
                     fontSize = 12.sp,
                     color = subtextColor,
@@ -250,6 +255,42 @@ fun MateriaMedicaBrowserScreen(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+
+        // Classical Book Filter Chips
+        LazyRow(
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            contentPadding = PaddingValues(horizontal = 2.dp)
+        ) {
+            val bookOptions = listOf(
+                MateriaMedicaRepository.BOOK_ALL to "All Books",
+                MateriaMedicaRepository.BOOK_BOERICKE to "Boericke",
+                MateriaMedicaRepository.BOOK_ALLEN to "Allen's Keynotes",
+                MateriaMedicaRepository.BOOK_CLARKE to "Clarke Dict.",
+                MateriaMedicaRepository.BOOK_BOGER to "Boger Synoptic",
+                MateriaMedicaRepository.BOOK_KENT to "Kent Lectures"
+            )
+            items(bookOptions) { (bookKey, label) ->
+                val isSel = selectedBook == bookKey
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(0.8.dp, if (isSel) accentTerracotta else tableBorderColor, RoundedCornerShape(8.dp))
+                        .clickable { selectedBook = bookKey },
+                    color = if (isSel) accentTerracotta else pillBg
+                ) {
+                    Text(
+                        text = label,
+                        fontSize = 11.5.sp,
+                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (isSel) Color.White else textColor,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        maxLines = 1
+                    )
+                }
+            }
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         // Search Mode Switcher (By Remedy | By Symptom Reverse Search)
         Row(
@@ -663,7 +704,7 @@ private fun SymptomMatchCard(
                         .padding(horizontal = 8.dp, vertical = 4.dp)
                 ) {
                     Text(
-                        text = entity.section,
+                        text = "${entity.bookSource} · ${entity.section}",
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Medium,
                         color = subtextColor,

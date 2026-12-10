@@ -178,4 +178,30 @@ class ExampleUnitTest {
         assertEquals(11, restored.followUpVisits[0].kentObservationId)
         assertEquals("Wait & Watch (Sac Lac)", restored.followUpVisits[0].secondPrescriptionAction)
     }
+
+    @Test
+    fun testMultiBookRepertoryMateriaAndDurationOfAction() {
+        assertEquals(7, RepertoryRepository.ALL_REPERTORY_OPTIONS.size)
+        assertEquals("Boericke", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_BOERICKE))
+        assertEquals("Boger", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_BOGER))
+        assertEquals("Roberts", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_ROBERTS))
+        assertEquals("Nash", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_NASH))
+        assertEquals(null, RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_ALL_BOOKS))
+        assertTrue(RepertoryRepository.repertoryDisplayTitle(RepertoryRepository.REPERTORY_BOGER).contains("Boger"))
+
+        assertEquals(5, MateriaMedicaRepository.ALL_BOOKS.size)
+        assertTrue(MateriaMedicaRepository.bookDisplayTitle(MateriaMedicaRepository.BOOK_ALLEN).contains("Allen"))
+        assertTrue(MateriaMedicaRepository.bookDisplayTitle(MateriaMedicaRepository.BOOK_CLARKE).contains("Clarke"))
+        assertTrue(MateriaMedicaRepository.bookDisplayTitle(MateriaMedicaRepository.BOOK_KENT).contains("Kent"))
+
+        val aconDur = RemedyRelationshipRepository.getDurationForRemedy("Aconite")
+        val sulphDur = RemedyRelationshipRepository.getDurationForRemedy("Sulphur")
+        assertTrue(aconDur != null && aconDur.approxWeeks == 0)
+        assertTrue(sulphDur != null && sulphDur.approxWeeks == 5)
+        assertTrue(RemedyRelationshipRepository.getAllDurationProfiles().size >= 120)
+
+        val todayFmt = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault()).format(java.util.Date())
+        val caution = RemedyRelationshipRepository.checkRepetitionTimingCaution("Sulphur", todayFmt)
+        assertTrue(caution != null && caution.contains("SULPH"))
+    }
 }

@@ -1209,11 +1209,15 @@ fun RepertorizationStep(
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
     val tableBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 
-    val effectiveRubricCount = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
-        RepertoryRepository.ORIGINAL_KENT_RUBRIC_COUNT
-    } else {
-        rubricCount.coerceAtLeast(RepertoryRepository.EXTENDED_KENT_RUBRIC_COUNT)
+    var dynamicRubricCount by remember(repertoryType) { mutableIntStateOf(rubricCount) }
+    var dynamicChapterCount by remember(repertoryType) { mutableIntStateOf(37) }
+
+    LaunchedEffect(repertoryType, rubricCount) {
+        dynamicRubricCount = repertoryRepository.getRubricCountForType(repertoryType)
+        dynamicChapterCount = repertoryRepository.getChapters(repertoryType).size
     }
+
+    val effectiveRubricCount = if (dynamicRubricCount > 0) dynamicRubricCount else rubricCount
 
     // Perform live search when query changes
     LaunchedEffect(searchQuery, repertoryType) {
@@ -1257,9 +1261,10 @@ fun RepertorizationStep(
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             Icon(Icons.Default.ListAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                             Text(
-                                text = "Select Rubrics (${selectedRubrics.size})",
+                                text = "Rubrics (${selectedRubrics.size})",
                                 fontSize = 13.sp,
-                                fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium
+                                fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
                             )
                         }
                     },
@@ -1296,22 +1301,14 @@ fun RepertorizationStep(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
-                                "Homoeopathic Repertory · Original Kent (1897)"
-                            } else {
-                                "Homoeopathic Repertory · Extended Kent"
-                            },
+                            text = RepertoryRepository.repertoryDisplayTitle(repertoryType),
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 12.sp,
                             color = if (isDark) TerracottaLight else TerracottaPrimary
                         )
                         Text(
-                            text = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
-                                "$effectiveRubricCount rubrics · 37 classical chapters · $remedyCount remedies in database"
-                            } else {
-                                "$effectiveRubricCount rubrics · 40 chapters · $remedyCount remedies in database"
-                            },
+                            text = "$effectiveRubricCount rubrics · $dynamicChapterCount chapters · $remedyCount remedies",
                             fontSize = 11.sp,
                             color = subtextColor
                         )
@@ -2805,9 +2802,9 @@ private fun KentGridMatrixCard(
     val amberColor = if (isDark) Color(0xFFF09B50) else Color(0xFFC46819)
     val elimColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
 
-    val rowHeight = 60.dp
-    val headerHeight = 58.dp
-    val colWidth = 64.dp
+    val rowHeight = 68.dp
+    val headerHeight = 68.dp
+    val colWidth = 74.dp
     val horizScroll = rememberScrollState()
 
     Surface(
@@ -2932,16 +2929,21 @@ private fun KentGridMatrixCard(
                                 .padding(horizontal = 4.dp, vertical = 4.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
                                 Text(
                                     text = "#${colIdx + 1}",
                                     fontSize = 9.sp,
+                                    lineHeight = 11.sp,
                                     fontWeight = FontWeight.Bold,
                                     color = subtextColor
                                 )
                                 Text(
                                     text = rem.abbreviation.uppercase(),
-                                    fontSize = 11.sp,
+                                    fontSize = 11.5.sp,
+                                    lineHeight = 14.sp,
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isInspected || isTop1) accentTerracotta else textColor,
                                     maxLines = 1,
@@ -2950,9 +2952,11 @@ private fun KentGridMatrixCard(
                                 Text(
                                     text = "${rem.score}p · ${rem.coverage}/${selectedRubrics.size}",
                                     fontSize = 9.5.sp,
+                                    lineHeight = 12.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = subtextColor,
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
                                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = TABULAR_NUMS)
                                 )
                             }
@@ -4105,6 +4109,25 @@ fun PrescriptionStep(
                         }
                     }
 
+                    val durInfo = activeRels.durationInfo
+                    if (durInfo != null) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(0.8.dp, accentSage.copy(alpha = 0.45f), RoundedCornerShape(8.dp)),
+                            color = accentSage.copy(alpha = 0.08f)
+                        ) {
+                            Text(
+                                text = "Duration of Action (Gibson-Miller): ${durInfo.durationLabel} · ${durInfo.actionCategory}",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = textColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
+                            )
+                        }
+                    }
+
                     val onChipClick: (String) -> Unit = { abbr ->
                         if (materiaMedicaRepository != null) {
                             viewingRelationshipRemedy = abbr
@@ -4221,6 +4244,15 @@ fun FollowUpStep(
     val previousRemedy = remember(formData.followUpVisits, formData.prescribedRemedy) {
         formData.followUpVisits.lastOrNull { it.remedy.isNotBlank() }?.remedy
             ?: formData.prescribedRemedy
+    }
+    val previousVisitDate = remember(formData.followUpVisits) {
+        formData.followUpVisits.lastOrNull { it.date.isNotBlank() }?.date
+    }
+    val repetitionTimingCaution = remember(previousRemedy, previousVisitDate, draftRemedy) {
+        val target = draftRemedy.ifBlank { previousRemedy }
+        if (target.isNotBlank() && target.equals(previousRemedy, ignoreCase = true)) {
+            RemedyRelationshipRepository.checkRepetitionTimingCaution(previousRemedy, previousVisitDate)
+        } else null
     }
     val draftInimicalAlert = remember(draftRemedy, previousRemedy) {
         if (draftRemedy.isNotBlank() && previousRemedy.isNotBlank()) {
@@ -4339,6 +4371,25 @@ fun FollowUpStep(
                             imageVector = if (showKentPicker) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
                             contentDescription = null,
                             tint = subtextColor
+                        )
+                    }
+                }
+
+                if (repetitionTimingCaution != null) {
+                    val amberColor = if (isDark) Color(0xFFFFB74D) else Color(0xFFB76E00)
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(8.dp))
+                            .border(0.8.dp, amberColor.copy(alpha = 0.6f), RoundedCornerShape(8.dp)),
+                        color = amberColor.copy(alpha = 0.1f)
+                    ) {
+                        Text(
+                            text = "Duration Caution: $repetitionTimingCaution",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = amberColor,
+                            modifier = Modifier.padding(10.dp)
                         )
                     }
                 }

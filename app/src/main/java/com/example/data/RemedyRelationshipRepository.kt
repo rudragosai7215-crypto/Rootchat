@@ -3,6 +3,13 @@ package com.example.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+data class RemedyDurationInfo(
+    val abbreviation: String,
+    val approxWeeks: Int, // 0 = Acute / Short-acting (< 7 days)
+    val durationLabel: String,
+    val actionCategory: String // "Acute / Short (<1 wk)", "Moderate (1-3 wks)", "Deep Constitutional (4-6+ wks)"
+)
+
 data class RemedyRelationshipSet(
     val remedyAbbreviation: String,
     val complementary: List<String> = emptyList(),
@@ -10,10 +17,11 @@ data class RemedyRelationshipSet(
     val antidotes: List<String> = emptyList(),
     val inimical: List<String> = emptyList(),
     val compare: List<String> = emptyList(),
+    val durationInfo: RemedyDurationInfo? = null,
     val sourceLabel: String = "Classical & Boericke"
 ) {
     val isEmpty: Boolean
-        get() = complementary.isEmpty() && followsWell.isEmpty() && antidotes.isEmpty() && inimical.isEmpty() && compare.isEmpty()
+        get() = complementary.isEmpty() && followsWell.isEmpty() && antidotes.isEmpty() && inimical.isEmpty() && compare.isEmpty() && durationInfo == null
 }
 
 /**
@@ -117,6 +125,87 @@ object RemedyRelationshipRepository {
         "TUB" to RemedyRelationshipSet("TUB", complementary = listOf("CALC", "CALC-P", "PSOR"), followsWell = listOf("CALC", "HYDR", "KALI-S", "PHOS", "PULS", "SEP", "SIL", "SULPH"), antidotes = listOf("BELL", "SULPH"), compare = listOf("BAC", "CALC-P", "PHOS", "PSOR"))
     )
 
+    // Classical Gibson-Miller & C.M. Boger (Synoptic Key) approximate minimum duration of action (weeks; 0 = acute < 1 week)
+    private val durationWeeksMap: Map<String, Int> = mapOf(
+        "ACON" to 0, "AGAR" to 3, "AGN" to 1, "ALUM" to 4, "AMBR" to 4, "AM-C" to 4, "AM-M" to 2,
+        "ANAC" to 3, "ANG" to 2, "ANT-C" to 5, "ANT-T" to 2, "ARG-M" to 2, "ARN" to 2, "ARS" to 4,
+        "ASAF" to 4, "ASAR" to 1, "AUR" to 4, "BAR-C" to 5, "BELL" to 3, "BISM" to 3, "BOR" to 2,
+        "BOV" to 4, "BROM" to 2, "BRY" to 2, "CALAD" to 4, "CALC" to 5, "CAMPH" to 1, "CANN-S" to 1,
+        "CANTH" to 2, "CAPS" to 2, "CARB-AN" to 4, "CARB-V" to 4, "CAUST" to 5, "CHAM" to 1, "CHEL" to 1,
+        "CHIN" to 3, "CHIN-S" to 2, "CIC" to 4, "CINA" to 2, "CLEM" to 4, "COCC" to 2, "COFF" to 0,
+        "COLCH" to 3, "COLOC" to 4, "CON" to 3, "CROC" to 1, "CROT-H" to 3, "CUPR" to 3, "CYCL" to 2,
+        "DIG" to 3, "DROS" to 2, "DULC" to 4, "EUPHR" to 2, "EUPH" to 4, "FERR" to 5, "FL-AC" to 3,
+        "GRAPH" to 5, "GUAI" to 3, "HELL" to 3, "HEP" to 6, "HYOS" to 1, "IGN" to 1, "IOD" to 4,
+        "IP" to 0, "KALI-C" to 6, "KALI-N" to 4, "KREOS" to 1, "LACH" to 3, "LAUR" to 0, "LED" to 4,
+        "LYC" to 5, "MAG-C" to 5, "MAG-M" to 4, "MANG" to 4, "TEUCR" to 2, "MENY" to 2, "MERC" to 2,
+        "MEZ" to 4, "MOSCH" to 0, "MUR-AC" to 3, "NAT-C" to 4, "NAT-M" to 4, "NIT-AC" to 4,
+        "NUX-M" to 1, "NUX-V" to 2, "OLND" to 3, "OP" to 0, "PAR" to 0, "PETR" to 5, "PHOS" to 5,
+        "PH-AC" to 4, "PLAT" to 4, "PLB" to 3, "PRUN" to 3, "PULS" to 1, "RAN-B" to 3, "RAN-S" to 4,
+        "RHEUM" to 0, "RHOD" to 4, "RHUS-T" to 4, "RUTA" to 1, "SABAD" to 3, "SABIN" to 4, "SAMB" to 0,
+        "SARS" to 3, "SEC" to 2, "SEL" to 4, "SENEG" to 3, "SEP" to 6, "SIL" to 6, "SPIG" to 2,
+        "SPONG" to 3, "SQUIL" to 2, "STANN" to 4, "STAPH" to 3, "STRAM" to 0, "STRONT-C" to 4,
+        "SULPH" to 5, "SUL-AC" to 3, "TARAX" to 0, "THUJ" to 3, "VALER" to 1, "VERAT" to 2,
+        "VERB" to 1, "VIOL-O" to 1, "VIOL-T" to 1, "ZINC" to 4, "PSOR" to 6, "TUB" to 6
+    )
+
+    private fun buildDurationInfo(canonAbbr: String, weeks: Int): RemedyDurationInfo {
+        val label = when (weeks) {
+            0 -> "Short / Acute (hours–3 days)"
+            1 -> "Approx. 1 week (5–10 days)"
+            2 -> "Approx. 2 weeks (10–21 days)"
+            3 -> "Approx. 3 weeks (21–30 days)"
+            4 -> "Approx. 4 weeks (30–40 days)"
+            5 -> "Approx. 5 weeks (35–50 days)"
+            else -> "Approx. $weeks+ weeks (40–60 days)"
+        }
+        val cat = when {
+            weeks == 0 -> "Acute / Short (<1 wk)"
+            weeks <= 3 -> "Moderate (1–3 wks)"
+            else -> "Deep Constitutional (4–6+ wks)"
+        }
+        return RemedyDurationInfo(
+            abbreviation = canonAbbr,
+            approxWeeks = weeks,
+            durationLabel = label,
+            actionCategory = cat
+        )
+    }
+
+    fun getDurationForRemedy(remedyAbbrOrName: String): RemedyDurationInfo? {
+        val canon = normalizeAbbr(remedyAbbrOrName)
+        if (canon.isBlank()) return null
+        val wks = durationWeeksMap[canon] ?: return null
+        return buildDurationInfo(canon, wks)
+    }
+
+    fun getAllDurationProfiles(): List<Pair<RemedyDurationInfo, RemedyRelationshipSet>> {
+        return durationWeeksMap.entries
+            .sortedBy { it.key }
+            .map { (abbr, wks) ->
+                val dur = buildDurationInfo(abbr, wks)
+                val rel = (classicalTable[abbr] ?: RemedyRelationshipSet(abbr)).copy(durationInfo = dur)
+                dur to rel
+            }
+    }
+
+    fun checkRepetitionTimingCaution(remedyAbbrOrName: String, lastDateStr: String?): String? {
+        val dur = getDurationForRemedy(remedyAbbrOrName) ?: return null
+        if (dur.approxWeeks < 4 || lastDateStr.isNullOrBlank()) return null
+        return try {
+            val fmt = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault())
+            val last = fmt.parse(lastDateStr.trim()) ?: return null
+            val daysElapsed = ((System.currentTimeMillis() - last.time) / 86_400_000L).toInt()
+            val expectedDays = dur.approxWeeks * 7
+            if (daysElapsed in 0 until expectedDays) {
+                "${dur.abbreviation} has a classical duration of ${dur.durationLabel} (only $daysElapsed day(s) elapsed since $lastDateStr). Avoid premature repetition while improvement continues."
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
+    }
+
     fun normalizeAbbr(raw: String): String {
         val cleaned = raw.trim()
             .replace(".", "")
@@ -164,7 +253,8 @@ object RemedyRelationshipRepository {
             antidotes = mergedAntidotes.take(8),
             inimical = mergedInimical.take(6),
             compare = mergedCompare.take(8),
-            sourceLabel = if (parsed.isEmpty) "Classical Table" else "Boericke & Classical"
+            durationInfo = getDurationForRemedy(canon),
+            sourceLabel = if (parsed.isEmpty) "Classical & Boger" else "Boericke, Clarke & Classical"
         )
     }
 
@@ -186,8 +276,11 @@ object RemedyRelationshipRepository {
     }
 
     fun parseBoerickeRelationships(sections: List<MateriaMedicaEntity>): RemedyRelationshipSet {
-        val relTexts = sections
-            .filter { it.section.equals("Relationship", ignoreCase = true) || it.section.equals("Antidotes", ignoreCase = true) }
+        val relTexts = sections.filter {
+            it.section.equals("Relationship", ignoreCase = true) ||
+                it.section.equals("Relations", ignoreCase = true) ||
+                it.section.equals("Antidotes", ignoreCase = true)
+        }
         if (relTexts.isEmpty()) return RemedyRelationshipSet("")
 
         val complementary = mutableListOf<String>()

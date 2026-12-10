@@ -771,7 +771,8 @@ fun RepertoryBrowseDialog(
                 chapters = targetChapters,
                 query = chapterSearchQuery,
                 limit = 80,
-                offset = 0
+                offset = 0,
+                repertoryType = repertoryType
             )
             chapterRubrics = pagedList
             totalRubricCount = total
@@ -791,7 +792,8 @@ fun RepertoryBrowseDialog(
                     chapters = targetChapters,
                     query = chapterSearchQuery,
                     limit = 80,
-                    offset = currentOffset
+                    offset = currentOffset,
+                    repertoryType = repertoryType
                 )
                 if (nextPage.isNotEmpty()) {
                     val existingIds = chapterRubrics.map { it.id }.toSet()
@@ -858,11 +860,7 @@ fun RepertoryBrowseDialog(
                                         color = textColor
                                     )
                                     Text(
-                                        text = if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT) {
-                                            "Kent's Repertory (1897 Original) · 37 Chapters"
-                                        } else {
-                                            "Kent's Repertory (Extended) · 41 Chapters"
-                                        },
+                                        text = "${RepertoryRepository.repertoryDisplayTitle(repertoryType)} · ${allDbChapters.size} Chapters",
                                         fontFamily = InterFontFamily,
                                         fontStyle = FontStyle.Italic,
                                         fontSize = 11.5.sp,
@@ -1257,7 +1255,7 @@ fun RepertoryBrowseDialog(
                                                     shape = RoundedCornerShape(4.dp)
                                                 ) {
                                                     Text(
-                                                        text = "Kent's Repertory",
+                                                        text = rub.source ?: "Kent",
                                                         fontSize = 11.sp,
                                                         color = goldAccent,
                                                         modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)

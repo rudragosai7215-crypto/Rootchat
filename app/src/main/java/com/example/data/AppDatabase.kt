@@ -16,7 +16,8 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RemedyNameEntity::class,
         CaseEntity::class,
         MateriaMedicaEntity::class,
-        ClinicianWorkspaceEntity::class
+        ClinicianWorkspaceEntity::class,
+        ReferenceSectionEntity::class
     ],
     version = 2,
     exportSchema = false
@@ -28,6 +29,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun caseDao(): CaseDao
     abstract fun materiaMedicaDao(): MateriaMedicaDao
     abstract fun workspaceDao(): WorkspaceDao
+    abstract fun referenceBookDao(): ReferenceBookDao
 
     companion object {
         private const val TAG = "AppDatabase"
@@ -65,25 +67,33 @@ abstract class AppDatabase : RoomDatabase() {
         private fun ensureRubricsFts4Index(db: SupportSQLiteDatabase) {
             try {
                 var ftsExists = false
+                var hasSourceCol = false
                 db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kent_rubrics_fts' LIMIT 1").use { c ->
                     ftsExists = c.moveToFirst()
                 }
-                if (!ftsExists) {
-                    db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS kent_rubrics_fts USING fts4(content='kent_rubrics', chapter, rubricText)")
+                if (ftsExists) {
+                    hasSourceCol = hasColumn(db, "kent_rubrics_fts", "source")
+                }
+                if (!ftsExists || !hasSourceCol) {
+                    db.execSQL("DROP TRIGGER IF EXISTS kent_rubrics_fts_ai")
+                    db.execSQL("DROP TRIGGER IF EXISTS kent_rubrics_fts_ad")
+                    db.execSQL("DROP TRIGGER IF EXISTS kent_rubrics_fts_au")
+                    db.execSQL("DROP TABLE IF EXISTS kent_rubrics_fts")
+                    db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS kent_rubrics_fts USING fts4(content='kent_rubrics', chapter, rubricText, source)")
                     db.execSQL("""
                         CREATE TRIGGER IF NOT EXISTS kent_rubrics_fts_ai AFTER INSERT ON kent_rubrics BEGIN
-                            INSERT INTO kent_rubrics_fts(docid, chapter, rubricText) VALUES (new.id, new.chapter, new.rubricText);
+                            INSERT INTO kent_rubrics_fts(docid, chapter, rubricText, source) VALUES (new.id, new.chapter, new.rubricText, COALESCE(new.source, 'Kent'));
                         END
                     """.trimIndent())
                     db.execSQL("""
                         CREATE TRIGGER IF NOT EXISTS kent_rubrics_fts_ad AFTER DELETE ON kent_rubrics BEGIN
-                            INSERT INTO kent_rubrics_fts(kent_rubrics_fts, docid, chapter, rubricText) VALUES ('delete', old.id, old.chapter, old.rubricText);
+                            INSERT INTO kent_rubrics_fts(kent_rubrics_fts, docid, chapter, rubricText, source) VALUES ('delete', old.id, old.chapter, old.rubricText, COALESCE(old.source, 'Kent'));
                         END
                     """.trimIndent())
                     db.execSQL("""
                         CREATE TRIGGER IF NOT EXISTS kent_rubrics_fts_au AFTER UPDATE ON kent_rubrics BEGIN
-                            INSERT INTO kent_rubrics_fts(kent_rubrics_fts, docid, chapter, rubricText) VALUES ('delete', old.id, old.chapter, old.rubricText);
-                            INSERT INTO kent_rubrics_fts(docid, chapter, rubricText) VALUES (new.id, new.chapter, new.rubricText);
+                            INSERT INTO kent_rubrics_fts(kent_rubrics_fts, docid, chapter, rubricText, source) VALUES ('delete', old.id, old.chapter, old.rubricText, COALESCE(old.source, 'Kent'));
+                            INSERT INTO kent_rubrics_fts(docid, chapter, rubricText, source) VALUES (new.id, new.chapter, new.rubricText, COALESCE(new.source, 'Kent'));
                         END
                     """.trimIndent())
                     db.execSQL("INSERT INTO kent_rubrics_fts(kent_rubrics_fts) VALUES('rebuild')")
@@ -115,9 +125,10 @@ abstract class AppDatabase : RoomDatabase() {
 
         fun getDatabase(context: Context): AppDatabase {
             return INSTANCE ?: synchronized(this) {
-                val dbName = "rootchart_clinical_v4.db"
+                val dbName = "rootchart_clinical_v5.db"
                 val newDbFile = context.getDatabasePath(dbName)
                 val prevDbFiles = listOf(
+                    context.getDatabasePath("rootchart_clinical_v4.db"),
                     context.getDatabasePath("rootchart_clinical_v3.db"),
                     context.getDatabasePath("rootchart_clinical_v2.db"),
                     context.getDatabasePath("rootchart_clinical.db")
@@ -137,6 +148,25 @@ abstract class AppDatabase : RoomDatabase() {
                                 // Guarantee required schema columns exist without redundant ALTER TABLE calls
                                 ensureColumn(db, "clinical_cases", "workspaceId", "TEXT NOT NULL DEFAULT 'default_workspace'")
                                 ensureColumn(db, "user_profile", "workspaceId", "TEXT NOT NULL DEFAULT 'default_workspace'")
+                                ensureColumn(db, "materia_medica", "bookSource", "TEXT NOT NULL DEFAULT 'Boericke'")
+                                ensureColumn(db, "kent_rubrics", "source", "TEXT DEFAULT 'Kent'")
+                                try {
+                                    db.execSQL("CREATE INDEX IF NOT EXISTS index_materia_medica_bookSource ON materia_medica (bookSource)")
+                                    db.execSQL("CREATE INDEX IF NOT EXISTS index_kent_rubrics_source ON kent_rubrics (source)")
+                                    db.execSQL("""
+                                        CREATE TABLE IF NOT EXISTS reference_books (
+                                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                                            bookKey TEXT NOT NULL,
+                                            bookTitle TEXT NOT NULL,
+                                            chapterOrSection TEXT NOT NULL,
+                                            sectionOrder INTEGER NOT NULL,
+                                            title TEXT NOT NULL,
+                                            contentText TEXT NOT NULL,
+                                            notesText TEXT NOT NULL DEFAULT ''
+                                        )
+                                    """.trimIndent())
+                                    db.execSQL("CREATE INDEX IF NOT EXISTS index_reference_books_bookKey ON reference_books (bookKey)")
+                                } catch (_: Exception) {}
                                 try {
                                     db.execSQL("""
                                         CREATE TABLE IF NOT EXISTS clinician_workspaces (
@@ -149,7 +179,7 @@ abstract class AppDatabase : RoomDatabase() {
                                 } catch (_: Exception) {}
 
                                 val migrationPrefs = context.getSharedPreferences("rootchart_db_prefs", Context.MODE_PRIVATE)
-                                val legacyMigrated = migrationPrefs.getBoolean("legacy_migration_v4_done", false)
+                                val legacyMigrated = migrationPrefs.getBoolean("legacy_migration_v5_done", false)
 
                                 if (!legacyMigrated) {
                                     var profileCount = 0
@@ -228,7 +258,7 @@ abstract class AppDatabase : RoomDatabase() {
                                             }
                                         }
                                     }
-                                    migrationPrefs.edit().putBoolean("legacy_migration_v4_done", true).apply()
+                                    migrationPrefs.edit().putBoolean("legacy_migration_v5_done", true).apply()
                                 }
 
                                 // Verify and ensure Materia Medica is populated

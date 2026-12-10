@@ -36,6 +36,7 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
     val caseRepository = CaseRepository(db.caseDao())
     val repertoryRepository = RepertoryRepository(db.rubricDao(), db.remedyDao())
     val materiaMedicaRepository = MateriaMedicaRepository(db.materiaMedicaDao(), db.remedyDao())
+    val referenceBookDao = db.referenceBookDao()
 
     val userProfile: StateFlow<UserProfile?> = userProfileDao.getUserProfile()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
@@ -150,6 +151,18 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
     // Quick Repertorization Scratchpad (NOT auto-saved to Cases until user explicitly clicks Save)
     private val _isQuickRepOpen = MutableStateFlow(false)
     val isQuickRepOpen: StateFlow<Boolean> = _isQuickRepOpen.asStateFlow()
+
+    // Dedicated Flash Reference Hub (Organon, Schüssler 12 Tissue Salts, Dewey, Duration Chart)
+    private val _isReferenceHubOpen = MutableStateFlow(false)
+    val isReferenceHubOpen: StateFlow<Boolean> = _isReferenceHubOpen.asStateFlow()
+
+    fun openReferenceHub() {
+        _isReferenceHubOpen.value = true
+    }
+
+    fun closeReferenceHub() {
+        _isReferenceHubOpen.value = false
+    }
 
     private val _quickRepRubrics = MutableStateFlow<List<SelectedRubric>>(emptyList())
     val quickRepRubrics: StateFlow<List<SelectedRubric>> = _quickRepRubrics.asStateFlow()

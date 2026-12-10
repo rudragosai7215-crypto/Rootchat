@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -458,35 +460,31 @@ fun QuickRepertorizationScreen(
                     .windowInsetsPadding(WindowInsets.navigationBars),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                // Repertory Switcher Strip
-                Row(
+                // Repertory Switcher Strip (All 5 Classical Repertories + Combined)
+                LazyRow(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    listOf(
-                        RepertoryRepository.REPERTORY_ORIGINAL_KENT to "Kent Repertory (Classic)",
-                        RepertoryRepository.REPERTORY_EXTENDED_KENT to "Extended Kent (All Sources)"
-                    ).forEach { (key, label) ->
-                        val active = repertoryType == key
+                    items(RepertoryRepository.ALL_REPERTORY_OPTIONS) { opt ->
+                        val active = repertoryType == opt.key
                         Surface(
                             modifier = Modifier
-                                .weight(1f)
                                 .clip(RoundedCornerShape(10.dp))
                                 .border(
                                     width = if (active) 1.2.dp else 0.8.dp,
                                     color = if (active) accentTerracotta else borderColor,
                                     shape = RoundedCornerShape(10.dp)
                                 )
-                                .clickable { onRepertoryTypeChanged(key) },
+                                .clickable { onRepertoryTypeChanged(opt.key) },
                             color = if (active) accentTerracotta.copy(alpha = 0.12f) else cardBg,
                             shape = RoundedCornerShape(10.dp)
                         ) {
                             Box(
-                                modifier = Modifier.padding(vertical = 8.dp),
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = label,
+                                    text = opt.shortLabel,
                                     fontSize = 11.5.sp,
                                     fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                     color = if (active) accentTerracotta else subtextColor,

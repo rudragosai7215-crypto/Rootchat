@@ -83,6 +83,18 @@ interface RubricDao {
     @Query("SELECT DISTINCT chapter FROM kent_rubrics ORDER BY chapter ASC")
     suspend fun getAllChapters(): List<String>
 
+    @Query("SELECT DISTINCT chapter FROM kent_rubrics WHERE source = :source COLLATE NOCASE ORDER BY chapter ASC")
+    suspend fun getChaptersBySource(source: String): List<String>
+
+    @Query("SELECT COUNT(*) FROM kent_rubrics WHERE source = :source COLLATE NOCASE")
+    suspend fun getRubricCountBySource(source: String): Int
+
+    @Query("SELECT * FROM kent_rubrics WHERE source = :source COLLATE NOCASE AND chapter = :chapter ORDER BY rubricText ASC LIMIT :limit OFFSET :offset")
+    suspend fun getRubricsByChapterAndSource(chapter: String, source: String, limit: Int = 100, offset: Int = 0): List<RubricEntity>
+
+    @Query("SELECT * FROM kent_rubrics WHERE source = :source COLLATE NOCASE AND chapter = :chapter AND rubricText LIKE '%' || :query || '%' ORDER BY rubricText ASC LIMIT :limit OFFSET :offset")
+    suspend fun searchRubricsInChapterAndSource(chapter: String, source: String, query: String, limit: Int = 100, offset: Int = 0): List<RubricEntity>
+
     @Query("SELECT * FROM kent_rubrics WHERE chapter = :chapter ORDER BY rubricText ASC LIMIT :limit OFFSET :offset")
     suspend fun getRubricsByChapter(chapter: String, limit: Int = 100, offset: Int = 0): List<RubricEntity>
 
@@ -156,8 +168,20 @@ interface RubricDao {
     @Query("SELECT COUNT(*) FROM kent_rubrics WHERE chapter IN (:chapters)")
     suspend fun getRubricCountInChapters(chapters: List<String>): Int
 
+    @Query("SELECT COUNT(*) FROM kent_rubrics WHERE source = :source COLLATE NOCASE AND chapter IN (:chapters)")
+    suspend fun getRubricCountInChaptersAndSource(chapters: List<String>, source: String): Int
+
     @Query("SELECT COUNT(*) FROM kent_rubrics WHERE chapter IN (:chapters) AND rubricText LIKE '%' || :query || '%'")
     suspend fun getSearchRubricCountInChapters(chapters: List<String>, query: String): Int
+
+    @Query("SELECT COUNT(*) FROM kent_rubrics WHERE source = :source COLLATE NOCASE AND chapter IN (:chapters) AND rubricText LIKE '%' || :query || '%'")
+    suspend fun getSearchRubricCountInChaptersAndSource(chapters: List<String>, source: String, query: String): Int
+
+    @Query("SELECT * FROM kent_rubrics WHERE source = :source COLLATE NOCASE AND chapter IN (:chapters) ORDER BY rubricText ASC LIMIT :limit OFFSET :offset")
+    suspend fun getRubricsByChaptersAndSource(chapters: List<String>, source: String, limit: Int = 180, offset: Int = 0): List<RubricEntity>
+
+    @Query("SELECT * FROM kent_rubrics WHERE source = :source COLLATE NOCASE AND chapter IN (:chapters) AND rubricText LIKE '%' || :query || '%' ORDER BY LENGTH(rubricText) ASC LIMIT :limit OFFSET :offset")
+    suspend fun searchRubricsInChaptersAndSource(chapters: List<String>, source: String, query: String, limit: Int = 180, offset: Int = 0): List<RubricEntity>
 
     @Query("SELECT * FROM kent_rubrics WHERE id = :id LIMIT 1")
     suspend fun getRubricById(id: Long): RubricEntity?
@@ -224,6 +248,24 @@ interface WorkspaceDao {
 
     @Query("DELETE FROM clinician_workspaces WHERE workspaceId = :workspaceId")
     suspend fun deleteByWorkspaceId(workspaceId: String)
+}
+
+@Dao
+interface ReferenceBookDao {
+    @Query("SELECT * FROM reference_books WHERE bookKey = :bookKey ORDER BY sectionOrder ASC")
+    suspend fun getSectionsByBook(bookKey: String): List<ReferenceSectionEntity>
+
+    @Query("""
+        SELECT * FROM reference_books 
+        WHERE bookKey = :bookKey 
+        AND (title LIKE '%' || :query || '%' OR chapterOrSection LIKE '%' || :query || '%' OR contentText LIKE '%' || :query || '%' OR notesText LIKE '%' || :query || '%')
+        ORDER BY sectionOrder ASC 
+        LIMIT :limit
+    """)
+    suspend fun searchBookSections(bookKey: String, query: String, limit: Int = 80): List<ReferenceSectionEntity>
+
+    @Query("SELECT COUNT(*) FROM reference_books")
+    suspend fun getTotalCount(): Int
 }
 
 @Dao

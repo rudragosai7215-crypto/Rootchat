@@ -4,6 +4,7 @@ import android.graphics.Color as AndroidColor
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
@@ -33,6 +34,7 @@ import com.example.ui.components.RootChartBottomBar
 import com.example.ui.components.StartCaseProtocolSheet
 import com.example.ui.screens.CaseFlowScreen
 import com.example.ui.screens.CaseLibraryScreen
+import com.example.ui.screens.ClinicalReferenceScreen
 import com.example.ui.screens.EntryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ProfileScreen
@@ -80,6 +82,7 @@ class MainActivity : ComponentActivity() {
             val importProgress by viewModel.importProgress.collectAsState()
             val currentTab by viewModel.currentTab.collectAsState()
             val isQuickRepOpen by viewModel.isQuickRepOpen.collectAsState()
+            val isReferenceHubOpen by viewModel.isReferenceHubOpen.collectAsState()
             val quickRepRubrics by viewModel.quickRepRubrics.collectAsState()
             val quickRepRepertoryType by viewModel.quickRepRepertoryType.collectAsState()
             val quickRepClinicalNote by viewModel.quickRepClinicalNote.collectAsState()
@@ -146,7 +149,17 @@ class MainActivity : ComponentActivity() {
                         },
                         onClose = { viewModel.closeQuickRepertorization() }
                     )
+                } else if (isReferenceHubOpen) {
+                    ClinicalReferenceScreen(
+                        referenceBookDao = viewModel.referenceBookDao,
+                        isDark = isDark,
+                        onClose = { viewModel.closeReferenceHub() }
+                    )
                 } else {
+                    // Android System Back on secondary Dashboard tabs returns cleanly to Home
+                    BackHandler(enabled = currentTab != NavTab.HOME) {
+                        viewModel.selectTab(NavTab.HOME)
+                    }
                     // Main Dashboard Scaffold
                     MainDashboard(
                         viewModel = viewModel,
@@ -276,6 +289,7 @@ fun MainDashboard(
                 onDismiss = { showNewCaseSheet = false },
                 onSelectQuickRepertorization = { viewModel.openQuickRepertorization() },
                 onSelectMateriaMedica = { onTabSelected(NavTab.MATERIA_MEDICA) },
+                onSelectReferenceHub = { viewModel.openReferenceHub() },
                 onSelectAcute = { viewModel.startNewCase("ACUTE") },
                 onSelectChronic = { viewModel.startNewCase("CHRONIC") },
                 quickRepRubricCount = quickRepRubricCount,

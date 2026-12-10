@@ -264,6 +264,27 @@ object ClassicalRepertoryCatalog {
         allDbChapters: List<String>,
         repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT
     ): Pair<List<BrowseChapterItem>, List<BrowseChapterItem>> {
+        if (repertoryType in setOf(
+                RepertoryRepository.REPERTORY_BOERICKE,
+                RepertoryRepository.REPERTORY_BOGER,
+                RepertoryRepository.REPERTORY_ROBERTS,
+                RepertoryRepository.REPERTORY_NASH
+            )
+        ) {
+            val directItems = allDbChapters.distinct().sorted().mapIndexed { idx, raw ->
+                val formatted = raw.lowercase().split(" ")
+                    .joinToString(" ") { w -> w.replaceFirstChar { c -> c.uppercase() } }
+                BrowseChapterItem(
+                    id = "book_${raw.lowercase().replace(" ", "_")}",
+                    orderNumber = idx + 1,
+                    title = formatted,
+                    rawChapters = listOf(raw),
+                    isClassical = true
+                )
+            }
+            return Pair(directItems, emptyList())
+        }
+
         val isOriginalKent = repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT
         val dbUpperSet = allDbChapters.map { it.uppercase().trim() }.toSet()
 

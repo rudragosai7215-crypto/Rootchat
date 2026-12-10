@@ -71,8 +71,6 @@ fun RepertorySelectionStep(
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
 
     val selectedType = formData.repertoryType.ifBlank { RepertoryRepository.REPERTORY_ORIGINAL_KENT }
-    val isOriginalSelected = selectedType == RepertoryRepository.REPERTORY_ORIGINAL_KENT
-    val isExtendedSelected = !isOriginalSelected
 
     GlassPanel(
         modifier = Modifier
@@ -82,7 +80,7 @@ fun RepertorySelectionStep(
     ) {
         Column(
             modifier = Modifier.padding(20.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp)
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Header
             Row(
@@ -105,7 +103,7 @@ fun RepertorySelectionStep(
                 }
                 Column {
                     Text(
-                        text = "Repertory specification",
+                        text = "Repertory specification · 5 classical books",
                         fontFamily = InterFontFamily,
                         fontWeight = FontWeight.SemiBold,
                         fontSize = 12.sp,
@@ -122,145 +120,86 @@ fun RepertorySelectionStep(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(2.dp))
 
-            // =========================================================================
-            // OPTION 1: ORIGINAL KENT REPERTORY
-            // =========================================================================
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(
-                        width = 1.dp,
-                        color = if (isOriginalSelected) accentColor else borderColor,
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    .clickable {
-                        onUpdateForm(formData.copy(repertoryType = RepertoryRepository.REPERTORY_ORIGINAL_KENT))
-                    }
-                    .testTag("option_original_kent"),
-                color = if (isOriginalSelected) {
-                    if (isDark) Color(0x22B5502F) else Color(0x0EB5502F)
-                } else {
-                    if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+            RepertoryRepository.ALL_REPERTORY_OPTIONS.forEach { opt ->
+                val isSelected = selectedType == opt.key
+                val itemTag = when (opt.key) {
+                    RepertoryRepository.REPERTORY_ORIGINAL_KENT -> "option_original_kent"
+                    RepertoryRepository.REPERTORY_EXTENDED_KENT -> "option_extended_kent"
+                    else -> "option_${opt.key.lowercase()}"
                 }
-            ) {
-                Row(
+                Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        RadioButton(
-                            selected = isOriginalSelected,
-                            onClick = {
-                                onUpdateForm(formData.copy(repertoryType = RepertoryRepository.REPERTORY_ORIGINAL_KENT))
-                            },
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = accentColor,
-                                unselectedColor = subtextColor
-                            ),
-                            modifier = Modifier.size(20.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .border(
+                            width = 1.dp,
+                            color = if (isSelected) accentColor else borderColor,
+                            shape = RoundedCornerShape(12.dp)
                         )
-                        Text(
-                            text = "Original Kent Repertory",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            color = textColor
-                        )
-                    }
-
-                    if (isOriginalSelected) {
-                        Surface(
-                            color = accentColor.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Text(
-                                text = "Selected",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = accentColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
+                        .clickable {
+                            onUpdateForm(formData.copy(repertoryType = opt.key))
                         }
+                        .testTag(itemTag),
+                    color = if (isSelected) {
+                        if (isDark) Color(0x22B5502F) else Color(0x0EB5502F)
+                    } else {
+                        if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
                     }
-                }
-            }
-
-            // =========================================================================
-            // OPTION 2: EXTENDED KENT REPERTORY
-            // =========================================================================
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(
-                        width = 1.dp,
-                        color = if (isExtendedSelected) accentColor else borderColor,
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    .clickable {
-                        onUpdateForm(formData.copy(repertoryType = RepertoryRepository.REPERTORY_EXTENDED_KENT))
-                    }
-                    .testTag("option_extended_kent"),
-                color = if (isExtendedSelected) {
-                    if (isDark) Color(0x22B5502F) else Color(0x0EB5502F)
-                } else {
-                    if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
-                }
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 16.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.weight(1f)
+                        horizontalArrangement = Arrangement.SpaceBetween
                     ) {
-                        RadioButton(
-                            selected = isExtendedSelected,
-                            onClick = {
-                                onUpdateForm(formData.copy(repertoryType = RepertoryRepository.REPERTORY_EXTENDED_KENT))
-                            },
-                            colors = RadioButtonDefaults.colors(
-                                selectedColor = accentColor,
-                                unselectedColor = subtextColor
-                            ),
-                            modifier = Modifier.size(20.dp)
-                        )
-                        Text(
-                            text = "Extended Kent Repertory",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            color = textColor
-                        )
-                    }
-
-                    if (isExtendedSelected) {
-                        Surface(
-                            color = accentColor.copy(alpha = 0.15f),
-                            shape = RoundedCornerShape(6.dp)
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                            modifier = Modifier.weight(1f)
                         ) {
-                            Text(
-                                text = "Selected",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = accentColor,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                            RadioButton(
+                                selected = isSelected,
+                                onClick = {
+                                    onUpdateForm(formData.copy(repertoryType = opt.key))
+                                },
+                                colors = RadioButtonDefaults.colors(
+                                    selectedColor = accentColor,
+                                    unselectedColor = subtextColor
+                                ),
+                                modifier = Modifier.size(20.dp)
                             )
+                            Column {
+                                Text(
+                                    text = opt.title,
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 14.sp,
+                                    color = textColor
+                                )
+                                Text(
+                                    text = opt.subtitle,
+                                    fontSize = 11.5.sp,
+                                    color = subtextColor
+                                )
+                            }
+                        }
+
+                        if (isSelected) {
+                            Surface(
+                                color = accentColor.copy(alpha = 0.15f),
+                                shape = RoundedCornerShape(6.dp)
+                            ) {
+                                Text(
+                                    text = "Selected",
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = accentColor,
+                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                )
+                            }
                         }
                     }
                 }

@@ -18,6 +18,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.MenuBook
@@ -62,6 +63,7 @@ fun NewCaseBottomSheet(
     onDismiss: () -> Unit,
     onSelectQuickRepertorization: () -> Unit = {},
     onSelectMateriaMedica: () -> Unit = {},
+    onSelectReferenceHub: () -> Unit = {},
     onSelectAcute: () -> Unit = {},
     onSelectChronic: () -> Unit = {},
     quickRepRubricCount: Int = 0,
@@ -126,8 +128,8 @@ fun NewCaseBottomSheet(
             // 2. Materia Medica Reference
             ProtocolCard(
                 title = "Materia Medica",
-                badge = "Boericke",
-                description = "Browse full drug pictures, guiding keynotes, modalities & clinical relationships.",
+                badge = "5 Books",
+                description = "Boericke, Allen's Keynotes, Clarke Dictionary, Boger Synoptic & Kent Lectures.",
                 accentColor = accentSage,
                 icon = Icons.Filled.MenuBook,
                 isDark = isDark,
@@ -135,6 +137,23 @@ fun NewCaseBottomSheet(
                 onClick = {
                     onDismiss()
                     onSelectMateriaMedica()
+                }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 3. Dedicated Classical Reference & Study Hub (Organon, 12 Tissue Salts, Dewey, Duration)
+            ProtocolCard(
+                title = "Organon, Tissue Salts & Dewey",
+                badge = "Study Hub",
+                description = "Organon (§1–291), Schüssler 12 Tissue Remedies, Dewey Pharmacy & Duration Chart.",
+                accentColor = accentTerracotta,
+                icon = Icons.Filled.AutoStories,
+                isDark = isDark,
+                testTag = "btn_open_reference_hub",
+                onClick = {
+                    onDismiss()
+                    onSelectReferenceHub()
                 }
             )
 

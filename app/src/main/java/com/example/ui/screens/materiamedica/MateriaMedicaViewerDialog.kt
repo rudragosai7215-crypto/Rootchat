@@ -124,6 +124,8 @@ fun MateriaMedicaViewerDialog(
     var activeInitialFullName by remember(remedyAbbreviation, initialFullName) { mutableStateOf(initialFullName) }
     var navHistory by remember(remedyAbbreviation) { mutableStateOf<List<Pair<String, String?>>>(emptyList()) }
 
+    var availableBooks by remember { mutableStateOf<List<String>>(emptyList()) }
+    var activeBook by remember { mutableStateOf(MateriaMedicaRepository.BOOK_BOERICKE) }
     var sections by remember { mutableStateOf<List<MateriaMedicaEntity>>(emptyList()) }
     var remedyDetails by remember { mutableStateOf<RemedyNameEntity?>(null) }
     var relationships by remember { mutableStateOf<RemedyRelationshipSet?>(null) }
@@ -137,17 +139,34 @@ fun MateriaMedicaViewerDialog(
         MateriaMedicaHighlightUtils.extractCaseTerms(selectedRubrics, caseEntity)
     }
 
-    // Load remedy sections & clinical relationships from repository
+    // Load available books + sections + clinical relationships from repository
     LaunchedEffect(activeAbbrev) {
         isLoading = true
         selectedSectionFilter = null
         val details = materiaMedicaRepository.getRemedyDetails(activeAbbrev)
         remedyDetails = details
 
-        val loaded = materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev)
+        val books = materiaMedicaRepository.getAvailableBooksForRemedy(activeAbbrev)
+        availableBooks = books
+        val defaultBook = books.firstOrNull() ?: MateriaMedicaRepository.BOOK_BOERICKE
+        activeBook = defaultBook
+        val loaded = if (books.isNotEmpty()) {
+            materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev, defaultBook)
+        } else {
+            materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev)
+        }
         sections = loaded
         relationships = RemedyRelationshipRepository.getRelationshipsForRemedy(activeAbbrev, materiaMedicaRepository)
         isLoading = false
+    }
+
+    LaunchedEffect(activeAbbrev, activeBook) {
+        if (availableBooks.isNotEmpty()) {
+            isLoading = true
+            selectedSectionFilter = null
+            sections = materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev, activeBook)
+            isLoading = false
+        }
     }
 
     val remedyDisplayName = remedyDetails?.fullName ?: activeInitialFullName ?: activeAbbrev.uppercase()
@@ -314,7 +333,47 @@ fun MateriaMedicaViewerDialog(
 
                 Spacer(modifier = Modifier.height(8.dp))
 
-                // Source Attribution Banner (MANDATORY REQUIREMENT)
+                // Book Switcher Tabs (Boericke / Allen / Clarke / Boger / Kent)
+                if (availableBooks.isNotEmpty()) {
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        contentPadding = PaddingValues(horizontal = 2.dp)
+                    ) {
+                        items(availableBooks) { bk ->
+                            val isSel = activeBook.equals(bk, ignoreCase = true)
+                            val label = when (bk) {
+                                MateriaMedicaRepository.BOOK_ALLEN -> "Allen's Keynotes"
+                                MateriaMedicaRepository.BOOK_CLARKE -> "Clarke Dict."
+                                MateriaMedicaRepository.BOOK_BOGER -> "Boger Synoptic"
+                                MateriaMedicaRepository.BOOK_KENT -> "Kent Lectures"
+                                else -> "Boericke"
+                            }
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .border(
+                                        0.8.dp,
+                                        if (isSel) (if (isDark) TerracottaLight else TerracottaPrimary) else tableBorderColor,
+                                        RoundedCornerShape(8.dp)
+                                    )
+                                    .clickable { activeBook = bk },
+                                color = if (isSel) (if (isDark) TerracottaLight else TerracottaPrimary) else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (isSel) Color.White else textColor,
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+                }
+
+                // Source Attribution Banner
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -334,7 +393,7 @@ fun MateriaMedicaViewerDialog(
                             modifier = Modifier.size(13.dp)
                         )
                         Text(
-                            text = "Source: Boericke's Pocket Manual of Homoeopathic Materia Medica (1906, Public Domain)",
+                            text = "Source: ${MateriaMedicaRepository.bookDisplayTitle(activeBook)}",
                             fontSize = 11.5.sp,
                             fontWeight = FontWeight.Medium,
                             color = subtextColor
@@ -613,6 +672,39 @@ fun MateriaMedicaViewerDialog(
                                                 fontSize = 11.sp,
                                                 color = subtextColor
                                             )
+                                        }
+
+                                        if (activeRels.durationInfo != null) {
+                                            Surface(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .border(
+                                                        0.8.dp,
+                                                        (if (isDark) SageGreenLight else SageGreenPrimary).copy(alpha = 0.45f),
+                                                        RoundedCornerShape(8.dp)
+                                                    ),
+                                                color = (if (isDark) SageGreenLight else SageGreenPrimary).copy(alpha = 0.1f),
+                                                shape = RoundedCornerShape(8.dp)
+                                            ) {
+                                                Column(
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = "Duration of Action (Gibson-Miller / Boger)",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = if (isDark) SageGreenLight else SageGreenPrimary
+                                                    )
+                                                    Text(
+                                                        text = "${activeRels.durationInfo.durationLabel} · ${activeRels.durationInfo.actionCategory}",
+                                                        fontSize = 12.sp,
+                                                        fontWeight = FontWeight.Medium,
+                                                        color = textColor
+                                                    )
+                                                }
+                                            }
                                         }
 
                                         fun openRelated(targetAbbr: String) {
