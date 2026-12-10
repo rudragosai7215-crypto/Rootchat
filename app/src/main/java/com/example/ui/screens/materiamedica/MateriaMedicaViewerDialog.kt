@@ -574,7 +574,7 @@ fun MateriaMedicaViewerDialog(
                                 modifier = Modifier.size(32.dp)
                             )
                             Text(
-                                text = "Loading ${MateriaMedicaRepository.bookDisplayTitle(selectedBook)}...",
+                                text = "Loading ${MateriaMedicaRepository.bookDisplayTitle(activeBook)}...",
                                 fontSize = 12.sp,
                                 color = subtextColor
                             )
@@ -611,7 +611,7 @@ fun MateriaMedicaViewerDialog(
                                 color = textColor
                             )
                             Text(
-                                text = "\"$remedyDisplayName\" ($remedyAbbreviation) is not present in ${MateriaMedicaRepository.bookDisplayTitle(selectedBook)}.",
+                                text = "\"$remedyDisplayName\" ($remedyAbbreviation) is not present in ${MateriaMedicaRepository.bookDisplayTitle(activeBook)}.",
                                 fontSize = 12.sp,
                                 color = subtextColor,
                                 lineHeight = 17.sp,
