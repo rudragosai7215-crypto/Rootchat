@@ -87,7 +87,6 @@ import com.example.data.SelectedRubric
 import com.example.data.MateriaMedicaRepository
 import com.example.ui.components.ChapterSemanticIcon
 import com.example.ui.components.CircularChapterItem
-import com.example.ui.screens.BotanicalLeafBranch
 import com.example.ui.screens.materiamedica.MateriaMedicaViewerDialog
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.ChevronRight
@@ -882,14 +881,6 @@ fun RepertoryBrowseDialog(
                                 Icon(Icons.Default.Close, contentDescription = "Close", tint = textColor, modifier = Modifier.size(18.dp))
                             }
                         }
-
-                        BotanicalLeafBranch(
-                            tint = goldAccent.copy(alpha = 0.35f),
-                            modifier = Modifier
-                                .align(Alignment.TopEnd)
-                                .padding(top = 8.dp, end = 48.dp)
-                                .size(width = 38.dp, height = 24.dp)
-                        )
                     }
                 }
 

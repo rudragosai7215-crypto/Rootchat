@@ -470,7 +470,6 @@ fun HomeScreen(
                 Text(
                     text = "\"The highest ideal of cure is rapid, gentle and permanent restoration of health.\" — Organon §2",
                     fontFamily = InterFontFamily,
-                    fontStyle = FontStyle.Italic,
                     fontSize = 11.5.sp,
                     lineHeight = 16.sp,
                     color = subtleColor,
