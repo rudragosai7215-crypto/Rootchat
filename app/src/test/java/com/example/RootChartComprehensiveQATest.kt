@@ -1015,5 +1015,23 @@ class RootChartComprehensiveQATest {
         assertEquals("Repertory type must persist as ORIGINAL_KENT",
             RepertoryRepository.REPERTORY_ORIGINAL_KENT, reloadedFormOriginal.repertoryType)
     }
+
+    @Test
+    fun testMultiBookDatabaseAndStartupLaunchesWithoutCrash() = runBlocking {
+        val mmSections = db.materiaMedicaDao().getTotalSectionCountSync()
+        val mmSummaries = db.materiaMedicaDao().getAllRemediesSummary().first()
+        val refCount = db.referenceBookDao().getTotalCount()
+        val organonSections = db.referenceBookDao().getSectionsByBook("ORGANON_6")
+        val boerickeRepHits = repertoryRepo.searchRubrics("brain", RepertoryRepository.REPERTORY_BOERICKE)
+        val bogerRepHits = repertoryRepo.searchRubrics("night", RepertoryRepository.REPERTORY_BOGER)
+        val robertsRepHits = repertoryRepo.searchRubrics("band", RepertoryRepository.REPERTORY_ROBERTS)
+        assertTrue("MM sections must exceed 20,000 (actual: $mmSections)", mmSections > 20000)
+        assertTrue("MM summaries must not be empty", mmSummaries.isNotEmpty())
+        assertTrue("Reference sections must exceed 600 (actual: $refCount)", refCount > 600)
+        assertTrue("Organon 6th must have 291 sections", organonSections.size >= 290)
+        assertTrue("Boericke Clinical Rep search must return hits", boerickeRepHits.isNotEmpty())
+        assertTrue("Boger BBCR search must return hits", bogerRepHits.isNotEmpty())
+        assertTrue("Roberts Sensations search must return hits", robertsRepHits.isNotEmpty())
+    }
 }
 

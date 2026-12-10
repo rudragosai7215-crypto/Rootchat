@@ -75,6 +75,9 @@ jobs:
           fi
           echo "Temporary debug keystore verified successfully."
 
+      - name: Run DB & Unit Tests
+        run: gradle :app:testDebugUnitTest --tests "com.example.RootChartComprehensiveQATest.testST001_ApplicationDatabaseLaunchesWithoutCrash" --tests "com.example.RootChartComprehensiveQATest.testMultiBookDatabaseAndStartupLaunchesWithoutCrash" --tests "com.example.ExampleUnitTest" --stacktrace --no-daemon
+
       - name: Build debug APK
         run: gradle :app:assembleDebug --stacktrace --no-daemon
 

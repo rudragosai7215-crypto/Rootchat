@@ -108,6 +108,27 @@ abstract class AppDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 ensureColumn(db, "clinical_cases", "workspaceId", "TEXT NOT NULL DEFAULT 'default_workspace'")
                 ensureColumn(db, "user_profile", "workspaceId", "TEXT NOT NULL DEFAULT 'default_workspace'")
+                ensureColumn(db, "materia_medica", "bookSource", "TEXT NOT NULL DEFAULT 'Boericke'")
+                ensureColumn(db, "kent_rubrics", "source", "TEXT DEFAULT 'Kent'")
+                try {
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_kent_rubrics_source ON kent_rubrics (source)")
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_materia_medica_bookSource ON materia_medica (bookSource)")
+                    db.execSQL("""
+                        CREATE TABLE IF NOT EXISTS reference_books (
+                            id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                            bookKey TEXT NOT NULL,
+                            bookTitle TEXT NOT NULL,
+                            chapterOrSection TEXT NOT NULL,
+                            sectionOrder INTEGER NOT NULL,
+                            title TEXT NOT NULL,
+                            contentText TEXT NOT NULL,
+                            notesText TEXT NOT NULL DEFAULT ''
+                        )
+                    """.trimIndent())
+                    db.execSQL("CREATE INDEX IF NOT EXISTS index_reference_books_bookKey ON reference_books (bookKey)")
+                } catch (e: Exception) {
+                    Log.w(TAG, "MIGRATION_1_2: extended tables/indexes: ${e.message}")
+                }
                 try {
                     db.execSQL("""
                         CREATE TABLE IF NOT EXISTS clinician_workspaces (

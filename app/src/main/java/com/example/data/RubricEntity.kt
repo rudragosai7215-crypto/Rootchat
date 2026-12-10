@@ -8,7 +8,8 @@ import androidx.room.PrimaryKey
     tableName = "kent_rubrics",
     indices = [
         Index(value = ["chapter"]),
-        Index(value = ["rubricText"])
+        Index(value = ["rubricText"]),
+        Index(value = ["source"])
     ]
 )
 data class RubricEntity(
