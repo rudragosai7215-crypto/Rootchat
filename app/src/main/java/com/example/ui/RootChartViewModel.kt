@@ -8,11 +8,14 @@ import androidx.lifecycle.viewModelScope
 import com.example.data.AppDatabase
 import com.example.data.CaseEntity
 import com.example.data.CaseRepository
+import com.example.data.ClinicalFormData
 import com.example.data.ClinicianWorkspaceEntity
 import com.example.data.ImportProgress
+import com.example.data.KentHierarchyHelper
 import com.example.data.MateriaMedicaRepository
 import com.example.data.RepertoryJsonImporter
 import com.example.data.RepertoryRepository
+import com.example.data.SelectedRubric
 import com.example.data.UserProfile
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -144,6 +147,22 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
     private val _activeCase = MutableStateFlow<CaseEntity?>(null)
     val activeCase: StateFlow<CaseEntity?> = _activeCase.asStateFlow()
 
+    // Quick Repertorization Scratchpad (NOT auto-saved to Cases until user explicitly clicks Save)
+    private val _isQuickRepOpen = MutableStateFlow(false)
+    val isQuickRepOpen: StateFlow<Boolean> = _isQuickRepOpen.asStateFlow()
+
+    private val _quickRepRubrics = MutableStateFlow<List<SelectedRubric>>(emptyList())
+    val quickRepRubrics: StateFlow<List<SelectedRubric>> = _quickRepRubrics.asStateFlow()
+
+    private val _quickRepRepertoryType = MutableStateFlow(RepertoryRepository.REPERTORY_ORIGINAL_KENT)
+    val quickRepRepertoryType: StateFlow<String> = _quickRepRepertoryType.asStateFlow()
+
+    private val _quickRepClinicalNote = MutableStateFlow("")
+    val quickRepClinicalNote: StateFlow<String> = _quickRepClinicalNote.asStateFlow()
+
+    private val _quickRepSortByCoverage = MutableStateFlow(false)
+    val quickRepSortByCoverage: StateFlow<Boolean> = _quickRepSortByCoverage.asStateFlow()
+
     // Import Progress
     private val _importProgress = MutableStateFlow(ImportProgress())
     val importProgress: StateFlow<ImportProgress> = _importProgress.asStateFlow()
@@ -227,7 +246,124 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
                 Log.e("RootChartVM", "Failed to clear user profile on logout", e)
             } finally {
                 _activeCase.value = null
+                _isQuickRepOpen.value = false
                 _currentTab.value = com.example.ui.components.NavTab.HOME
+            }
+        }
+    }
+
+    fun openQuickRepertorization() {
+        _isQuickRepOpen.value = true
+    }
+
+    fun closeQuickRepertorization() {
+        _isQuickRepOpen.value = false
+    }
+
+    fun clearQuickRepertorization() {
+        _quickRepRubrics.value = emptyList()
+        _quickRepClinicalNote.value = ""
+        _quickRepSortByCoverage.value = false
+    }
+
+    fun addQuickRepRubric(rubric: SelectedRubric) {
+        if (_quickRepRubrics.value.none { it.id == rubric.id }) {
+            _quickRepRubrics.value = _quickRepRubrics.value + rubric
+        }
+    }
+
+    fun removeQuickRepRubric(rubricId: Long) {
+        _quickRepRubrics.value = _quickRepRubrics.value.filterNot { it.id == rubricId }
+    }
+
+    fun updateQuickRepRubric(updated: SelectedRubric) {
+        _quickRepRubrics.value = _quickRepRubrics.value.map {
+            if (it.id == updated.id) updated else it
+        }
+    }
+
+    fun setQuickRepRepertoryType(type: String) {
+        _quickRepRepertoryType.value = type
+    }
+
+    fun setQuickRepClinicalNote(note: String) {
+        _quickRepClinicalNote.value = note
+    }
+
+    fun setQuickRepSortByCoverage(sortByCoverage: Boolean) {
+        _quickRepSortByCoverage.value = sortByCoverage
+    }
+
+    fun saveQuickRepAsCase(
+        patientName: String,
+        patientAge: String,
+        caseType: String,
+        prescribedRemedy: String,
+        onResult: ((Boolean) -> Unit)? = null
+    ) {
+        val clinicianName = userProfile.value?.clinicianName?.ifBlank { "Dr. Clinician" } ?: "Dr. Clinician"
+        val wsId = userProfile.value?.workspaceId?.takeIf { it.isNotBlank() } ?: "default_workspace"
+        val normalizedType = if (caseType.equals("CHRONIC", ignoreCase = true)) "CHRONIC" else "ACUTE"
+        val targetStep = if (normalizedType == "ACUTE") 17 else 23
+        val cleanName = patientName.trim().ifBlank { "Quick Consult" }
+        val cleanNote = _quickRepClinicalNote.value.trim()
+        val extractedAnalysis = KentHierarchyHelper.extractQuickNoteSymptoms(cleanNote)
+        val extractedEvaluations = extractedAnalysis.map { item ->
+            com.example.data.SymptomEvaluationItem(
+                symptomText = item.symptomText,
+                grade = KentHierarchyHelper.suggestedEvaluationGrade(item.type, item.frequency),
+                type = item.type,
+                frequency = item.frequency
+            )
+        }
+
+        val form = ClinicalFormData(
+            patientName = cleanName,
+            age = patientAge.trim(),
+            chiefComplaint = cleanNote,
+            symptomAnalysisList = extractedAnalysis,
+            symptomEvaluationList = extractedEvaluations,
+            totalityOfSymptoms = cleanNote,
+            repertoryType = _quickRepRepertoryType.value
+        )
+
+        val baseCase = CaseEntity(
+            id = UUID.randomUUID().toString(),
+            workspaceId = wsId,
+            caseType = normalizedType,
+            clinicianName = clinicianName,
+            dateCreated = System.currentTimeMillis(),
+            dateModified = System.currentTimeMillis(),
+            isCompleted = prescribedRemedy.isNotBlank(),
+            currentStep = targetStep,
+            patientName = cleanName,
+            patientAge = patientAge.trim(),
+            chiefComplaint = cleanNote,
+            selectedRubricsJson = RepertoryRepository.serializeSelectedRubrics(_quickRepRubrics.value),
+            prescribedRemedy = prescribedRemedy.trim()
+        )
+        val finalCase = form.toCaseEntity(baseCase).copy(
+            currentStep = targetStep,
+            selectedRubricsJson = RepertoryRepository.serializeSelectedRubrics(_quickRepRubrics.value),
+            prescribedRemedy = prescribedRemedy.trim(),
+            isCompleted = prescribedRemedy.isNotBlank()
+        )
+
+        viewModelScope.launch {
+            _isSaving.value = true
+            _saveError.value = null
+            try {
+                caseRepository.saveCase(finalCase)
+                _isSaving.value = false
+                _isQuickRepOpen.value = false
+                clearQuickRepertorization()
+                _currentTab.value = com.example.ui.components.NavTab.LIBRARY
+                onResult?.invoke(true)
+            } catch (e: Exception) {
+                Log.e("RootChartVM", "Failed to save Quick Repertorization as Case", e)
+                _saveError.value = "Failed to save case: ${e.localizedMessage ?: "Storage error"}"
+                _isSaving.value = false
+                onResult?.invoke(false)
             }
         }
     }

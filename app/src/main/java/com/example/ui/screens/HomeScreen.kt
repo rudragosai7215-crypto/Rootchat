@@ -24,6 +24,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Clear
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.Search
@@ -178,20 +179,20 @@ fun HomeScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    if (onNavigateToReports != null) {
+                    if (onNavigateToMateriaMedica != null) {
                         Surface(
                             modifier = Modifier
                                 .size(36.dp)
                                 .clip(CircleShape)
                                 .border(0.8.dp, borderColor, CircleShape)
-                                .clickable { onNavigateToReports() },
+                                .clickable { onNavigateToMateriaMedica() },
                             color = cardSurface,
                             shape = CircleShape
                         ) {
                             Box(contentAlignment = Alignment.Center) {
                                 Icon(
-                                    imageVector = Icons.Filled.Analytics,
-                                    contentDescription = "Clinical Reports",
+                                    imageVector = Icons.Filled.MenuBook,
+                                    contentDescription = "Materia Medica",
                                     tint = textColor,
                                     modifier = Modifier.size(17.dp)
                                 )

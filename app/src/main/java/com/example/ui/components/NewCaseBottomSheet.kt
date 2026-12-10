@@ -18,7 +18,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FlashOn
+import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -58,6 +60,170 @@ import com.example.ui.theme.TerracottaPrimary
 @Composable
 fun NewCaseBottomSheet(
     onDismiss: () -> Unit,
+    onSelectQuickRepertorization: () -> Unit = {},
+    onSelectMateriaMedica: () -> Unit = {},
+    onSelectAcute: () -> Unit = {},
+    onSelectChronic: () -> Unit = {},
+    quickRepRubricCount: Int = 0,
+    isDark: Boolean,
+    sheetState: SheetState = rememberModalBottomSheetState()
+) {
+    val sheetBg = if (isDark) DarkGlassSurface else LightGlassSurface
+    val textColor = if (isDark) CreamIvoryText else DarkBrownText
+    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val pillSurface = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
+    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        containerColor = sheetBg,
+        scrimColor = Color(0x66000000),
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 28.dp, top = 6.dp)
+        ) {
+            Text(
+                text = "QUICK CLINICAL TOOLS",
+                fontSize = 11.5.sp,
+                letterSpacing = 0.6.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accentTerracotta
+            )
+            Spacer(modifier = Modifier.height(2.dp))
+            Text(
+                text = "Instant Repertory & Reference",
+                fontSize = 20.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = (-0.25).sp,
+                fontFamily = InterFontFamily,
+                color = textColor
+            )
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // 1. Direct Quick Repertorization
+            ProtocolCard(
+                title = "Quick Repertorization",
+                badge = if (quickRepRubricCount > 0) "ACTIVE ($quickRepRubricCount)" else "DIRECT",
+                description = "Pick rubrics directly, run weighted Kent Grid & differential without intake steps.",
+                accentColor = accentTerracotta,
+                icon = Icons.Filled.Bolt,
+                isDark = isDark,
+                testTag = "btn_quick_repertorization",
+                onClick = {
+                    onDismiss()
+                    onSelectQuickRepertorization()
+                }
+            )
+
+            Spacer(modifier = Modifier.height(10.dp))
+
+            // 2. Materia Medica Reference
+            ProtocolCard(
+                title = "Materia Medica",
+                badge = "BOERICKE",
+                description = "Browse full drug pictures, guiding keynotes, modalities & clinical relationships.",
+                accentColor = accentSage,
+                icon = Icons.Filled.MenuBook,
+                isDark = isDark,
+                testTag = "btn_open_materia_medica",
+                onClick = {
+                    onDismiss()
+                    onSelectMateriaMedica()
+                }
+            )
+
+            Spacer(modifier = Modifier.height(14.dp))
+
+            // Compact Full-Case Strip
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Full Case:",
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = subtextColor
+                )
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(0.8.dp, borderColor, RoundedCornerShape(10.dp))
+                        .clickable {
+                            onDismiss()
+                            onSelectAcute()
+                        }
+                        .testTag("btn_start_acute_protocol"),
+                    color = pillSurface,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.FlashOn,
+                            contentDescription = null,
+                            tint = accentTerracotta,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Acute",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textColor
+                        )
+                    }
+                }
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(0.8.dp, borderColor, RoundedCornerShape(10.dp))
+                        .clickable {
+                            onDismiss()
+                            onSelectChronic()
+                        }
+                        .testTag("btn_start_chronic_protocol"),
+                    color = pillSurface,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Spa,
+                            contentDescription = null,
+                            tint = accentSage,
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Chronic",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = textColor
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun StartCaseProtocolSheet(
+    onDismiss: () -> Unit,
     onSelectAcute: () -> Unit,
     onSelectChronic: () -> Unit,
     isDark: Boolean,
@@ -65,7 +231,6 @@ fun NewCaseBottomSheet(
 ) {
     val sheetBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -81,14 +246,15 @@ fun NewCaseBottomSheet(
                 .padding(bottom = 32.dp, top = 6.dp)
         ) {
             Text(
-                text = "Initiate Clinical Protocol",
-                fontSize = 12.sp,
+                text = "CLINICAL PROFORMA",
+                fontSize = 11.5.sp,
+                letterSpacing = 0.6.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
-                text = "Select Protocol Type",
+                text = "Start New Case",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.25).sp,
@@ -97,7 +263,6 @@ fun NewCaseBottomSheet(
             )
             Spacer(modifier = Modifier.height(14.dp))
 
-            // Acute Protocol Card
             ProtocolCard(
                 title = "Acute Protocol",
                 badge = "ACUTE",
@@ -105,7 +270,7 @@ fun NewCaseBottomSheet(
                 accentColor = if (isDark) TerracottaLight else TerracottaPrimary,
                 icon = Icons.Filled.FlashOn,
                 isDark = isDark,
-                testTag = "btn_start_acute_protocol",
+                testTag = "btn_library_start_acute",
                 onClick = {
                     onDismiss()
                     onSelectAcute()
@@ -114,7 +279,6 @@ fun NewCaseBottomSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // Chronic Protocol Card
             ProtocolCard(
                 title = "Chronic Protocol",
                 badge = "CHRONIC",
@@ -122,7 +286,7 @@ fun NewCaseBottomSheet(
                 accentColor = if (isDark) SageGreenLight else SageGreenPrimary,
                 icon = Icons.Filled.Spa,
                 isDark = isDark,
-                testTag = "btn_start_chronic_protocol",
+                testTag = "btn_library_start_chronic",
                 onClick = {
                     onDismiss()
                     onSelectChronic()

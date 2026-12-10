@@ -1338,7 +1338,7 @@ fun AnalysisOfSymptomsStep(
                     OutlinedTextField(
                         value = quickNote,
                         onValueChange = { quickNote = it },
-                        placeholder = { Text("Quick note / Hinglish (e.g. dhoop me sir dard, namak pasand)", fontSize = 12.sp, color = subtextColor) },
+                        placeholder = { Text("Quick clinical note (e.g. headache in sun, desires salt, worse 2 AM)", fontSize = 12.sp, color = subtextColor) },
                         singleLine = true,
                         shape = RoundedCornerShape(10.dp),
                         colors = OutlinedTextFieldDefaults.colors(

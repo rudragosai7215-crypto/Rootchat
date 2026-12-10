@@ -722,7 +722,7 @@ fun AiSuggestedRubricsSectionA(
                                                 },
                                                 placeholder = {
                                                     Text(
-                                                        text = "Explain in English, Hindi, Gujarati, or Hinglish (e.g. sir dard dhoop se, mathe dukhava, nausea after cold drinks)...",
+                                                        text = "Clarify the symptom in plain clinical English (e.g. throbbing headache worse in sun, nausea after cold drinks)...",
                                                         fontSize = 11.sp,
                                                         color = subtextColor
                                                     )

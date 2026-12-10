@@ -27,6 +27,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MenuBook
@@ -78,6 +79,7 @@ fun MateriaMedicaBrowserScreen(
     materiaMedicaRepository: MateriaMedicaRepository,
     importProgress: ImportProgress = ImportProgress(),
     onImportRequested: ((Uri) -> Unit)? = null,
+    onOpenQuickRepertorization: (() -> Unit)? = null,
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -150,30 +152,60 @@ fun MateriaMedicaBrowserScreen(
                 )
             }
 
-            // Pre-bundled Status Badge
-            Surface(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .border(1.dp, if (isDark) Color(0x335B7E68) else Color(0x225B7E68), RoundedCornerShape(8.dp)),
-                color = if (isDark) Color(0x225B7E68) else Color(0x125B7E68)
-            ) {
-                Row(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+            // Quick Repertorization Shortcut or Offline Status Badge
+            if (onOpenQuickRepertorization != null) {
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .border(1.dp, if (isDark) TerracottaLight.copy(alpha = 0.45f) else TerracottaPrimary.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                        .clickable { onOpenQuickRepertorization() },
+                    color = if (isDark) TerracottaLight.copy(alpha = 0.14f) else TerracottaPrimary.copy(alpha = 0.10f),
+                    shape = RoundedCornerShape(10.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.MenuBook,
-                        contentDescription = null,
-                        tint = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
-                        modifier = Modifier.size(14.dp)
-                    )
-                    Text(
-                        text = "Pre-bundled & Offline",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-                    )
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Bolt,
+                            contentDescription = "Quick Repertorization",
+                            tint = if (isDark) TerracottaLight else TerracottaPrimary,
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Quick Rep",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) TerracottaLight else TerracottaPrimary
+                        )
+                    }
+                }
+            } else {
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(1.dp, if (isDark) Color(0x335B7E68) else Color(0x225B7E68), RoundedCornerShape(8.dp)),
+                    color = if (isDark) Color(0x225B7E68) else Color(0x125B7E68)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.MenuBook,
+                            contentDescription = null,
+                            tint = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Text(
+                            text = "Offline",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
+                        )
+                    }
                 }
             }
         }

@@ -42,6 +42,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -187,27 +188,61 @@ fun CaseLibraryScreen(
     ) {
         // Library Title Header
         item {
-            Column {
-                Text(
-                    text = "Clinical Records",
-                    fontSize = 12.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) TerracottaLight else TerracottaPrimary
-                )
-                Text(
-                    text = "Case Library",
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 26.sp,
-                    letterSpacing = (-0.35).sp,
-                    color = textColor
-                )
-                Text(
-                    text = "${filteredCases.size} of ${caseList.size} cases available offline",
-                    fontSize = 13.sp,
-                    color = subtextColor,
-                    modifier = Modifier.padding(top = 2.dp)
-                )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "Clinical Records",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = if (isDark) TerracottaLight else TerracottaPrimary
+                    )
+                    Text(
+                        text = "Case Library",
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 26.sp,
+                        letterSpacing = (-0.35).sp,
+                        color = textColor
+                    )
+                    Text(
+                        text = "${filteredCases.size} of ${caseList.size} cases available offline",
+                        fontSize = 13.sp,
+                        color = subtextColor,
+                        modifier = Modifier.padding(top = 2.dp)
+                    )
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(10.dp))
+                        .clickable { onNewCaseClicked() }
+                        .testTag("btn_library_new_case"),
+                    color = if (isDark) TerracottaLight else TerracottaPrimary,
+                    shape = RoundedCornerShape(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "New Case",
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = "New Case",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White
+                        )
+                    }
+                }
             }
         }
 
@@ -316,10 +351,39 @@ fun CaseLibraryScreen(
                         )
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(
-                            text = if (searchQuery.isNotEmpty()) "Try adjusting your search criteria." else "Start your first case using the '+' button below.",
+                            text = if (searchQuery.isNotEmpty()) "Try adjusting your search criteria." else "Start a new Acute or Chronic clinical case below.",
                             fontSize = 12.sp,
                             color = subtextColor
                         )
+                        if (searchQuery.isEmpty()) {
+                            Spacer(modifier = Modifier.height(14.dp))
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .clickable { onNewCaseClicked() },
+                                color = if (isDark) TerracottaLight else TerracottaPrimary,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(15.dp)
+                                    )
+                                    Text(
+                                        text = "Start New Case",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = Color.White
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }

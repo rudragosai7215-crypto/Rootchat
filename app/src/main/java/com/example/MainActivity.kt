@@ -30,11 +30,13 @@ import com.example.ui.RootChartViewModel
 import com.example.ui.components.NavTab
 import com.example.ui.components.NewCaseBottomSheet
 import com.example.ui.components.RootChartBottomBar
+import com.example.ui.components.StartCaseProtocolSheet
 import com.example.ui.screens.CaseFlowScreen
 import com.example.ui.screens.CaseLibraryScreen
 import com.example.ui.screens.EntryScreen
 import com.example.ui.screens.HomeScreen
 import com.example.ui.screens.ProfileScreen
+import com.example.ui.screens.QuickRepertorizationScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.materiamedica.MateriaMedicaBrowserScreen
 import com.example.ui.theme.GlassBackgroundScaffold
@@ -77,6 +79,11 @@ class MainActivity : ComponentActivity() {
             val knownClinicians by viewModel.knownClinicians.collectAsState()
             val importProgress by viewModel.importProgress.collectAsState()
             val currentTab by viewModel.currentTab.collectAsState()
+            val isQuickRepOpen by viewModel.isQuickRepOpen.collectAsState()
+            val quickRepRubrics by viewModel.quickRepRubrics.collectAsState()
+            val quickRepRepertoryType by viewModel.quickRepRepertoryType.collectAsState()
+            val quickRepClinicalNote by viewModel.quickRepClinicalNote.collectAsState()
+            val quickRepSortByCoverage by viewModel.quickRepSortByCoverage.collectAsState()
             val isSaving by viewModel.isSaving.collectAsState()
             val saveError by viewModel.saveError.collectAsState()
 
@@ -115,6 +122,30 @@ class MainActivity : ComponentActivity() {
                         saveError = saveError,
                         onClearSaveError = { viewModel.clearSaveError() }
                     )
+                } else if (isQuickRepOpen) {
+                    QuickRepertorizationScreen(
+                        selectedRubrics = quickRepRubrics,
+                        repertoryType = quickRepRepertoryType,
+                        clinicalNote = quickRepClinicalNote,
+                        sortByCoverage = quickRepSortByCoverage,
+                        repertoryRepository = viewModel.repertoryRepository,
+                        materiaMedicaRepository = viewModel.materiaMedicaRepository,
+                        rubricCount = rubricCount,
+                        remedyCount = remedyCount,
+                        isDark = isDark,
+                        isSaving = isSaving,
+                        onAddRubric = { viewModel.addQuickRepRubric(it) },
+                        onRemoveRubric = { viewModel.removeQuickRepRubric(it) },
+                        onUpdateRubric = { viewModel.updateQuickRepRubric(it) },
+                        onRepertoryTypeChanged = { viewModel.setQuickRepRepertoryType(it) },
+                        onClinicalNoteChanged = { viewModel.setQuickRepClinicalNote(it) },
+                        onToggleSortByCoverage = { viewModel.setQuickRepSortByCoverage(it) },
+                        onClearAll = { viewModel.clearQuickRepertorization() },
+                        onSaveAsCase = { name, age, type, remedy, onDone ->
+                            viewModel.saveQuickRepAsCase(name, age, type, remedy, onDone)
+                        },
+                        onClose = { viewModel.closeQuickRepertorization() }
+                    )
                 } else {
                     // Main Dashboard Scaffold
                     MainDashboard(
@@ -127,6 +158,7 @@ class MainActivity : ComponentActivity() {
                         caseList = caseList,
                         rubricCount = rubricCount,
                         remedyCount = remedyCount,
+                        quickRepRubricCount = quickRepRubrics.size,
                         importProgress = importProgress,
                         currentTab = currentTab,
                         onTabSelected = { viewModel.selectTab(it) },
@@ -150,12 +182,14 @@ fun MainDashboard(
     caseList: List<com.example.data.CaseEntity>,
     rubricCount: Int,
     remedyCount: Int,
+    quickRepRubricCount: Int = 0,
     importProgress: com.example.data.ImportProgress,
     currentTab: NavTab,
     onTabSelected: (NavTab) -> Unit,
     isDark: Boolean
 ) {
     var showNewCaseSheet by remember { mutableStateOf(false) }
+    var showStartCaseSheet by remember { mutableStateOf(false) }
 
     GlassBackgroundScaffold(isDark = isDark) {
         Scaffold(
@@ -202,7 +236,7 @@ fun MainDashboard(
                             onOpenCase = { id -> viewModel.openExistingCase(id) },
                             onDuplicateCase = { id -> viewModel.duplicateCase(id) },
                             onDeleteCase = { id -> viewModel.deleteCase(id) },
-                            onNewCaseClicked = { showNewCaseSheet = true },
+                            onNewCaseClicked = { showStartCaseSheet = true },
                             isDark = isDark
                         )
 
@@ -216,6 +250,7 @@ fun MainDashboard(
 
                         NavTab.MATERIA_MEDICA -> MateriaMedicaBrowserScreen(
                             materiaMedicaRepository = viewModel.materiaMedicaRepository,
+                            onOpenQuickRepertorization = { viewModel.openQuickRepertorization() },
                             isDark = isDark
                         )
 
@@ -235,10 +270,23 @@ fun MainDashboard(
             }
         }
 
-        // New Case Modal Bottom Sheet
+        // Quick Clinical Tools Sheet (from Center Flash Button)
         if (showNewCaseSheet) {
             NewCaseBottomSheet(
                 onDismiss = { showNewCaseSheet = false },
+                onSelectQuickRepertorization = { viewModel.openQuickRepertorization() },
+                onSelectMateriaMedica = { onTabSelected(NavTab.MATERIA_MEDICA) },
+                onSelectAcute = { viewModel.startNewCase("ACUTE") },
+                onSelectChronic = { viewModel.startNewCase("CHRONIC") },
+                quickRepRubricCount = quickRepRubricCount,
+                isDark = isDark
+            )
+        }
+
+        // Start New Case Protocol Sheet (from Case Library tab)
+        if (showStartCaseSheet) {
+            StartCaseProtocolSheet(
+                onDismiss = { showStartCaseSheet = false },
                 onSelectAcute = { viewModel.startNewCase("ACUTE") },
                 onSelectChronic = { viewModel.startNewCase("CHRONIC") },
                 isDark = isDark

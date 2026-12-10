@@ -16,14 +16,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.CollectionsBookmark
 import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.outlined.Analytics
 import androidx.compose.material.icons.outlined.CollectionsBookmark
 import androidx.compose.material.icons.outlined.Home
-import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -115,7 +115,7 @@ fun RootChartBottomBar(
                     onClick = { onTabSelected(NavTab.LIBRARY) }
                 )
 
-                // Integrated Classic "+" Pill (Instagram / YouTube style)
+                // Integrated Classic Flash "⚡" Pill (Quick Repertorization & Materia Medica)
                 Box(
                     modifier = Modifier.weight(1f),
                     contentAlignment = Alignment.Center
@@ -130,29 +130,29 @@ fun RootChartBottomBar(
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.Add,
-                            contentDescription = "Start New Case",
+                            imageVector = Icons.Filled.Bolt,
+                            contentDescription = "Quick Clinical Tools",
                             tint = plusTint,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(21.dp)
                         )
                     }
                 }
 
                 BottomNavItem(
-                    label = "Materia",
-                    selected = currentTab == NavTab.MATERIA_MEDICA,
-                    iconSelected = Icons.Filled.MenuBook,
-                    iconUnselected = Icons.Outlined.MenuBook,
+                    label = "Reports",
+                    selected = currentTab == NavTab.REPORTS,
+                    iconSelected = Icons.Filled.Analytics,
+                    iconUnselected = Icons.Outlined.Analytics,
                     activeColor = activeColor,
                     inactiveColor = inactiveColor,
-                    testTag = "nav_materia_medica",
+                    testTag = "nav_reports",
                     modifier = Modifier.weight(1f),
-                    onClick = { onTabSelected(NavTab.MATERIA_MEDICA) }
+                    onClick = { onTabSelected(NavTab.REPORTS) }
                 )
 
                 BottomNavItem(
                     label = "Profile",
-                    selected = currentTab == NavTab.PROFILE || currentTab == NavTab.REPORTS,
+                    selected = currentTab == NavTab.PROFILE,
                     iconSelected = Icons.Filled.Person,
                     iconUnselected = Icons.Outlined.Person,
                     activeColor = activeColor,
