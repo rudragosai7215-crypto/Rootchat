@@ -61,6 +61,25 @@ interface MateriaMedicaDao {
     """)
     suspend fun searchSymptomText(query: String, limit: Int = 100): List<MateriaMedicaEntity>
 
+    @Query("""
+        SELECT * FROM materia_medica 
+        WHERE symptomText LIKE '%' || :term1 || '%' 
+        AND symptomText LIKE '%' || :term2 || '%' 
+        ORDER BY remedyFullName ASC 
+        LIMIT :limit
+    """)
+    suspend fun searchSymptomTextTwo(term1: String, term2: String, limit: Int = 120): List<MateriaMedicaEntity>
+
+    @Query("""
+        SELECT * FROM materia_medica 
+        WHERE symptomText LIKE '%' || :term1 || '%' 
+        AND symptomText LIKE '%' || :term2 || '%' 
+        AND symptomText LIKE '%' || :term3 || '%' 
+        ORDER BY remedyFullName ASC 
+        LIMIT :limit
+    """)
+    suspend fun searchSymptomTextThree(term1: String, term2: String, term3: String, limit: Int = 120): List<MateriaMedicaEntity>
+
     @Query("SELECT COUNT(*) FROM materia_medica")
     fun getTotalSectionCount(): Flow<Int>
 

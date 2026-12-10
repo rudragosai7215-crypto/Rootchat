@@ -1368,11 +1368,12 @@ fun AnalysisOfSymptomsStep(
                         enabled = quickNote.trim().length >= 3,
                         colors = ButtonDefaults.buttonColors(containerColor = accentTerracotta),
                         shape = RoundedCornerShape(10.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp),
                         modifier = Modifier
-                            .height(50.dp)
+                            .heightIn(min = 52.dp)
                             .testTag("btn_quick_extract")
                     ) {
-                        Text("Extract", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        Text("Extract", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
                     }
                 }
 
@@ -1496,15 +1497,16 @@ fun AnalysisOfSymptomsStep(
                                                     updated[index] = item.copy(type = tp)
                                                     onUpdateForm(formData.copy(symptomAnalysisList = updated))
                                                 }
-                                                .padding(vertical = 8.dp, horizontal = 6.dp),
+                                                .padding(vertical = 10.dp, horizontal = 8.dp),
                                             contentAlignment = Alignment.Center
                                         ) {
                                             Text(
                                                 text = tp,
-                                                fontSize = 11.5.sp,
-                                                fontWeight = if (isTypeSelected) FontWeight.Bold else FontWeight.Medium,
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isTypeSelected) FontWeight.SemiBold else FontWeight.Medium,
                                                 color = if (isTypeSelected) accentTerracotta else textColor,
-                                                maxLines = 1
+                                                maxLines = 1,
+                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                             )
                                         }
                                     }

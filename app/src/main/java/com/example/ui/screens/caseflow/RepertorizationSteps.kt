@@ -670,11 +670,11 @@ fun AiSuggestedRubricsSectionA(
                                                                         }
                                                                     ) {
                                                                         Text(
-                                                                            text = "👉 ${opt.label}",
-                                                                            fontSize = 11.sp,
+                                                                            text = opt.label,
+                                                                            fontSize = 11.5.sp,
                                                                             fontWeight = FontWeight.SemiBold,
                                                                             color = accentColor,
-                                                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                                                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                                                         )
                                                                     }
                                                                 }
@@ -774,10 +774,10 @@ fun AiSuggestedRubricsSectionA(
                                                     },
                                                     enabled = currentClarification.isNotBlank() && !isReanalysing,
                                                     colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                                                    shape = RoundedCornerShape(6.dp),
-                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                    shape = RoundedCornerShape(8.dp),
+                                                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                                                     modifier = Modifier
-                                                        .height(28.dp)
+                                                        .heightIn(min = 34.dp)
                                                         .testTag("btn_reanalyse_symptom_${group.symptomIndex}")
                                                 ) {
                                                     if (isReanalysing) {
@@ -835,15 +835,11 @@ fun AiSuggestedRubricsSectionA(
                                                                     2 -> if (isDark) Color(0xFFCFD8DC) else Color(0xFF546E7A)
                                                                     else -> if (isDark) Color(0xFFEF5350) else Color(0xFFC62828) // 3rd candidate is Red
                                                                 }
-                                                                val rankPrefix = when (candidate.rank) {
-                                                                    1 -> "🥇"
-                                                                    2 -> "🥈"
-                                                                    else -> "🥉"
-                                                                }
+                                                                val rankPrefix = "#${candidate.rank}"
                                                                 Text(
-                                                                    text = "$rankPrefix ${candidate.rankLabel}",
-                                                                    fontSize = 11.sp,
-                                                                    fontWeight = FontWeight.Bold,
+                                                                    text = "$rankPrefix · ${candidate.rankLabel}",
+                                                                    fontSize = 11.5.sp,
+                                                                    fontWeight = FontWeight.SemiBold,
                                                                     color = rankBadgeColor,
                                                                     maxLines = 1,
                                                                     overflow = TextOverflow.Ellipsis
@@ -949,51 +945,61 @@ fun AiSuggestedRubricsSectionA(
 
                                                             Spacer(modifier = Modifier.width(6.dp))
 
-                                                            // Toggle Selection Button (Compact height 32.dp, meets touch target)
+                                                            // Toggle Selection Pill (Comfortable padding, never clipped)
                                                             if (isSelected) {
-                                                                Button(
-                                                                    onClick = { onRemoveRubric(candidate.rubric.id) },
-                                                                    colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                                                                    shape = RoundedCornerShape(6.dp),
-                                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                                Surface(
                                                                     modifier = Modifier
-                                                                        .height(32.dp)
-                                                                        .testTag("btn_deselect_rubric_${candidate.rubric.id}")
+                                                                        .clip(RoundedCornerShape(8.dp))
+                                                                        .clickable { onRemoveRubric(candidate.rubric.id) }
+                                                                        .testTag("btn_deselect_rubric_${candidate.rubric.id}"),
+                                                                    color = accentColor,
+                                                                    shape = RoundedCornerShape(8.dp)
                                                                 ) {
-                                                                    Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color.White)
-                                                                    Spacer(modifier = Modifier.width(3.dp))
-                                                                    Text("Selected", fontSize = 11.5.sp, color = Color.White)
+                                                                    Row(
+                                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                                    ) {
+                                                                        Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(13.dp), tint = Color.White)
+                                                                        Text("Selected", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+                                                                    }
                                                                 }
                                                             } else {
-                                                                OutlinedButton(
-                                                                    onClick = {
-                                                                        val remMap = RepertoryRepository.parseRubricRemedies(candidate.rubric.remediesJson)
-                                                                        val (mGrade, mType) = KentHierarchyHelper.matchEvaluationForRubric(
-                                                                            candidate.rubric.chapter,
-                                                                            candidate.rubric.rubricText,
-                                                                            formData?.symptomEvaluationList.orEmpty(),
-                                                                            formData?.symptomAnalysisList.orEmpty()
-                                                                        )
-                                                                        onAddRubric(
-                                                                            SelectedRubric(
-                                                                                id = candidate.rubric.id,
-                                                                                chapter = candidate.rubric.chapter,
-                                                                                rubricText = candidate.rubric.rubricText,
-                                                                                remedies = remMap,
-                                                                                evaluationGrade = mGrade,
-                                                                                symptomType = mType
-                                                                            )
-                                                                        )
-                                                                    },
-                                                                    shape = RoundedCornerShape(6.dp),
-                                                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                                                Surface(
                                                                     modifier = Modifier
-                                                                        .height(32.dp)
-                                                                        .testTag("btn_select_rubric_${candidate.rubric.id}")
+                                                                        .clip(RoundedCornerShape(8.dp))
+                                                                        .border(0.8.dp, accentColor.copy(alpha = 0.65f), RoundedCornerShape(8.dp))
+                                                                        .clickable {
+                                                                            val remMap = RepertoryRepository.parseRubricRemedies(candidate.rubric.remediesJson)
+                                                                            val (mGrade, mType) = KentHierarchyHelper.matchEvaluationForRubric(
+                                                                                candidate.rubric.chapter,
+                                                                                candidate.rubric.rubricText,
+                                                                                formData?.symptomEvaluationList.orEmpty(),
+                                                                                formData?.symptomAnalysisList.orEmpty()
+                                                                            )
+                                                                            onAddRubric(
+                                                                                SelectedRubric(
+                                                                                    id = candidate.rubric.id,
+                                                                                    chapter = candidate.rubric.chapter,
+                                                                                    rubricText = candidate.rubric.rubricText,
+                                                                                    remedies = remMap,
+                                                                                    evaluationGrade = mGrade,
+                                                                                    symptomType = mType
+                                                                                )
+                                                                            )
+                                                                        }
+                                                                        .testTag("btn_select_rubric_${candidate.rubric.id}"),
+                                                                    color = Color.Transparent,
+                                                                    shape = RoundedCornerShape(8.dp)
                                                                 ) {
-                                                                    Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(13.dp), tint = accentColor)
-                                                                    Spacer(modifier = Modifier.width(3.dp))
-                                                                    Text("Select", fontSize = 11.5.sp, color = textColor)
+                                                                    Row(
+                                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                                        verticalAlignment = Alignment.CenterVertically,
+                                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                                    ) {
+                                                                        Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(13.dp), tint = accentColor)
+                                                                        Text("Select", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = textColor, maxLines = 1)
+                                                                    }
                                                                 }
                                                             }
                                                         }
@@ -3134,11 +3140,10 @@ fun RemedyDifferentiationDialog(
                         )
                         Column {
                             Text(
-                                text = "REMEDY DIFFERENTIATION & TIE-BREAKING",
+                                text = "Remedy differentiation & tie-breaking",
                                 fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                letterSpacing = 0.2.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
                                 color = if (isDark) TerracottaLight else TerracottaPrimary
                             )
                             Text(
@@ -3438,11 +3443,10 @@ fun RemedyDifferentiationDialog(
 
                     // Side-by-Side Rubric Coverage Table
                     Text(
-                        text = "RUBRIC COVERAGE & GRADE HIERARCHY MATRIX",
+                        text = "Rubric coverage & grade hierarchy",
                         fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 11.5.sp,
-                        letterSpacing = 0.2.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 13.sp,
                         color = if (isDark) TerracottaLight else TerracottaPrimary
                     )
 
@@ -3450,46 +3454,54 @@ fun RemedyDifferentiationDialog(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(12.dp))
-                            .border(1.dp, tableBorderColor, RoundedCornerShape(12.dp)),
+                            .border(0.8.dp, tableBorderColor, RoundedCornerShape(12.dp)),
                         color = Color.Transparent
                     ) {
                         Column {
-                            // Table Header
+                            // Table Header (Weighted Columns — never overflows)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .background(if (isDark) Color(0x33B5502F) else Color(0x20B5502F))
                                     .padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "RUBRIC / SYMPTOM",
+                                    text = "Rubric",
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = textColor,
-                                    modifier = Modifier.weight(1.8f)
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1.6f)
                                 )
                                 Text(
                                     text = rem1.abbreviation.uppercase(),
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                    modifier = Modifier.width(64.dp)
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(0.55f)
                                 )
                                 Text(
                                     text = rem2.abbreviation.uppercase(),
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
-                                    modifier = Modifier.width(64.dp)
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(0.55f)
                                 )
                                 Text(
-                                    text = "DIFFERENTIAL",
+                                    text = "Lead",
                                     fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = textColor,
-                                    modifier = Modifier.width(74.dp)
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(0.85f)
                                 )
                             }
 
@@ -3509,29 +3521,32 @@ fun RemedyDifferentiationDialog(
                                             else Color.Transparent
                                         )
                                         .padding(horizontal = 10.dp, vertical = 7.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     // Rubric Name & Chapter
-                                    Column(modifier = Modifier.weight(1.8f)) {
+                                    Column(modifier = Modifier.weight(1.6f)) {
                                         Text(
                                             text = rubric.rubricText,
                                             fontSize = 11.5.sp,
                                             fontWeight = FontWeight.Medium,
                                             color = textColor,
-                                            maxLines = 2
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                         Text(
-                                            text = rubric.chapter.uppercase(),
-                                            fontSize = 11.sp,
-                                            color = subtextColor
+                                            text = rubric.chapter.lowercase().replaceFirstChar { it.uppercase() },
+                                            fontSize = 10.5.sp,
+                                            color = subtextColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
-                                    // Remedy 1 Grade Column (with highlight if leading)
+                                    // Remedy 1 Grade Column
                                     Box(
                                         modifier = Modifier
-                                            .width(64.dp)
+                                            .weight(0.55f)
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(
                                                 if (isRem1Leading) (if (isDark) Color(0x33B5502F) else Color(0x22B5502F))
@@ -3540,18 +3555,20 @@ fun RemedyDifferentiationDialog(
                                             .padding(horizontal = 4.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            text = if (g1 > 0) "Gr $g1" + (if (isRem1Leading && g2 > 0) " (+${g1-g2})" else "") else "—",
+                                            text = if (g1 > 0) "Gr $g1" else "—",
                                             fontSize = 11.sp,
-                                            fontWeight = if (isRem1Leading) FontWeight.Bold else FontWeight.Normal,
+                                            fontWeight = if (isRem1Leading) FontWeight.SemiBold else FontWeight.Normal,
                                             color = if (isRem1Leading) (if (isDark) TerracottaLight else TerracottaPrimary)
-                                            else if (g1 > 0) textColor else subtextColor
+                                            else if (g1 > 0) textColor else subtextColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
-                                    // Remedy 2 Grade Column (with highlight if leading)
+                                    // Remedy 2 Grade Column
                                     Box(
                                         modifier = Modifier
-                                            .width(64.dp)
+                                            .weight(0.55f)
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(
                                                 if (isRem2Leading) (if (isDark) Color(0x335B7E68) else Color(0x225B7E68))
@@ -3560,18 +3577,20 @@ fun RemedyDifferentiationDialog(
                                             .padding(horizontal = 4.dp, vertical = 2.dp)
                                     ) {
                                         Text(
-                                            text = if (g2 > 0) "Gr $g2" + (if (isRem2Leading && g1 > 0) " (+${g2-g1})" else "") else "—",
+                                            text = if (g2 > 0) "Gr $g2" else "—",
                                             fontSize = 11.sp,
-                                            fontWeight = if (isRem2Leading) FontWeight.Bold else FontWeight.Normal,
+                                            fontWeight = if (isRem2Leading) FontWeight.SemiBold else FontWeight.Normal,
                                             color = if (isRem2Leading) (if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32))
-                                            else if (g2 > 0) textColor else subtextColor
+                                            else if (g2 > 0) textColor else subtextColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
 
                                     // Outcome Badge
                                     Box(
                                         modifier = Modifier
-                                            .width(74.dp)
+                                            .weight(0.85f)
                                             .clip(RoundedCornerShape(4.dp))
                                             .background(
                                                 when {
@@ -3583,7 +3602,7 @@ fun RemedyDifferentiationDialog(
                                                     else -> Color.Transparent
                                                 }
                                             )
-                                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                                            .padding(horizontal = 5.dp, vertical = 3.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
@@ -3592,17 +3611,18 @@ fun RemedyDifferentiationDialog(
                                                 g2 > 0 && g1 == 0 -> "Only ${rem2.abbreviation.uppercase()}"
                                                 g1 > g2 -> "${rem1.abbreviation.uppercase()} +${g1-g2}"
                                                 g2 > g1 -> "${rem2.abbreviation.uppercase()} +${g2-g1}"
-                                                g1 > 0 && g1 == g2 -> "Equal (${g1})"
-                                                else -> "Neither"
+                                                g1 > 0 && g1 == g2 -> "Tie ($g1)"
+                                                else -> "—"
                                             },
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
                                             color = when {
                                                 g1 > 0 && g2 == 0 || g1 > g2 -> if (isDark) TerracottaLight else TerracottaPrimary
                                                 g2 > 0 && g1 == 0 || g2 > g1 -> if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
                                                 else -> subtextColor
                                             },
-                                            maxLines = 1
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
                                         )
                                     }
                                 }

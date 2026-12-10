@@ -4,7 +4,9 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
 import androidx.room.Update
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -159,6 +161,9 @@ interface RubricDao {
 
     @Query("SELECT * FROM kent_rubrics WHERE id = :id LIMIT 1")
     suspend fun getRubricById(id: Long): RubricEntity?
+
+    @RawQuery
+    suspend fun searchRubricsFtsRaw(query: SupportSQLiteQuery): List<RubricEntity>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(rubrics: List<RubricEntity>)

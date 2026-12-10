@@ -312,17 +312,20 @@ fun CaseFlowScreen(
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 4.dp)
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { showStepListDialog = true }
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     ) {
                         Text(
                             text = if (isAcute) "Acute Protocol" else "Chronic Protocol",
-                            fontSize = 16.sp,
+                            fontSize = 15.5.sp,
                             fontWeight = FontWeight.SemiBold,
-                            letterSpacing = (-0.2).sp,
                             color = textColor,
-                            fontFamily = InterFontFamily
+                            fontFamily = InterFontFamily,
+                            maxLines = 1,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -332,7 +335,8 @@ fun CaseFlowScreen(
                                 text = "Step ${currentStep + 1} of $totalSteps",
                                 fontSize = 12.sp,
                                 fontWeight = FontWeight.Normal,
-                                color = subtextColor
+                                color = subtextColor,
+                                maxLines = 1
                             )
                             Icon(
                                 imageVector = Icons.Default.KeyboardArrowDown,
@@ -509,15 +513,15 @@ fun CaseFlowScreen(
                                 currentStep--
                             },
                             enabled = !isSaving,
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .height(50.dp)
+                                .heightIn(min = 48.dp)
                                 .testTag("btn_step_back")
                         ) {
                             Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Back")
+                            Text("Back", maxLines = 1)
                         }
                     }
 
@@ -539,10 +543,10 @@ fun CaseFlowScreen(
                         },
                         enabled = !isSaving,
                         colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
-                            .weight(if (currentStep == 0) 2f else 1.2f)
-                            .height(50.dp)
+                            .weight(if (currentStep == 0) 2f else 1.3f)
+                            .heightIn(min = 48.dp)
                             .testTag(if (currentStep < totalSteps - 1) "btn_step_continue" else "btn_finish_case")
                     ) {
                         if (isSaving && currentStep == totalSteps - 1) {
@@ -552,12 +556,14 @@ fun CaseFlowScreen(
                                 strokeWidth = 2.dp
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text("Saving Case...", fontWeight = FontWeight.SemiBold, color = Color.White)
+                            Text("Saving...", fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
                         } else {
                             Text(
-                                text = if (currentStep < totalSteps - 1) "Continue" else "Save & Complete Case",
+                                text = if (currentStep < totalSteps - 1) "Continue" else "Complete Case",
                                 fontWeight = FontWeight.SemiBold,
-                                color = Color.White
+                                color = Color.White,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Icon(

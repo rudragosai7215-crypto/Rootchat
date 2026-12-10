@@ -7,6 +7,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -67,6 +69,7 @@ import com.example.ui.theme.TerracottaContainer
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EntryScreen(
     isDark: Boolean,
@@ -171,11 +174,12 @@ fun EntryScreen(
                             color = if (isDark) SageGreenLight else SageGreenPrimary
                         )
                         Spacer(modifier = Modifier.height(6.dp))
-                        Row(
+                        FlowRow(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(bottom = 14.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             knownClinicians.take(3).forEach { existingName ->
                                 val chipBg = if (clinicianName == existingName) {

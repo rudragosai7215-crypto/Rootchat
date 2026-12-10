@@ -449,7 +449,7 @@ fun MateriaMedicaViewerDialog(
                             val matchCount = sections.filter { it.section == secName }
                                 .sumOf { sectionHighlightResults[it.id]?.totalCount ?: 0 }
                             SectionChip(
-                                label = if (matchCount > 0) "$secName ($matchCount★)" else secName,
+                                label = if (matchCount > 0) "$secName ($matchCount)" else secName,
                                 isSelected = selectedSectionFilter.equals(secName, ignoreCase = true),
                                 hasMatches = matchCount > 0,
                                 onClick = {

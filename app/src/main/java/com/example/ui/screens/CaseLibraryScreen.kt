@@ -508,7 +508,7 @@ private fun LibraryCaseCard(
                         )
                     }
 
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
@@ -517,9 +517,11 @@ private fun LibraryCaseCard(
                                 text = caseEntity.patientName.ifBlank { "Unnamed Patient" },
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 16.sp,
-                                letterSpacing = (-0.15).sp,
-                                color = textColor
+                                fontSize = 15.5.sp,
+                                color = textColor,
+                                maxLines = 1,
+                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
                             )
                             val demographic = buildString {
                                 if (caseEntity.patientAge.isNotBlank()) append("${caseEntity.patientAge}y")
@@ -532,7 +534,8 @@ private fun LibraryCaseCard(
                                 Text(
                                     text = "($demographic)",
                                     fontSize = 11.5.sp,
-                                    color = subtextColor
+                                    color = subtextColor,
+                                    maxLines = 1
                                 )
                             }
                         }
@@ -644,44 +647,49 @@ private fun LibraryCaseCard(
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.Top,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "DIAGNOSIS:",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.2.sp,
+                            text = "Diagnosis:",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
                             color = subtextColor,
-                            fontFamily = InterFontFamily
+                            fontFamily = InterFontFamily,
+                            modifier = Modifier.width(68.dp)
                         )
                         Text(
                             text = finalDiagnosisText,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
                             color = textColor,
-                            maxLines = 1
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                     }
 
                     // Prescribed Remedy
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = "SIMILIMUM:",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.2.sp,
+                            text = "Remedy:",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.Medium,
                             color = accentColor,
-                            fontFamily = InterFontFamily
+                            fontFamily = InterFontFamily,
+                            modifier = Modifier.width(68.dp)
                         )
                         Text(
                             text = remedyText,
                             fontSize = 13.sp,
                             fontWeight = FontWeight.SemiBold,
-                            color = accentColor
+                            color = accentColor,
+                            maxLines = 2,
+                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
                         )
                     }
                 }

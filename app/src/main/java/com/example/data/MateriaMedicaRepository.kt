@@ -32,7 +32,14 @@ class MateriaMedicaRepository(
     }
 
     suspend fun searchSymptomText(query: String): List<MateriaMedicaEntity> {
-        return materiaMedicaDao.searchSymptomText(query.trim())
+        val trimmed = query.trim()
+        if (trimmed.isBlank()) return emptyList()
+        val tokens = trimmed.split("\\s+".toRegex()).filter { it.length >= 2 }
+        return when {
+            tokens.size >= 3 -> materiaMedicaDao.searchSymptomTextThree(tokens[0], tokens[1], tokens[2])
+            tokens.size == 2 -> materiaMedicaDao.searchSymptomTextTwo(tokens[0], tokens[1])
+            else -> materiaMedicaDao.searchSymptomText(trimmed)
+        }
     }
 
     val totalRemediesCount: Flow<Int> get() = materiaMedicaDao.getDistinctRemedyCount()

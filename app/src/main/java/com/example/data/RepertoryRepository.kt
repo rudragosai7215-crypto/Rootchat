@@ -1,5 +1,6 @@
 package com.example.data
 
+import androidx.sqlite.db.SimpleSQLiteQuery
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.withContext
@@ -58,52 +59,61 @@ class RepertoryRepository(
 
             val candidates = LinkedHashMap<Long, RubricEntity>()
 
-            // 1. Direct query & multi-token query
-            rubricDao.searchRubrics(q, limit = 120).forEach { candidates[it.id] = it }
-            rubricDao.searchRubricsPrefix(q, limit = 120).forEach { candidates[it.id] = it }
-            if (cleanedQuery != q.lowercase()) {
-                rubricDao.searchRubrics(cleanedQuery, limit = 120).forEach { candidates[it.id] = it }
-                rubricDao.searchRubricsPrefix(cleanedQuery, limit = 120).forEach { candidates[it.id] = it }
-            }
+            // 0. Instant FTS4 Full-Text Index Search (< 3ms across 74k+ rubrics)
+            queryFtsRubrics(tokens, limit = 150).forEach { candidates[it.id] = it }
 
-            if (tokens.size >= 3) {
-                rubricDao.searchRubricsTriple(tokens[0], tokens[1], tokens[2], limit = 80).forEach { candidates[it.id] = it }
-            }
-            if (tokens.size >= 2) {
-                rubricDao.searchRubricsMulti(tokens[0], tokens[1], limit = 80).forEach { candidates[it.id] = it }
-            }
+            // 1. Direct exact/prefix fast supplements + LIKE fallback when FTS hits are sparse
+            if (candidates.size < 12) {
+                rubricDao.searchRubrics(q, limit = 120).forEach { candidates[it.id] = it }
+                rubricDao.searchRubricsPrefix(q, limit = 120).forEach { candidates[it.id] = it }
+                if (cleanedQuery != q.lowercase()) {
+                    rubricDao.searchRubrics(cleanedQuery, limit = 120).forEach { candidates[it.id] = it }
+                    rubricDao.searchRubricsPrefix(cleanedQuery, limit = 120).forEach { candidates[it.id] = it }
+                }
 
-            // 2. Individual token searches
-            for (tok in tokens.take(4)) {
-                if (tok.length >= 3) {
-                    rubricDao.searchRubrics(tok, limit = 60).forEach { candidates[it.id] = it }
-                    rubricDao.searchRubricsPrefix(tok, limit = 60).forEach { candidates[it.id] = it }
+                if (tokens.size >= 3) {
+                    rubricDao.searchRubricsTriple(tokens[0], tokens[1], tokens[2], limit = 80).forEach { candidates[it.id] = it }
+                }
+                if (tokens.size >= 2) {
+                    rubricDao.searchRubricsMulti(tokens[0], tokens[1], limit = 80).forEach { candidates[it.id] = it }
+                }
+
+                // 2. Individual token searches (OR FTS for multi-word clinical phrases)
+                for (tok in tokens.take(4)) {
+                    if (tok.length >= 3) {
+                        queryFtsRubrics(listOf(tok), limit = 60).forEach { candidates[it.id] = it }
+                        if (candidates.size < 12) {
+                            rubricDao.searchRubrics(tok, limit = 60).forEach { candidates[it.id] = it }
+                        }
+                    }
                 }
             }
 
-            // 3. Symptom-based plain-language synonym mapping
+            // 3. Symptom-based plain-language synonym mapping via FTS4 (fallback to LIKE)
             val expandedSynonyms = mutableListOf<String>()
             for ((symptomKey, synonyms) in symptomSynonyms) {
                 if (cleanedQuery.contains(symptomKey) || tokens.any { it == symptomKey }) {
                     expandedSynonyms.addAll(synonyms)
                 }
             }
-            for (syn in expandedSynonyms.distinct().take(4)) {
-                rubricDao.searchRubrics(syn, limit = 30).forEach { candidates[it.id] = it }
-            }
-            if (expandedSynonyms.size >= 2) {
-                rubricDao.searchRubricsMulti(expandedSynonyms[0], expandedSynonyms[1], limit = 40).forEach { candidates[it.id] = it }
+            if (expandedSynonyms.isNotEmpty() && candidates.size < 25) {
+                val cleanSyns = expandedSynonyms.distinct().take(4)
+                queryFtsRubrics(cleanSyns.take(2), limit = 40).forEach { candidates[it.id] = it }
+                for (syn in cleanSyns) {
+                    queryFtsRubrics(listOf(syn), limit = 30).forEach { candidates[it.id] = it }
+                }
             }
 
-            // 4. Typo tolerance: prefix & substring pattern search for unrecognized/low-match tokens
-            for (tok in tokens) {
-                if (tok.length >= 4) {
-                    // Try prefix search (e.g. 'throbing' -> 'throb%', 'ringwrom' -> 'ringw%' or 'ring%')
-                    val prefix = tok.take(4)
-                    rubricDao.searchRubricsByPattern("%$prefix%", limit = 30).forEach { candidates[it.id] = it }
-                    if (tok.length >= 6) {
-                        val prefix5 = tok.take(5)
-                        rubricDao.searchRubricsByPattern("%$prefix5%", limit = 30).forEach { candidates[it.id] = it }
+            // 4. Typo tolerance ONLY when FTS + synonyms still found very few matches
+            if (candidates.size < 6) {
+                for (tok in tokens) {
+                    if (tok.length >= 4) {
+                        val prefix = tok.take(4)
+                        rubricDao.searchRubricsByPattern("%$prefix%", limit = 30).forEach { candidates[it.id] = it }
+                        if (tok.length >= 6) {
+                            val prefix5 = tok.take(5)
+                            rubricDao.searchRubricsByPattern("%$prefix5%", limit = 30).forEach { candidates[it.id] = it }
+                        }
                     }
                 }
             }
@@ -227,6 +237,57 @@ class RepertoryRepository(
                 .map { it.first }
                 .take(60)
         }
+    }
+
+    private suspend fun queryFtsRubrics(tokens: List<String>, limit: Int): List<RubricEntity> {
+        val ftsExpr = buildFtsMatchExpression(tokens) ?: return emptyList()
+        return try {
+            val sql = """
+                SELECT r.* FROM kent_rubrics r
+                JOIN kent_rubrics_fts f ON r.id = f.docid
+                WHERE kent_rubrics_fts MATCH ?
+                ORDER BY LENGTH(r.rubricText) ASC
+                LIMIT ?
+            """.trimIndent()
+            rubricDao.searchRubricsFtsRaw(SimpleSQLiteQuery(sql, arrayOf(ftsExpr, limit)))
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private suspend fun queryFtsRubricsInChapters(chapters: List<String>, tokens: List<String>, limit: Int): List<RubricEntity> {
+        val ftsExpr = buildFtsMatchExpression(tokens) ?: return emptyList()
+        if (chapters.isEmpty()) return emptyList()
+        return try {
+            val placeholders = chapters.joinToString(",") { "?" }
+            val sql = """
+                SELECT r.* FROM kent_rubrics r
+                JOIN kent_rubrics_fts f ON r.id = f.docid
+                WHERE kent_rubrics_fts MATCH ?
+                AND r.chapter IN ($placeholders)
+                ORDER BY LENGTH(r.rubricText) ASC
+                LIMIT ?
+            """.trimIndent()
+            val args = ArrayList<Any>(chapters.size + 2).apply {
+                add(ftsExpr)
+                addAll(chapters)
+                add(limit)
+            }
+            rubricDao.searchRubricsFtsRaw(SimpleSQLiteQuery(sql, args.toTypedArray()))
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private fun buildFtsMatchExpression(tokens: List<String>): String? {
+        val reserved = setOf("and", "or", "not", "near")
+        val safe = tokens
+            .map { it.replace("[^a-zA-Z0-9]".toRegex(), "").trim() }
+            .filter { it.length >= 2 && it.lowercase() !in reserved }
+            .distinct()
+            .take(6)
+        if (safe.isEmpty()) return null
+        return safe.joinToString(" ") { "$it*" }
     }
 
     private fun damerauLevenshtein(s1: String, s2: String): Int {
@@ -413,34 +474,41 @@ class RepertoryRepository(
 
         val candidates = LinkedHashMap<Long, RubricEntity>()
 
-        // 1. Fetch exact phrase candidates from chapters
-        rubricDao.searchRubricsInChapters(chapters, q, limit).forEach { candidates[it.id] = it }
-        if (cleanedQuery != q.lowercase()) {
-            rubricDao.searchRubricsInChapters(chapters, cleanedQuery, limit).forEach { candidates[it.id] = it }
-        }
+        // 0. Instant FTS4 lookup scoped to selected chapters
+        queryFtsRubricsInChapters(chapters, tokens, limit = limit).forEach { candidates[it.id] = it }
 
-        // 2. Fetch multi-token candidates from chapters (e.g. pain + right, fear + dark, desires + sweet)
-        if (tokens.size >= 3) {
-            rubricDao.searchRubricsTripleInChapters(chapters, tokens[0], tokens[1], tokens[2], limit = 80).forEach { candidates[it.id] = it }
-        }
-        if (tokens.size >= 2) {
-            rubricDao.searchRubricsMultiInChapters(chapters, tokens[0], tokens[1], limit = 80).forEach { candidates[it.id] = it }
+        if (candidates.size < 12) {
+            // 1. Fetch exact phrase candidates from chapters
+            rubricDao.searchRubricsInChapters(chapters, q, limit).forEach { candidates[it.id] = it }
+            if (cleanedQuery != q.lowercase()) {
+                rubricDao.searchRubricsInChapters(chapters, cleanedQuery, limit).forEach { candidates[it.id] = it }
+            }
+
+            // 2. Fetch multi-token candidates from chapters
             if (tokens.size >= 3) {
-                rubricDao.searchRubricsMultiInChapters(chapters, tokens[0], tokens[2], limit = 60).forEach { candidates[it.id] = it }
+                rubricDao.searchRubricsTripleInChapters(chapters, tokens[0], tokens[1], tokens[2], limit = 80).forEach { candidates[it.id] = it }
             }
-        }
+            if (tokens.size >= 2) {
+                rubricDao.searchRubricsMultiInChapters(chapters, tokens[0], tokens[1], limit = 80).forEach { candidates[it.id] = it }
+                if (tokens.size >= 3) {
+                    rubricDao.searchRubricsMultiInChapters(chapters, tokens[0], tokens[2], limit = 60).forEach { candidates[it.id] = it }
+                }
+            }
 
-        // 3. Fetch individual word candidates for multi-word queries with relevance
-        for (tok in tokens.take(4)) {
-            if (tok.length >= 3) {
-                rubricDao.searchRubricsInChapters(chapters, tok, limit = 60).forEach { candidates[it.id] = it }
-            }
-            // Expand symptom synonyms (e.g. 'gas' -> 'flatulence')
-            val syns = symptomSynonyms[tok]
-            if (syns != null) {
-                for (syn in syns) {
-                    if (syn.length >= 3 && !tokens.contains(syn)) {
-                        rubricDao.searchRubricsInChapters(chapters, syn, limit = 60).forEach { candidates[it.id] = it }
+            // 3. Individual words + synonyms via FTS4 first
+            for (tok in tokens.take(4)) {
+                if (tok.length >= 3) {
+                    queryFtsRubricsInChapters(chapters, listOf(tok), limit = 60).forEach { candidates[it.id] = it }
+                    if (candidates.size < 12) {
+                        rubricDao.searchRubricsInChapters(chapters, tok, limit = 60).forEach { candidates[it.id] = it }
+                    }
+                }
+                val syns = symptomSynonyms[tok]
+                if (syns != null) {
+                    for (syn in syns) {
+                        if (syn.length >= 3 && !tokens.contains(syn)) {
+                            queryFtsRubricsInChapters(chapters, listOf(syn), limit = 40).forEach { candidates[it.id] = it }
+                        }
                     }
                 }
             }

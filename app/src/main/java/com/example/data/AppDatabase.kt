@@ -62,6 +62,38 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private fun ensureRubricsFts4Index(db: SupportSQLiteDatabase) {
+            try {
+                var ftsExists = false
+                db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kent_rubrics_fts' LIMIT 1").use { c ->
+                    ftsExists = c.moveToFirst()
+                }
+                if (!ftsExists) {
+                    db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS kent_rubrics_fts USING fts4(content='kent_rubrics', chapter, rubricText)")
+                    db.execSQL("""
+                        CREATE TRIGGER IF NOT EXISTS kent_rubrics_fts_ai AFTER INSERT ON kent_rubrics BEGIN
+                            INSERT INTO kent_rubrics_fts(docid, chapter, rubricText) VALUES (new.id, new.chapter, new.rubricText);
+                        END
+                    """.trimIndent())
+                    db.execSQL("""
+                        CREATE TRIGGER IF NOT EXISTS kent_rubrics_fts_ad AFTER DELETE ON kent_rubrics BEGIN
+                            INSERT INTO kent_rubrics_fts(kent_rubrics_fts, docid, chapter, rubricText) VALUES ('delete', old.id, old.chapter, old.rubricText);
+                        END
+                    """.trimIndent())
+                    db.execSQL("""
+                        CREATE TRIGGER IF NOT EXISTS kent_rubrics_fts_au AFTER UPDATE ON kent_rubrics BEGIN
+                            INSERT INTO kent_rubrics_fts(kent_rubrics_fts, docid, chapter, rubricText) VALUES ('delete', old.id, old.chapter, old.rubricText);
+                            INSERT INTO kent_rubrics_fts(docid, chapter, rubricText) VALUES (new.id, new.chapter, new.rubricText);
+                        END
+                    """.trimIndent())
+                    db.execSQL("INSERT INTO kent_rubrics_fts(kent_rubrics_fts) VALUES('rebuild')")
+                    Log.d(TAG, "Built FTS4 index on kent_rubrics successfully")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "FTS4 setup skipped (LIKE fallback active): ${e.message}")
+            }
+        }
+
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 ensureColumn(db, "clinical_cases", "workspaceId", "TEXT NOT NULL DEFAULT 'default_workspace'")
@@ -237,6 +269,9 @@ abstract class AppDatabase : RoomDatabase() {
                                         Log.w(TAG, "Materia medica sync fallback skipped: ${e.message}")
                                     }
                                 }
+
+                                // Ensure FTS4 full-text index exists for instant rubric search across 74k+ rubrics
+                                ensureRubricsFts4Index(db)
                             } catch (e: Exception) {
                                 Log.e(TAG, "Error in onOpen database initialization", e)
                             }

@@ -55,8 +55,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ImportProgress
@@ -132,7 +132,7 @@ fun ProfileScreen(
         // Profile Info Card
         item {
             GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark, shape = RoundedCornerShape(14.dp)) {
-                Column(modifier = Modifier.padding(14.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         verticalAlignment = Alignment.CenterVertically
@@ -231,44 +231,50 @@ fun ProfileScreen(
 
         // Clinician Identity & Data Isolation Session Card
         item {
-            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark, shape = RoundedCornerShape(14.dp)) {
                 Column(
-                    modifier = Modifier.padding(18.dp),
+                    modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Filled.Logout,
                                 contentDescription = null,
                                 tint = if (isDark) TerracottaLight else TerracottaPrimary,
-                                modifier = Modifier.size(20.dp)
+                                modifier = Modifier.size(18.dp)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Clinician session & continuity",
+                                text = "Clinician session",
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
-                                color = if (isDark) TerracottaLight else TerracottaPrimary
+                                color = if (isDark) TerracottaLight else TerracottaPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(if (isDark) Color(0x335B7E68) else Color(0x225B7E68))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = "Isolated session",
+                                text = "Isolated",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) SageGreenLight else SageGreenPrimary
+                                color = if (isDark) SageGreenLight else SageGreenPrimary,
+                                maxLines = 1
                             )
                         }
                     }
@@ -313,33 +319,38 @@ fun ProfileScreen(
 
         // Appearance Mode (Light / Dark)
         item {
-            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark, shape = RoundedCornerShape(14.dp)) {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(18.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                        .padding(16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.weight(1f)
+                    ) {
                         Icon(
                             imageVector = if (isDark) Icons.Default.Brightness4 else Icons.Default.Brightness7,
                             contentDescription = null,
                             tint = if (isDark) TerracottaLight else TerracottaPrimary,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                         Spacer(modifier = Modifier.width(12.dp))
-                        Column {
+                        Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Dark Appearance",
+                                text = "Dark appearance",
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
                                 color = textColor
                             )
                             Text(
-                                text = if (isDark) "Warm charcoal editorial canvas" else "Warm paper editorial canvas",
-                                fontSize = 11.5.sp,
-                                color = subtextColor
+                                text = if (isDark) "Warm charcoal canvas" else "Warm paper canvas",
+                                fontSize = 12.sp,
+                                color = subtextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
                     }
@@ -359,41 +370,47 @@ fun ProfileScreen(
 
         // Repertory Database Management
         item {
-            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-                Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark, shape = RoundedCornerShape(14.dp)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier.weight(1f)
+                        ) {
                             Icon(
                                 imageVector = Icons.Default.Storage,
                                 contentDescription = null,
                                 tint = if (isDark) TerracottaLight else TerracottaPrimary,
-                                modifier = Modifier.size(22.dp)
+                                modifier = Modifier.size(20.dp)
                             )
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
-                                text = "Kent repertory database",
+                                text = "Kent repertory index",
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
                                 fontSize = 14.sp,
-                                color = if (isDark) TerracottaLight else TerracottaPrimary
+                                color = if (isDark) TerracottaLight else TerracottaPrimary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
 
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(8.dp))
                                 .background(if (rubricCount > 0) Color(0x335B7E68) else Color(0x33E53935))
-                                .padding(horizontal = 8.dp, vertical = 2.dp)
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
                         ) {
                             Text(
-                                text = if (rubricCount > 0) "READY" else "UNINITIALIZED",
+                                text = if (rubricCount > 0) "Ready" else "Setup needed",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (rubricCount > 0) (if (isDark) SageGreenLight else SageGreenPrimary) else Color(0xFFE53935)
+                                color = if (rubricCount > 0) (if (isDark) SageGreenLight else SageGreenPrimary) else Color(0xFFE53935),
+                                maxLines = 1
                             )
                         }
                     }
@@ -500,14 +517,14 @@ fun ProfileScreen(
 
         // Classical Wisdom Citation
         item {
-            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-                Column(modifier = Modifier.padding(18.dp)) {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark, shape = RoundedCornerShape(14.dp)) {
+                Column(modifier = Modifier.padding(16.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Icon(
                             imageVector = Icons.Default.MenuBook,
                             contentDescription = null,
                             tint = if (isDark) SageGreenLight else SageGreenPrimary,
-                            modifier = Modifier.size(20.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
@@ -522,9 +539,8 @@ fun ProfileScreen(
                     Text(
                         text = "“In searching after a specific homoeopathic remedy... the more striking, singular, uncommon and peculiar (characteristic) signs and symptoms of the case of disease are chiefly and almost solely to be kept in view.”",
                         fontFamily = InterFontFamily,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 13.5.sp,
-                        lineHeight = 20.sp,
+                        fontSize = 13.sp,
+                        lineHeight = 19.sp,
                         color = textColor
                     )
                     Spacer(modifier = Modifier.height(6.dp))

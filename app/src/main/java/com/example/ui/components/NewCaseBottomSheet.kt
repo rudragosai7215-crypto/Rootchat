@@ -90,9 +90,8 @@ fun NewCaseBottomSheet(
                 .padding(bottom = 28.dp, top = 6.dp)
         ) {
             Text(
-                text = "QUICK CLINICAL TOOLS",
-                fontSize = 11.5.sp,
-                letterSpacing = 0.6.sp,
+                text = "Quick clinical tools",
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = accentTerracotta
             )
@@ -110,7 +109,7 @@ fun NewCaseBottomSheet(
             // 1. Direct Quick Repertorization
             ProtocolCard(
                 title = "Quick Repertorization",
-                badge = if (quickRepRubricCount > 0) "ACTIVE ($quickRepRubricCount)" else "DIRECT",
+                badge = if (quickRepRubricCount > 0) "$quickRepRubricCount active" else "Direct",
                 description = "Pick rubrics directly, run weighted Kent Grid & differential without intake steps.",
                 accentColor = accentTerracotta,
                 icon = Icons.Filled.Bolt,
@@ -127,7 +126,7 @@ fun NewCaseBottomSheet(
             // 2. Materia Medica Reference
             ProtocolCard(
                 title = "Materia Medica",
-                badge = "BOERICKE",
+                badge = "Boericke",
                 description = "Browse full drug pictures, guiding keynotes, modalities & clinical relationships.",
                 accentColor = accentSage,
                 icon = Icons.Filled.MenuBook,
@@ -246,9 +245,8 @@ fun StartCaseProtocolSheet(
                 .padding(bottom = 32.dp, top = 6.dp)
         ) {
             Text(
-                text = "CLINICAL PROFORMA",
-                fontSize = 11.5.sp,
-                letterSpacing = 0.6.sp,
+                text = "Case protocol",
+                fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 color = if (isDark) TerracottaLight else TerracottaPrimary
             )
@@ -265,7 +263,7 @@ fun StartCaseProtocolSheet(
 
             ProtocolCard(
                 title = "Acute Protocol",
-                badge = "ACUTE",
+                badge = "Acute",
                 description = "Rapid totality, LS/MC particular modalities, exciting cause & sudden keynotes.",
                 accentColor = if (isDark) TerracottaLight else TerracottaPrimary,
                 icon = Icons.Filled.FlashOn,
@@ -281,7 +279,7 @@ fun StartCaseProtocolSheet(
 
             ProtocolCard(
                 title = "Chronic Protocol",
-                badge = "CHRONIC",
+                badge = "Chronic",
                 description = "Comprehensive Hahnemannian case: miasmatic inquiry, past/family history & constitutional similimum.",
                 accentColor = if (isDark) SageGreenLight else SageGreenPrimary,
                 icon = Icons.Filled.Spa,

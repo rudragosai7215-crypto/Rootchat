@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -47,11 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -229,9 +226,11 @@ fun HomeScreen(
                 onValueChange = { searchQuery = it },
                 placeholder = {
                     Text(
-                        text = "Search patient, complaint or remedy...",
+                        text = "Search patient, complaint or remedy",
                         fontSize = 13.5.sp,
-                        color = subtleColor
+                        color = subtleColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 },
                 leadingIcon = {
@@ -483,53 +482,6 @@ fun HomeScreen(
 }
 
 @Composable
-fun BotanicalLeafBranch(
-    modifier: Modifier = Modifier,
-    tint: Color = SageGreenPrimary.copy(alpha = 0.5f)
-) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-
-        val stemPath = Path().apply {
-            moveTo(w * 0.92f, h * 0.08f)
-            quadraticTo(w * 0.5f, h * 0.45f, w * 0.08f, h * 0.92f)
-        }
-        drawPath(
-            path = stemPath,
-            color = tint,
-            style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
-        )
-
-        val leafConfigs = listOf(
-            Triple(w * 0.82f, h * 0.16f, -30f),
-            Triple(w * 0.68f, h * 0.28f, 35f),
-            Triple(w * 0.52f, h * 0.42f, -32f),
-            Triple(w * 0.38f, h * 0.56f, 38f),
-            Triple(w * 0.24f, h * 0.72f, -35f),
-            Triple(w * 0.12f, h * 0.86f, 32f)
-        )
-
-        for ((lx, ly, rot) in leafConfigs) {
-            drawContext.canvas.save()
-            drawContext.canvas.translate(lx, ly)
-            drawContext.canvas.rotate(rot)
-            val leafPath = Path().apply {
-                moveTo(0f, 0f)
-                quadraticTo(10.dp.toPx(), -5.dp.toPx(), 18.dp.toPx(), 0f)
-                quadraticTo(10.dp.toPx(), 5.dp.toPx(), 0f, 0f)
-            }
-            drawPath(
-                path = leafPath,
-                color = tint,
-                style = Stroke(width = 1.3.dp.toPx())
-            )
-            drawContext.canvas.restore()
-        }
-    }
-}
-
-@Composable
 private fun MetricStripCell(
     count: Int,
     label: String,
@@ -636,9 +588,10 @@ private fun StartCaseBigCard(
                 Text(
                     text = subtitle,
                     fontFamily = InterFontFamily,
-                    fontSize = 11.5.sp,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp,
                     color = subtextColor,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
             }
@@ -749,7 +702,8 @@ private fun HomeCaseRow(
         ) {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(999.dp))
+                    .widthIn(max = 124.dp)
+                    .clip(RoundedCornerShape(8.dp))
                     .background(avatarBg)
                     .padding(horizontal = 8.dp, vertical = 3.dp)
             ) {
@@ -758,13 +712,15 @@ private fun HomeCaseRow(
                     fontSize = 11.sp,
                     fontWeight = FontWeight.SemiBold,
                     color = avatarFg,
-                    maxLines = 1
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             Text(
                 text = dateStr,
                 fontSize = 11.sp,
-                color = subtleColor
+                color = subtleColor,
+                maxLines = 1
             )
         }
     }
