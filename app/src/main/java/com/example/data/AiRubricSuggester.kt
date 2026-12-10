@@ -195,7 +195,7 @@ class AiRubricSuggester(
         listOf("throat", "tonsil", "tonsils", "swallow", "swallowing", "pharynx") to listOf("THROAT", "EXTERNAL THROAT"),
         listOf("stomach", "vomit", "vomiting", "nausea", "eructation", "eructations", "heartburn", "indigestion", "gastric", "acidity", "epigastrium") to listOf("STOMACH"),
         listOf("abdomen", "belly", "navel", "liver", "spleen", "groin", "flatulence", "colic", "umbilicus", "bloating", "distension", "flatus") to listOf("ABDOMEN", "STOMACH"),
-        listOf("stool", "stools", "constipation", "diarrhea", "diarrhoea", "rectum", "anus", "piles", "hemorrhoids", "haemorrhoids", "defecation") to listOf("STOOL", "RECTUM"),
+        listOf("stool", "stools", "loose motion", "loose motions", "loose stool", "loose stools", "constipation", "diarrhea", "diarrhoea", "rectum", "anus", "piles", "hemorrhoids", "haemorrhoids", "defecation") to listOf("STOOL", "RECTUM"),
         listOf("urinary", "urine", "bladder", "kidney", "kidneys", "prostate", "urethra", "micturition") to listOf("BLADDER", "KIDNEYS", "URINE", "URETHRA", "PROSTATE GLAND"),
         listOf("menses", "menstrual", "menstruation", "dysmenorrhea", "dysmenorrhoea", "amenorrhea", "leucorrhea", "leucorrhoea", "ovary", "uterus") to listOf("GENITALIA FEMALE"),
         listOf("cough", "coughing", "expectoration", "sputum", "sputa", "hoarseness", "larynx") to listOf("COUGH", "EXPECTORATION", "RESPIRATION", "LARYNX AND TRACHEA"),
@@ -1085,6 +1085,13 @@ class AiRubricSuggester(
         val cleanLower = combined.lowercase()
             .replace("<", " worse ")
             .replace(">", " better ")
+            .replace("\\bloose\\s+(motion|motions|stool|stools)\\b".toRegex(), " diarrhea ")
+            .replace("\\b4\\s*[-–to]+\\s*8\\s*p\\.?m\\.?\\b".toRegex(), " afternoon 4 p.m. to 8 p.m. ")
+            .replace("\\b4\\s*p\\.?m\\.?\\b".toRegex(), " afternoon 4 p.m. ")
+            .replace("\\b[12]\\s*a\\.?m\\.?\\b".toRegex(), " midnight after 2 a.m. ")
+            .replace("\\b3\\s*a\\.?m\\.?\\b".toRegex(), " morning after 3 a.m. ")
+            .replace("\\b11\\s*a\\.?m\\.?\\b".toRegex(), " forenoon 11 a.m. ")
+            .replace("\\b(cold\\s+wet|wet\\s+weather)\\b".toRegex(), " cold wet weather agg. ")
             .replace("[-:,;./()+]".toRegex(), " ")
             .replace("\\s+".toRegex(), " ")
             .trim()
@@ -1290,6 +1297,11 @@ class AiRubricSuggester(
                 } else if (containsWord(normLower, "constipation")) {
                     searchPhrases.addAll(listOf("constipation", "constipation, ineffectual", "hard"))
                     keywords.addAll(listOf("constipation", "hard"))
+                } else if (containsWord(normLower, "diarrhea") || containsWord(normLower, "diarrhoea")) {
+                    val extras = meaningfulTokens.filter { it != "diarrhea" && it != "diarrhoea" && it != "after" }
+                    extras.forEach { ex -> searchPhrases.add("diarrhea, $ex") }
+                    searchPhrases.addAll(listOf("diarrhea", "diarrhea, morning"))
+                    keywords.addAll(listOf("diarrhea") + extras)
                 } else {
                     meaningfulTokens.forEach { tok ->
                         searchPhrases.add(tok)
@@ -1385,6 +1397,12 @@ class AiRubricSuggester(
                 // Modality-aware combos
                 val hasAgg = nonLocations.contains("agg.")
                 val hasAmel = nonLocations.contains("amel.")
+                if (normLower.contains("4 p m") || normLower.contains("4 pm") || (normLower.contains("afternoon") && cleanLower.contains("4"))) {
+                    searchPhrases.addAll(listOf("afternoon, 4 p.m.", "afternoon, 4 p.m. to 8 p.m.", "afternoon"))
+                }
+                if (normLower.contains("midnight") && normLower.contains("2")) {
+                    searchPhrases.addAll(listOf("midnight, after", "night, after 2 a.m."))
+                }
                 for (mod in nonLocations.filter { it != "agg." && it != "amel." }.take(4)) {
                     if (hasAgg) searchPhrases.add("$mod, agg.")
                     if (hasAmel) searchPhrases.add("$mod, amel.")

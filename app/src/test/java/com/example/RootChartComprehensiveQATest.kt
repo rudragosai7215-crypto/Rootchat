@@ -493,6 +493,10 @@ class RootChartComprehensiveQATest {
             expectedChapters = listOf("HEAD")
         )
         assertTrue("Worse/agg. rubric ($aggScore) must rank higher than amel. ($amelScore)", aggScore > amelScore)
+
+        // 4. Compound OPD phrasing: "Loose motion after milk" routes to STOOL/RECTUM diarrhea
+        val stoolChaps = ai.getTargetChaptersForCategory("Physical Particular", "Loose motion after milk")
+        assertTrue("Expected STOOL/RECTUM, got $stoolChaps", stoolChaps.contains("STOOL") || stoolChaps.contains("RECTUM"))
     }
 
     @Test
