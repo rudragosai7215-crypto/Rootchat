@@ -4288,6 +4288,7 @@ fun FollowUpStep(
                     value = draftVisitDate,
                     onValueChange = { draftVisitDate = it },
                     placeholder = "e.g. 12 Dec 2026",
+                    testTag = "input_followup_visit_date",
                     isDark = isDark
                 )
 
@@ -4297,6 +4298,7 @@ fun FollowUpStep(
                     onValueChange = { draftVisitSymptoms = it },
                     placeholder = "e.g. Joint pain worsened briefly on day 1, now 70% better and sleeping deeply.",
                     minLines = 2,
+                    testTag = "input_followup_visit_symptoms",
                     isDark = isDark
                 )
 
@@ -4413,6 +4415,7 @@ fun FollowUpStep(
                         value = draftAction,
                         onValueChange = { draftAction = it },
                         placeholder = "Sac Lac / Repeat / Remedy",
+                        testTag = "input_followup_visit_action",
                         isDark = isDark,
                         modifier = Modifier.weight(1.3f)
                     )
@@ -4421,6 +4424,7 @@ fun FollowUpStep(
                         value = draftRemedy,
                         onValueChange = { draftRemedy = it },
                         placeholder = "e.g. Calc / Sac Lac",
+                        testTag = "input_followup_visit_remedy",
                         isDark = isDark,
                         modifier = Modifier.weight(1f)
                     )
