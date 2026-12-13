@@ -69,8 +69,6 @@ import com.example.data.RepertoryRepository
 import com.example.data.SelectedRubric
 import com.example.data.SymptomEvaluationItem
 import com.example.ui.screens.caseflow.IosGroupedBox
-import com.example.ui.screens.caseflow.IosGroupedTextCell
-import com.example.ui.screens.caseflow.IosHairlineDivider
 import com.example.ui.screens.caseflow.RepertorizationStep
 import com.example.ui.screens.caseflow.RepertorySelectionCard
 import com.example.ui.theme.CreamIvoryMuted
@@ -481,7 +479,7 @@ fun QuickRepertorizationScreen(
                         ctaText = "Continue to Quick Repertorization"
                     )
                 } else {
-                    // Step 2: Unified iOS Grouped Repertory & Symptom Note Card
+                    // Step 2: Compact Active Repertory Switcher Card
                     IosGroupedBox(isDark = isDark) {
                         Row(
                             modifier = Modifier
@@ -522,16 +520,6 @@ fun QuickRepertorizationScreen(
                                     .padding(horizontal = 8.dp, vertical = 4.dp)
                             )
                         }
-                        IosHairlineDivider(isDark = isDark)
-                        IosGroupedTextCell(
-                            label = "SYMPTOM NOTE",
-                            value = clinicalNote,
-                            onValueChange = onClinicalNoteChanged,
-                            placeholder = "e.g. anxious, headache worse sun",
-                            minLines = 2,
-                            testTag = "input_quick_rep_note",
-                            isDark = isDark
-                        )
                     }
 
                     // Direct Repertorization Engine (Select Rubrics + Kent Grid + Results + MM)
@@ -550,7 +538,10 @@ fun QuickRepertorizationScreen(
                         formData = syntheticFormData,
                         onUpdateRubric = onUpdateRubric,
                         sortByCoverage = sortByCoverage,
-                        onToggleSortByCoverage = onToggleSortByCoverage
+                        onToggleSortByCoverage = onToggleSortByCoverage,
+                        isQuickScratchpad = true,
+                        quickAiQuery = clinicalNote,
+                        onQuickAiQueryChange = onClinicalNoteChanged
                     )
                 }
 

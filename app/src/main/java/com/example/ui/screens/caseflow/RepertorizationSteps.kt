@@ -98,6 +98,7 @@ import com.example.data.ClinicalFormData
 import com.example.data.FollowUpVisitItem
 import com.example.data.KentHierarchyHelper
 import com.example.data.KentObservationsCatalog
+import com.example.data.LsmcRow
 import com.example.data.MateriaMedicaRepository
 import com.example.data.RemedyRelationshipRepository
 import com.example.data.RemedyRelationshipSet
@@ -105,6 +106,7 @@ import com.example.data.RepertorizationScore
 import com.example.data.RepertoryRepository
 import com.example.data.RubricEntity
 import com.example.data.SelectedRubric
+import com.example.data.SymptomEvaluationItem
 import com.example.data.SymptomRubricGroup
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -358,28 +360,27 @@ fun AiSuggestedRubricsSectionA(
     onRemoveRubric: (Long) -> Unit,
     onPreviewRubric: (RubricEntity) -> Unit,
     isDark: Boolean,
-    isAcute: Boolean = true
+    isAcute: Boolean = true,
+    isQuickScratchpad: Boolean = false,
+    quickAiQuery: String = "",
+    onQuickAiQueryChange: (String) -> Unit = {}
 ) {
     val aiSuggester = remember(repertoryRepository) { AiRubricSuggester(repertoryRepository) }
 
     var isSectionExpanded by remember { mutableStateOf(true) }
-    var symptomGroups by remember { mutableStateOf<List<SymptomRubricGroup>?>(null) }
-    var isLoading by remember { mutableStateOf(false) }
+    var caseGroups by remember { mutableStateOf<List<SymptomRubricGroup>?>(null) }
+    var isCaseLoading by remember { mutableStateOf(false) }
+    var searchGroups by remember { mutableStateOf<List<SymptomRubricGroup>?>(null) }
+    var isSearchLoading by remember { mutableStateOf(false) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
-    var suggestedSearchQuery by remember { mutableStateOf("") }
-    var suggestedDbResults by remember { mutableStateOf<List<RubricEntity>>(emptyList()) }
+    var localSuggestedQuery by remember { mutableStateOf("") }
     var clarificationInputs by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
     var reanalysingIndices by remember { mutableStateOf<Set<Int>>(emptySet()) }
     val coroutineScope = rememberCoroutineScope()
 
-    LaunchedEffect(suggestedSearchQuery, repertoryType) {
-        val q = suggestedSearchQuery.trim()
-        if (q.length < 2) {
-            suggestedDbResults = emptyList()
-        } else {
-            delay(200)
-            suggestedDbResults = repertoryRepository.searchRubrics(q, repertoryType = repertoryType).take(10)
-        }
+    val suggestedSearchQuery = if (isQuickScratchpad) quickAiQuery else localSuggestedQuery
+    val setSuggestedSearchQuery: (String) -> Unit = { newVal ->
+        if (isQuickScratchpad) onQuickAiQueryChange(newVal) else localSuggestedQuery = newVal
     }
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
@@ -387,31 +388,107 @@ fun AiSuggestedRubricsSectionA(
     val tableBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val accentColor = if (isDark) TerracottaLight else TerracottaPrimary
 
-    LaunchedEffect(formData, repertoryType, refreshTrigger) {
-        if (formData == null) {
-            symptomGroups = emptyList()
+    // 1. Auto-fetch AI Suggested Rubrics from Case Analysis / Evaluation / Totality (Case Flow)
+    LaunchedEffect(formData, repertoryType, refreshTrigger, isQuickScratchpad) {
+        if (isQuickScratchpad || formData == null) {
+            caseGroups = emptyList()
+            isCaseLoading = false
             return@LaunchedEffect
         }
-        delay(450) // Debounce keystrokes in Quick Repertorization note
-        isLoading = true
+        isCaseLoading = true
         try {
-            symptomGroups = aiSuggester.generateSuggestionsForTotality(formData, repertoryType)
+            caseGroups = aiSuggester.generateSuggestionsForTotality(formData, repertoryType)
         } catch (e: Exception) {
-            symptomGroups = emptyList()
+            caseGroups = emptyList()
         } finally {
-            isLoading = false
+            isCaseLoading = false
         }
     }
 
-    val topUnselectedPairs = remember(symptomGroups, selectedRubrics, formData) {
-        symptomGroups.orEmpty().mapNotNull { g ->
+    val sq = suggestedSearchQuery.trim()
+    val sqLower = sq.lowercase()
+
+    val matchedCaseGroups = remember(caseGroups, sqLower, isQuickScratchpad) {
+        if (isQuickScratchpad || sqLower.isBlank()) {
+            emptyList()
+        } else {
+            caseGroups.orEmpty().filter { g ->
+                g.symptomText.lowercase().contains(sqLower) ||
+                    (sqLower.length < 3 && g.candidates.any {
+                        it.rubric.rubricText.lowercase().contains(sqLower) ||
+                            it.rubric.chapter.lowercase().contains(sqLower)
+                    })
+            }
+        }
+    }
+
+    val shouldRunAiSearch = sq.length >= 3 && (isQuickScratchpad || matchedCaseGroups.isEmpty())
+
+    // 2. Run AI Suggested Rubrics Engine directly on the query typed in Suggested Rubrics search bar
+    LaunchedEffect(sq, shouldRunAiSearch, repertoryType, refreshTrigger, formData) {
+        if (!shouldRunAiSearch) {
+            searchGroups = null
+            isSearchLoading = false
+            return@LaunchedEffect
+        }
+        isSearchLoading = true
+        delay(380)
+        try {
+            val parsedAnalysis = KentHierarchyHelper.extractQuickNoteSymptoms(sq)
+            val parsedEval = parsedAnalysis.map { item ->
+                SymptomEvaluationItem(
+                    symptomText = item.symptomText,
+                    grade = KentHierarchyHelper.suggestedEvaluationGrade(item.type, item.frequency),
+                    type = item.type,
+                    frequency = item.frequency
+                )
+            }
+            val queryFormData = (formData ?: ClinicalFormData()).copy(
+                chronicChiefComplaint = sq,
+                lsmcRows = listOf(LsmcRow(sensation = sq)),
+                symptomAnalysisList = parsedAnalysis,
+                symptomEvaluationList = parsedEval,
+                totalityNotes = sq,
+                repertoryType = repertoryType
+            )
+            searchGroups = aiSuggester.generateSuggestionsForTotality(queryFormData, repertoryType)
+        } catch (e: Exception) {
+            searchGroups = emptyList()
+        } finally {
+            isSearchLoading = false
+        }
+    }
+
+    val isLoading = if (shouldRunAiSearch) isSearchLoading else (!isQuickScratchpad && sq.isBlank() && isCaseLoading)
+    val visibleGroups: List<SymptomRubricGroup> = when {
+        sq.isBlank() -> if (isQuickScratchpad) emptyList() else caseGroups.orEmpty()
+        !isQuickScratchpad && matchedCaseGroups.isNotEmpty() -> matchedCaseGroups
+        shouldRunAiSearch -> searchGroups.orEmpty()
+        else -> emptyList()
+    }
+
+    val applyUpdatedGroup: (SymptomRubricGroup) -> Unit = { updatedGroup ->
+        if (shouldRunAiSearch) {
+            searchGroups = searchGroups?.map {
+                if (it.symptomIndex == updatedGroup.symptomIndex) updatedGroup else it
+            }
+        } else {
+            caseGroups = caseGroups?.map {
+                if (it.symptomIndex == updatedGroup.symptomIndex) updatedGroup else it
+            }
+        }
+    }
+
+    val topUnselectedPairs = remember(visibleGroups, selectedRubrics, formData) {
+        visibleGroups.mapNotNull { g ->
             val first = g.candidates.firstOrNull() ?: return@mapNotNull null
             if (selectedRubrics.any { it.id == first.rubric.id }) return@mapNotNull null
             first to g
         }
     }
-    val detectedSourceMode = remember(symptomGroups) {
-        if (symptomGroups.orEmpty().any { it.aiSourceMode == AiSourceMode.CLOUD_GEMINI }) {
+    val detectedSourceMode = remember(visibleGroups, caseGroups) {
+        val src = visibleGroups.ifEmpty { caseGroups.orEmpty() }
+        if (src.any { it.aiSourceMode == AiSourceMode.CLOUD_GEMINI }) {
             AiSourceMode.CLOUD_GEMINI
         } else {
             AiSourceMode.OFFLINE_ENGINE
@@ -448,8 +525,12 @@ fun AiSuggestedRubricsSectionA(
                     fontFamily = InterFontFamily
                 )
                 IosInfoIconButton(
-                    title = "Suggested Rubrics",
-                    guidance = "Candidate rubrics matched to your Totality of Symptoms in ${RepertoryRepository.repertoryDisplayTitle(repertoryType)} (${detectedSourceMode.label}). Tap a rubric row to preview remedies or '+ Add' to include it.",
+                    title = "AI Suggested Rubrics",
+                    guidance = if (isQuickScratchpad) {
+                        "Type one or more comma-separated symptoms below for AI-ranked rubric suggestions in ${RepertoryRepository.repertoryDisplayTitle(repertoryType)} (${detectedSourceMode.label})."
+                    } else {
+                        "Auto-pulls symptoms from Analysis, Evaluation, and Totality in ${RepertoryRepository.repertoryDisplayTitle(repertoryType)} (${detectedSourceMode.label}). Search any clinical symptom below for instant AI rubric suggestions."
+                    },
                     isDark = isDark
                 )
             }
@@ -519,128 +600,11 @@ fun AiSuggestedRubricsSectionA(
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 IosSearchBar(
                     query = suggestedSearchQuery,
-                    onQueryChange = { suggestedSearchQuery = it },
-                    placeholder = "Search suggested rubrics",
+                    onQueryChange = setSuggestedSearchQuery,
+                    placeholder = "Search symptom for AI rubrics...",
                     isDark = isDark,
                     testTag = "input_search_ai_suggested"
                 )
-
-                val sq = suggestedSearchQuery.trim().lowercase()
-                val visibleGroups = remember(symptomGroups, sq) {
-                    val base = symptomGroups.orEmpty()
-                    if (sq.isBlank()) base
-                    else base.mapNotNull { g ->
-                        val symptomMatches = g.symptomText.lowercase().contains(sq)
-                        if (symptomMatches) {
-                            g
-                        } else {
-                            val matchingCands = g.candidates.filter {
-                                it.rubric.rubricText.lowercase().contains(sq) ||
-                                    it.rubric.chapter.lowercase().contains(sq)
-                            }
-                            if (matchingCands.isNotEmpty()) g.copy(candidates = matchingCands) else null
-                        }
-                    }
-                }
-
-                if (sq.isNotBlank() && suggestedDbResults.isNotEmpty()) {
-                    IosGroupedBox(isDark = isDark) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(iosHeaderBg)
-                                .padding(horizontal = 14.dp, vertical = 8.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Repertory Matches",
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = iosMuted
-                            )
-                            Text(
-                                text = "${suggestedDbResults.size}",
-                                fontSize = 11.sp,
-                                color = iosMuted
-                            )
-                        }
-                        IosHairlineDivider(isDark)
-                        suggestedDbResults.forEachIndexed { dIdx, rub ->
-                            val isSel = selectedRubrics.any { it.id == rub.id }
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(if (isSel) accentColor.copy(alpha = 0.06f) else Color.Transparent)
-                                    .clickable { onPreviewRubric(rub) }
-                                    .padding(horizontal = 14.dp, vertical = 10.dp),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
-                                    Text(
-                                        text = rub.chapter.uppercase(),
-                                        fontSize = 10.5.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = accentColor
-                                    )
-                                    HighlightedRubricText(
-                                        text = rub.rubricText,
-                                        query = suggestedSearchQuery,
-                                        baseColor = iosText,
-                                        highlightColor = accentColor,
-                                        fontSize = 13.5.sp,
-                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(999.dp))
-                                        .background(if (isSel) accentColor else iosChipBg)
-                                        .border(
-                                            0.7.dp,
-                                            if (isSel) accentColor else iosGroupedBorderColor(isDark),
-                                            RoundedCornerShape(999.dp)
-                                        )
-                                        .clickable {
-                                            if (isSel) {
-                                                onRemoveRubric(rub.id)
-                                            } else {
-                                                val remMap = RepertoryRepository.parseRubricRemedies(rub.remediesJson)
-                                                val (mGrade, mType) = KentHierarchyHelper.matchEvaluationForRubric(
-                                                    rub.chapter,
-                                                    rub.rubricText,
-                                                    formData?.symptomEvaluationList.orEmpty(),
-                                                    formData?.symptomAnalysisList.orEmpty()
-                                                )
-                                                onAddRubric(
-                                                    SelectedRubric(
-                                                        id = rub.id,
-                                                        chapter = rub.chapter,
-                                                        rubricText = rub.rubricText,
-                                                        remedies = remMap,
-                                                        evaluationGrade = mGrade,
-                                                        symptomType = mType
-                                                    )
-                                                )
-                                            }
-                                        }
-                                        .padding(horizontal = 11.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = if (isSel) "Added" else "+ Add",
-                                        fontSize = 11.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = if (isSel) Color.White else iosText
-                                    )
-                                }
-                            }
-                            if (dIdx < suggestedDbResults.lastIndex) {
-                                IosHairlineDivider(isDark)
-                            }
-                        }
-                    }
-                }
 
                 if (isLoading) {
                     IosGroupedBox(isDark = isDark) {
@@ -657,27 +621,27 @@ fun AiSuggestedRubricsSectionA(
                                 color = accentColor
                             )
                             Text(
-                                text = "Finding matching rubrics...",
+                                text = "Finding AI suggested rubrics...",
                                 fontSize = 12.5.sp,
                                 color = iosMuted
                             )
                         }
                     }
-                } else if (symptomGroups == null || symptomGroups!!.isEmpty()) {
-                    if (sq.isBlank()) {
-                        IosGroupedBox(isDark = isDark) {
-                            Text(
-                                text = "Add symptoms in Totality (${if (isAcute) "Step 16" else "Step 22"}) to see rubric matches.",
-                                fontSize = 12.5.sp,
-                                color = iosMuted,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
-                            )
-                        }
-                    }
-                } else if (visibleGroups.isEmpty() && suggestedDbResults.isEmpty()) {
+                } else if (visibleGroups.isEmpty()) {
                     IosGroupedBox(isDark = isDark) {
                         Text(
-                            text = "No matching suggested rubrics",
+                            text = when {
+                                isQuickScratchpad && sq.isEmpty() ->
+                                    "Type a symptom above for AI suggested rubrics (e.g. fear of death, headache worse sun)."
+                                isQuickScratchpad && sq.length < 3 ->
+                                    "Type at least 3 characters for AI rubric suggestions."
+                                !isQuickScratchpad && sq.isEmpty() ->
+                                    "Add symptoms in Analysis, Evaluation, or Totality (${if (isAcute) "Step 16" else "Step 22"}) — or search a symptom above."
+                                !isQuickScratchpad && sq.length < 3 ->
+                                    "Type at least 3 characters for AI rubric suggestions."
+                                else ->
+                                    "No AI rubric matches found for \"$sq\"."
+                            },
                             fontSize = 12.5.sp,
                             color = iosMuted,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
@@ -751,9 +715,7 @@ fun AiSuggestedRubricsSectionA(
                                                                         clarification = opt.clarificationText,
                                                                         category = if (opt.targetChapter == "MIND") "Mental General" else group.category
                                                                     )
-                                                                    symptomGroups = symptomGroups?.map {
-                                                                        if (it.symptomIndex == group.symptomIndex) updatedGroup else it
-                                                                    }
+                                                                    applyUpdatedGroup(updatedGroup)
                                                                 } finally {
                                                                     reanalysingIndices = reanalysingIndices - group.symptomIndex
                                                                 }
@@ -804,9 +766,7 @@ fun AiSuggestedRubricsSectionA(
                                                                 category = group.category,
                                                                 broadenSearch = true
                                                             )
-                                                            symptomGroups = symptomGroups?.map {
-                                                                if (it.symptomIndex == group.symptomIndex) updatedGroup else it
-                                                            }
+                                                            applyUpdatedGroup(updatedGroup)
                                                         } finally {
                                                             reanalysingIndices = reanalysingIndices - group.symptomIndex
                                                         }
@@ -832,9 +792,7 @@ fun AiSuggestedRubricsSectionA(
                                                                 clarification = trimmed,
                                                                 category = group.category
                                                             )
-                                                            symptomGroups = symptomGroups?.map {
-                                                                if (it.symptomIndex == group.symptomIndex) updatedGroup else it
-                                                            }
+                                                            applyUpdatedGroup(updatedGroup)
                                                         } finally {
                                                             reanalysingIndices = reanalysingIndices - group.symptomIndex
                                                         }
@@ -1010,7 +968,10 @@ fun RepertorizationStep(
     formData: ClinicalFormData? = null,
     onUpdateRubric: (SelectedRubric) -> Unit = {},
     sortByCoverage: Boolean = false,
-    onToggleSortByCoverage: (Boolean) -> Unit = {}
+    onToggleSortByCoverage: (Boolean) -> Unit = {},
+    isQuickScratchpad: Boolean = false,
+    quickAiQuery: String = "",
+    onQuickAiQueryChange: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val coroutineScope = rememberCoroutineScope()
@@ -1305,7 +1266,10 @@ fun RepertorizationStep(
                 onRemoveRubric = onRemoveRubric,
                 onPreviewRubric = { rubricForPreview = it },
                 isDark = isDark,
-                isAcute = caseEntity?.caseType?.equals("ACUTE", ignoreCase = true) != false
+                isAcute = caseEntity?.caseType?.equals("ACUTE", ignoreCase = true) != false,
+                isQuickScratchpad = isQuickScratchpad,
+                quickAiQuery = quickAiQuery,
+                onQuickAiQueryChange = onQuickAiQueryChange
             )
 
             // Quick Switch to Tab 1 (Results)
