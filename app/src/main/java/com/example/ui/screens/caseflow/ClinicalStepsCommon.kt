@@ -1291,23 +1291,25 @@ fun ObservationStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    val subtextColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
-
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IosSectionHeader(title = "Clinician Observation", isDark = isDark)
-        Text(
-            text = "Record objective observations of demeanor, body language, facial micro-expressions, posture, speech tempo, and emotional manner (distinct from patient's own words).",
-            fontSize = 12.sp,
-            lineHeight = 16.5.sp,
-            color = subtextColor,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IosSectionHeader(title = "Clinician Observation", isDark = isDark)
+            IosInfoIconButton(
+                title = "Clinician Observation",
+                guidance = "Record objective observations of demeanor, body language, posture, speech tempo, and emotional manner (distinct from patient's own words).",
+                isDark = isDark
+            )
+        }
         IosGroupedBox(isDark = isDark) {
             IosGroupedTextCell(
-                label = "CLINICIAN'S CLINICAL OBSERVATION",
+                label = "CLINICAL OBSERVATION",
                 value = formData.clinicianObservation,
                 onValueChange = { onUpdateForm(formData.copy(clinicianObservation = it)) },
-                placeholder = "e.g. Patient sits on the edge of the chair, biting nails nervously. Rapid anxious speech, avoids eye contact when discussing family...",
+                placeholder = "Restless posture, avoids eye contact...",
                 minLines = 8,
                 isRequired = true,
                 testTag = "input_clinician_observation",
@@ -1327,30 +1329,32 @@ fun MentalLifeSpanStep(
     isDark: Boolean,
     isAcute: Boolean
 ) {
-    val subtextColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
-
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        IosSectionHeader(
-            title = if (isAcute) "Acute Mental State" else "Mental & Life Span",
-            isDark = isDark
-        )
-        Text(
-            text = if (isAcute) {
-                "Patient's own account of acute mental state, fears, anxieties, mood alterations, and psychological reactions during this illness."
-            } else {
-                "Comprehensive account of mental disposition, childhood environment, grief, mortification, life milestones, temperament, and relationships."
-            },
-            fontSize = 12.sp,
-            lineHeight = 16.5.sp,
-            color = subtextColor,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IosSectionHeader(
+                title = if (isAcute) "Acute Mental State" else "Mental & Life Span",
+                isDark = isDark
+            )
+            IosInfoIconButton(
+                title = if (isAcute) "Acute Mental State" else "Mental & Life Span",
+                guidance = if (isAcute) {
+                    "Patient's own account of acute mental state, fears, anxieties, mood alterations, and psychological reactions during this illness."
+                } else {
+                    "Comprehensive account of mental disposition, childhood environment, grief, mortification, life milestones, temperament, and relationships."
+                },
+                isDark = isDark
+            )
+        }
         IosGroupedBox(isDark = isDark) {
             IosGroupedTextCell(
-                label = if (isAcute) "ACUTE MENTAL STATE & PERSONALITY" else "MENTAL & LIFE SPAN NARRATIVE",
+                label = if (isAcute) "ACUTE MENTAL STATE" else "MENTAL & LIFE SPAN",
                 value = formData.mentalLifeSpan,
                 onValueChange = { onUpdateForm(formData.copy(mentalLifeSpan = it)) },
-                placeholder = "Enter patient's subjective psychological state in their own words...",
+                placeholder = if (isAcute) "Fears, anxiety, mood in patient's words..." else "Temperament, grief, life events...",
                 minLines = 9,
                 isRequired = true,
                 testTag = "input_mental_life_span",
@@ -1384,10 +1388,10 @@ fun MiasmaticEvaluationStep(
             )
             IosHairlineDivider(isDark)
             IosGroupedTextCell(
-                label = "MIASMATIC REASONING & CLINICAL ANALYSIS NOTES",
+                label = "MIASMATIC REASONING",
                 value = formData.miasmaticNotes,
                 onValueChange = { onUpdateForm(formData.copy(miasmaticNotes = it)) },
-                placeholder = "Detail the clinical justification: Psoric functional disturbances and itch, Sycotic overgrowth/incoordination, Syphilitic destructive degeneration, or Tubercular rapid wasting...",
+                placeholder = "Psoric, Sycotic or Syphilitic justification...",
                 minLines = 6,
                 testTag = "input_miasmatic_notes",
                 isDark = isDark
@@ -1407,152 +1411,103 @@ fun AnalysisOfSymptomsStep(
 ) {
     val types = KentHierarchyHelper.ALL_TYPES
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
-    val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
-    var quickNote by remember { mutableStateOf("") }
     var statusNotice by remember { mutableStateOf<String?>(null) }
+    var draftDefaultType by remember { mutableStateOf("Physical General") }
+    var draftDefaultFreq by remember { mutableStateOf("Common") }
 
     val muted = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
     val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
 
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Quick Intake Pull + Hinglish / Raw Note Extractor
-        IosSectionHeader(title = "Classification & Frequency (Kent Hierarchy)", isDark = isDark)
-        IosGroupedBox(isDark = isDark) {
-            Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(
-                    text = "Pull symptoms directly from your case intake or type quick notes separated by commas.",
-                    fontSize = 12.sp,
-                    color = muted
-                )
+    // Keep at least 1 manual Totality/Symptom card visible by default so doctors fill directly
+    val displayItems = if (formData.symptomAnalysisList.isEmpty()) {
+        listOf(SymptomAnalysisItem(symptomText = "", type = draftDefaultType, frequency = draftDefaultFreq))
+    } else {
+        formData.symptomAnalysisList
+    }
+    val isShowingDraftPlaceholder = formData.symptomAnalysisList.isEmpty()
 
-                OutlinedButton(
-                    onClick = {
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IosSectionHeader(title = "Classification & Frequency", isDark = isDark)
+            IosInfoIconButton(
+                title = "Symptom Analysis",
+                guidance = "Classify each clinical symptom into Mental/Physical General or Particular and mark whether it is Common or Uncommon.",
+                isDark = isDark
+            )
+        }
+
+        // Compact Auto-Pull bar (Quick clinical note + Extract removed)
+        IosGroupedBox(isDark = isDark) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 46.dp)
+                    .clickable {
                         val pulled = KentHierarchyHelper.extractSymptomsFromForm(formData)
                         if (pulled.isEmpty()) {
-                            statusNotice = "No symptoms found in earlier intake fields yet."
+                            statusNotice = "No intake symptoms found yet."
                         } else {
                             val existingKeys = formData.symptomAnalysisList.map { it.symptomText.trim().lowercase() }.toSet()
                             val newItems = pulled.filter { it.symptomText.trim().lowercase() !in existingKeys }
                             val merged = formData.symptomAnalysisList + newItems
                             onUpdateForm(formData.copy(symptomAnalysisList = merged))
                             statusNotice = if (newItems.isNotEmpty()) {
-                                "Pulled ${newItems.size} symptom(s) from case intake."
+                                "Pulled ${newItems.size} symptom(s) from intake."
                             } else {
-                                "All intake symptoms are already in Analysis."
+                                "All intake symptoms already added."
                             }
                         }
-                    },
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("btn_auto_pull_symptoms")
-                ) {
-                    Icon(Icons.Default.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp), tint = accentTerracotta)
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "Auto-Pull Symptoms from Case Intake",
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = accentTerracotta
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    OutlinedTextField(
-                        value = quickNote,
-                        onValueChange = { quickNote = it },
-                        placeholder = { Text("Quick clinical note (e.g. headache in sun, desires salt)", fontSize = 12.sp, color = muted) },
-                        singleLine = true,
-                        shape = RoundedCornerShape(10.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = accentTerracotta,
-                            unfocusedBorderColor = borderColor,
-                            focusedTextColor = textColor,
-                            unfocusedTextColor = textColor,
-                            focusedContainerColor = chipBg,
-                            unfocusedContainerColor = chipBg
-                        ),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("input_quick_extract")
-                    )
-
-                    Button(
-                        onClick = {
-                            val extracted = KentHierarchyHelper.extractQuickNoteSymptoms(quickNote)
-                            if (extracted.isNotEmpty()) {
-                                val existingKeys = formData.symptomAnalysisList.map { it.symptomText.trim().lowercase() }.toSet()
-                                val fresh = extracted.filter { it.symptomText.trim().lowercase() !in existingKeys }
-                                onUpdateForm(formData.copy(symptomAnalysisList = formData.symptomAnalysisList + fresh))
-                                quickNote = ""
-                                statusNotice = "Extracted ${fresh.size} classified symptom(s)."
-                            }
-                        },
-                        enabled = quickNote.trim().length >= 3,
-                        colors = ButtonDefaults.buttonColors(containerColor = accentTerracotta),
-                        shape = RoundedCornerShape(10.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 14.dp, vertical = 10.dp),
-                        modifier = Modifier
-                            .heightIn(min = 52.dp)
-                            .testTag("btn_quick_extract")
-                    ) {
-                        Text("Extract", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
                     }
-                }
-
-                if (statusNotice != null) {
-                    Text(
-                        text = statusNotice!!,
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
-                        color = accentSage
-                    )
-                }
+                    .testTag("btn_auto_pull_symptoms")
+                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                horizontalArrangement = Arrangement.Center,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(15.dp), tint = accentTerracotta)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "Auto-Pull from Case Intake",
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = accentTerracotta
+                )
+            }
+            if (statusNotice != null) {
+                IosHairlineDivider(isDark)
+                Text(
+                    text = statusNotice!!,
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = accentSage,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
+                )
             }
         }
 
-        if (formData.symptomAnalysisList.isEmpty()) {
-            IosGroupedBox(isDark = isDark) {
-                Box(
+        displayItems.forEachIndexed { index, item ->
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(vertical = 22.dp, horizontal = 16.dp),
-                    contentAlignment = Alignment.Center
+                        .padding(horizontal = 6.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "No symptoms analyzed yet. Tap 'Auto-Pull' above or '+ Add Symptom' below.",
-                        fontSize = 12.5.sp,
+                        text = "SYMPTOM ${(index + 1).toString().padStart(2, '0')}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        letterSpacing = 0.45.sp,
                         color = muted
                     )
-                }
-            }
-        } else {
-            formData.symptomAnalysisList.forEachIndexed { index, item ->
-                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 6.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "SYMPTOM ${(index + 1).toString().padStart(2, '0')}",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            letterSpacing = 0.45.sp,
-                            color = muted
-                        )
+                    if (!isShowingDraftPlaceholder && formData.symptomAnalysisList.size > 1) {
                         Text(
                             text = "Remove",
                             fontSize = 11.sp,
@@ -1565,120 +1520,122 @@ fun AnalysisOfSymptomsStep(
                             }
                         )
                     }
-                    IosGroupedBox(isDark = isDark) {
-                        IosGroupedTextCell(
-                            label = "SYMPTOM DESCRIPTION",
-                            value = item.symptomText,
-                            onValueChange = { newVal ->
+                }
+                IosGroupedBox(isDark = isDark) {
+                    IosGroupedTextCell(
+                        label = "SYMPTOM DESCRIPTION",
+                        value = item.symptomText,
+                        onValueChange = { newVal ->
+                            if (isShowingDraftPlaceholder) {
+                                if (newVal.isNotEmpty()) {
+                                    onUpdateForm(
+                                        formData.copy(
+                                            symptomAnalysisList = listOf(
+                                                item.copy(symptomText = newVal)
+                                            )
+                                        )
+                                    )
+                                }
+                            } else {
                                 val updated = formData.symptomAnalysisList.toMutableList()
                                 updated[index] = item.copy(symptomText = newVal)
                                 onUpdateForm(formData.copy(symptomAnalysisList = updated))
-                            },
-                            placeholder = "e.g. Extreme thirst for large quantities of cold water",
-                            testTag = "input_analysis_text_$index",
-                            isDark = isDark
-                        )
-                        IosHairlineDivider(isDark)
+                            }
+                        },
+                        placeholder = "Type clinical symptom...",
+                        testTag = "input_analysis_text_$index",
+                        isDark = isDark
+                    )
+                    IosHairlineDivider(isDark)
 
-                        // 2x2 Symptom Classification Chips (Mental/Physical General/Particular)
-                        Column(
-                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text(
-                                text = "Symptom classification",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = muted,
-                                fontFamily = InterFontFamily
-                            )
-                            types.chunked(2).forEach { rowTypes ->
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                ) {
-                                    rowTypes.forEach { tp ->
-                                        val isTypeSelected = item.type.equals(tp, ignoreCase = true)
-                                        Box(
-                                            modifier = Modifier
-                                                .weight(1f)
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isTypeSelected) accentTerracotta.copy(alpha = 0.14f) else chipBg)
-                                                .border(
-                                                    width = if (isTypeSelected) 1.dp else 0.8.dp,
-                                                    color = if (isTypeSelected) accentTerracotta else iosGroupedBorderColor(isDark),
-                                                    shape = RoundedCornerShape(8.dp)
-                                                )
-                                                .clickable {
+                    // 2x2 Symptom Classification Chips (Mental/Physical General/Particular)
+                    Column(
+                        modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = "Classification",
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = muted,
+                            fontFamily = InterFontFamily
+                        )
+                        types.chunked(2).forEach { rowTypes ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                rowTypes.forEach { tp ->
+                                    val isTypeSelected = item.type.equals(tp, ignoreCase = true)
+                                    Box(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .background(if (isTypeSelected) accentTerracotta.copy(alpha = 0.14f) else chipBg)
+                                            .border(
+                                                width = if (isTypeSelected) 1.dp else 0.8.dp,
+                                                color = if (isTypeSelected) accentTerracotta else iosGroupedBorderColor(isDark),
+                                                shape = RoundedCornerShape(8.dp)
+                                            )
+                                            .clickable {
+                                                if (isShowingDraftPlaceholder) {
+                                                    draftDefaultType = tp
+                                                } else {
                                                     val updated = formData.symptomAnalysisList.toMutableList()
                                                     updated[index] = item.copy(type = tp)
                                                     onUpdateForm(formData.copy(symptomAnalysisList = updated))
                                                 }
-                                                .padding(vertical = 9.dp, horizontal = 8.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                text = tp,
-                                                fontSize = 12.sp,
-                                                fontWeight = if (isTypeSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                                color = if (isTypeSelected) accentTerracotta else textColor,
-                                                maxLines = 1,
-                                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-
-                        IosHairlineDivider(isDark)
-
-                        // Frequency Toggle (Common / Uncommon) — Zero Eval badge here!
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 13.dp, vertical = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = "Frequency",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = muted
-                            )
-                            Row(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(9.dp))
-                                    .background(chipBg)
-                                    .padding(3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                listOf("Common", "Uncommon").forEach { freq ->
-                                    val isSelected = item.frequency.equals(freq, ignoreCase = true)
-                                    val activeBg = if (freq == "Common") accentSage else accentTerracotta
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .background(if (isSelected) activeBg else Color.Transparent)
-                                            .clickable {
-                                                val updated = formData.symptomAnalysisList.toMutableList()
-                                                updated[index] = item.copy(frequency = freq)
-                                                onUpdateForm(formData.copy(symptomAnalysisList = updated))
                                             }
-                                            .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            .padding(vertical = 9.dp, horizontal = 8.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Text(
-                                            text = freq,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isSelected) Color.White else muted
+                                            text = tp,
+                                            fontSize = 12.sp,
+                                            fontWeight = if (isTypeSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (isTypeSelected) accentTerracotta else textColor,
+                                            maxLines = 1,
+                                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                         )
                                     }
                                 }
                             }
                         }
+                    }
+
+                    IosHairlineDivider(isDark)
+
+                    // Frequency Segmented Toggle (Common / Uncommon)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 13.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Frequency",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = muted
+                        )
+                        IosSegmentedControl(
+                            options = listOf("Common", "Uncommon"),
+                            selectedIndex = if (item.frequency.equals("Uncommon", ignoreCase = true)) 1 else 0,
+                            onSelect = { selIdx ->
+                                val freq = if (selIdx == 1) "Uncommon" else "Common"
+                                if (isShowingDraftPlaceholder) {
+                                    draftDefaultFreq = freq
+                                } else {
+                                    val updated = formData.symptomAnalysisList.toMutableList()
+                                    updated[index] = item.copy(frequency = freq)
+                                    onUpdateForm(formData.copy(symptomAnalysisList = updated))
+                                }
+                            },
+                            isDark = isDark,
+                            accentSelectedText = true,
+                            modifier = Modifier.width(184.dp)
+                        )
                     }
                 }
             }
@@ -1686,9 +1643,13 @@ fun AnalysisOfSymptomsStep(
 
         Button(
             onClick = {
-                val updated = formData.symptomAnalysisList.toMutableList()
-                updated.add(SymptomAnalysisItem(type = "Physical General", frequency = "Common"))
-                onUpdateForm(formData.copy(symptomAnalysisList = updated))
+                val base = if (isShowingDraftPlaceholder) {
+                    mutableListOf(SymptomAnalysisItem(type = draftDefaultType, frequency = draftDefaultFreq))
+                } else {
+                    formData.symptomAnalysisList.toMutableList()
+                }
+                base.add(SymptomAnalysisItem(type = "Physical General", frequency = "Common"))
+                onUpdateForm(formData.copy(symptomAnalysisList = base))
             },
             colors = ButtonDefaults.buttonColors(containerColor = accentTerracotta),
             shape = RoundedCornerShape(12.dp),
@@ -1699,7 +1660,7 @@ fun AnalysisOfSymptomsStep(
         ) {
             Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Add Symptom to Analysis", fontWeight = FontWeight.SemiBold)
+            Text("Add Symptom", fontWeight = FontWeight.SemiBold)
         }
     }
 }
@@ -1715,10 +1676,6 @@ fun EvaluationOfSymptomsStep(
 ) {
     val grades = listOf("+", "++", "+++")
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
-    val dividerColor = if (isDark) EditorialDividerDark else EditorialDividerLight
     val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
@@ -1730,7 +1687,7 @@ fun EvaluationOfSymptomsStep(
     val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        // Intensity Summary Strip (+++ | ++ | +)
+        // Intensity Summary Strip (+++ | ++ | + only)
         IosGroupedBox(isDark = isDark) {
             Row(
                 modifier = Modifier
@@ -1738,21 +1695,26 @@ fun EvaluationOfSymptomsStep(
                     .padding(vertical = 11.dp, horizontal = 6.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                EvalMetricCell(count = count3, label = "+++ High", valueColor = accentTerracotta, subtextColor = muted, modifier = Modifier.weight(1f))
+                EvalMetricCell(count = count3, label = "+++", valueColor = accentTerracotta, subtextColor = muted, modifier = Modifier.weight(1f))
                 Box(modifier = Modifier.width(0.6.dp).height(24.dp).background(iosHairlineColor(isDark)))
-                EvalMetricCell(count = count2, label = "++ Marked", valueColor = Color(0xFFD97724), subtextColor = muted, modifier = Modifier.weight(1f))
+                EvalMetricCell(count = count2, label = "++", valueColor = Color(0xFFD97724), subtextColor = muted, modifier = Modifier.weight(1f))
                 Box(modifier = Modifier.width(0.6.dp).height(24.dp).background(iosHairlineColor(isDark)))
-                EvalMetricCell(count = count1, label = "+ Common", valueColor = accentSage, subtextColor = muted, modifier = Modifier.weight(1f))
+                EvalMetricCell(count = count1, label = "+", valueColor = accentSage, subtextColor = muted, modifier = Modifier.weight(1f))
             }
         }
 
-        IosSectionHeader(title = "Evaluation of Symptoms (Kent Hierarchy)", isDark = isDark)
-        Text(
-            text = "Grades (+ / ++ / +++) assigned here flow directly into Totality and weighted Kent Repertorization.",
-            fontSize = 12.sp,
-            color = muted,
-            modifier = Modifier.padding(horizontal = 4.dp)
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IosSectionHeader(title = "Evaluation of Symptoms", isDark = isDark)
+            IosInfoIconButton(
+                title = "Evaluation Guide",
+                guidance = "Grades (+ / ++ / +++) assigned here flow directly into Totality and weighted Kent Repertorization.",
+                isDark = isDark
+            )
+        }
 
         if (formData.symptomAnalysisList.isNotEmpty()) {
             IosGroupedBox(isDark = isDark) {

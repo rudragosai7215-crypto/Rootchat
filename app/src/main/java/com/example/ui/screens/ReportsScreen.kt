@@ -214,11 +214,6 @@ fun ReportsScreen(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
-                Text(
-                    text = "Case volume, similimum patterns & potency habits",
-                    fontSize = 12.5.sp,
-                    color = subtextColor
-                )
             }
         }
 
@@ -354,7 +349,7 @@ fun ReportsScreen(
 
                     if (totalCases == 0) {
                         Text(
-                            text = "No cases recorded yet to compute protocol ratios.",
+                            text = "No data yet",
                             fontSize = 12.5.sp,
                             color = subtextColor
                         )
@@ -415,7 +410,7 @@ fun ReportsScreen(
 
                     if (topRemedies.isEmpty()) {
                         Text(
-                            text = "Prescribe remedies in Acute, Chronic or Quick cases to build rankings.",
+                            text = "No prescriptions yet",
                             fontSize = 12.5.sp,
                             color = subtextColor
                         )
@@ -530,7 +525,7 @@ fun ReportsScreen(
 
                     if (topPotencies.isEmpty()) {
                         Text(
-                            text = "Potency distribution populates as prescriptions are completed.",
+                            text = "No prescriptions yet",
                             fontSize = 12.5.sp,
                             color = subtextColor
                         )

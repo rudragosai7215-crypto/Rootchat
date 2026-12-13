@@ -271,9 +271,8 @@ fun ProfileScreen(
                     }
 
                     Text(
-                        text = "All case records in the library are securely associated with clinician name \"$currentClinicianName\". Logging out returns to the Clinician Sign-In screen:\n• Signing in with \"$currentClinicianName\" instantly restores all your cases.\n• Signing in with a different name initializes a clean workspace.",
+                        text = "Cases stay linked to \"$currentClinicianName\".",
                         fontSize = 12.sp,
-                        lineHeight = 17.sp,
                         color = subtextColor
                     )
 
@@ -358,45 +357,6 @@ fun ProfileScreen(
                 }
             }
         }
-
-        // Classical Wisdom Citation
-        item {
-            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark, shape = RoundedCornerShape(14.dp)) {
-                Column(modifier = Modifier.padding(16.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Default.MenuBook,
-                            contentDescription = null,
-                            tint = if (isDark) SageGreenLight else SageGreenPrimary,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "Organon of Medicine · § 153",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            color = if (isDark) SageGreenLight else SageGreenPrimary
-                        )
-                    }
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        text = "“In searching after a specific homoeopathic remedy... the more striking, singular, uncommon and peculiar (characteristic) signs and symptoms of the case of disease are chiefly and almost solely to be kept in view.”",
-                        fontFamily = InterFontFamily,
-                        fontSize = 13.sp,
-                        lineHeight = 19.sp,
-                        color = textColor
-                    )
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Text(
-                        text = "— Dr. Christian Friedrich Samuel Hahnemann",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = subtextColor
-                    )
-                }
-            }
-        }
     }
 
     if (showLogoutDialog) {
@@ -418,9 +378,8 @@ fun ProfileScreen(
                         color = textColor
                     )
                     Text(
-                        text = "Data Continuity Details:\n• Logging back in as \"$currentClinicianName\" will immediately restore all your saved case records.\n• Logging in with a different clinician name will initialize a fresh workspace.",
+                        text = "Cases remain saved under \"$currentClinicianName\".",
                         fontSize = 12.5.sp,
-                        lineHeight = 17.sp,
                         color = subtextColor
                     )
                 }

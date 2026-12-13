@@ -272,12 +272,10 @@ object ClassicalRepertoryCatalog {
             )
         ) {
             val directItems = allDbChapters.distinct().sorted().mapIndexed { idx, raw ->
-                val formatted = raw.lowercase().split(" ")
-                    .joinToString(" ") { w -> w.replaceFirstChar { c -> c.uppercase() } }
                 BrowseChapterItem(
                     id = "book_${raw.lowercase().replace(" ", "_")}",
                     orderNumber = idx + 1,
-                    title = formatted,
+                    title = formatChapterDisplayTitle(raw),
                     rawChapters = listOf(raw),
                     isClassical = true
                 )
@@ -347,5 +345,30 @@ object ClassicalRepertoryCatalog {
         } + otherDbItems
 
         return Pair(classicalItems, additionalItems)
+    }
+
+    private val DISPLAY_NAME_MAP = mapOf(
+        "ABDOMENEXTERNAL" to "Abdomen External",
+        "HEADEXTERNAL" to "Head External",
+        "HEADINTERNAL" to "Head Internal",
+        "EXTERNALCHEST" to "External Chest",
+        "INTERNALCHEST" to "Internal Chest",
+        "COMPOUNDFEVER" to "Compound Fever",
+        "FEVERCHILL" to "Fever & Chill",
+        "LOWEREXTREMITIES" to "Lower Extremities",
+        "UPPEREXTREMITIES" to "Upper Extremities",
+        "NECKBACK" to "Neck & Back",
+        "CONSTITU" to "Constitution",
+        "EXTREMIT" to "Extremities",
+        "RESPIRAT" to "Respiration",
+        "GAST" to "Gastric",
+        "TONG" to "Tongue"
+    )
+
+    private fun formatChapterDisplayTitle(raw: String): String {
+        val key = raw.uppercase().trim()
+        DISPLAY_NAME_MAP[key]?.let { return it }
+        return raw.lowercase().split(" ")
+            .joinToString(" ") { w -> w.replaceFirstChar { c -> c.uppercase() } }
     }
 }

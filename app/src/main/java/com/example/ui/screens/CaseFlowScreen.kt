@@ -450,30 +450,7 @@ fun CaseFlowScreen(
                     .verticalScroll(scrollState)
                     .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
-                // Step Title & Indicator
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Surface(
-                        color = accentColor.copy(alpha = 0.12f),
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text(
-                            text = "Step ${currentStep + 1} of $totalSteps",
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = accentColor,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 3.dp)
-                        )
-                    }
-                    Text(
-                        text = if (isAcute) "Acute proforma" else "Chronic proforma",
-                        fontSize = 11.sp,
-                        color = subtextColor
-                    )
-                }
-                Spacer(modifier = Modifier.height(6.dp))
+                // Large iOS Page Title (top bar already displays Protocol & Step X of Y)
                 Text(
                     text = stepTitles[currentStep],
                     fontFamily = InterFontFamily,
@@ -483,7 +460,7 @@ fun CaseFlowScreen(
                     color = textColor
                 )
 
-                Spacer(modifier = Modifier.height(16.dp))
+                Spacer(modifier = Modifier.height(14.dp))
 
                 // Render dynamic form based on current step
                 val liveFilledCount = remember(formData, selectedRubrics, filledStepsFromQuickCase, stepTitles) {
@@ -949,8 +926,8 @@ private fun isProformaStepPopulated(
     "Clinician's Observation" -> formData.clinicianObservation.isNotBlank()
     "Acute Mental State & Personality", "Mental & Life Span Narrative" -> formData.mentalLifeSpan.isNotBlank()
     "Miasmatic Evaluation" -> formData.miasmaticNotes.isNotBlank()
-    "Analysis of Symptoms" -> formData.symptomAnalysisList.isNotEmpty()
-    "Evaluation of Symptoms" -> formData.symptomEvaluationList.isNotEmpty()
+    "Analysis of Symptoms" -> formData.symptomAnalysisList.any { it.symptomText.isNotBlank() }
+    "Evaluation of Symptoms" -> formData.symptomEvaluationList.any { it.symptomText.isNotBlank() }
     "Totality of Symptoms" -> formData.totalityNotes.isNotBlank()
     "Selection of Repertory" -> formData.repertoryType.isNotBlank()
     "Homeopathic Repertorization" -> selectedRubrics.isNotEmpty()

@@ -50,6 +50,7 @@ import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -790,6 +791,209 @@ fun IosActionFooterRow(
     }
 }
 
+/**
+ * Minimal iOS (i) guide button that reveals clinical instructions on tap without cluttering screens.
+ */
+@Composable
+fun IosInfoIconButton(
+    title: String,
+    guidance: String,
+    isDark: Boolean,
+    modifier: Modifier = Modifier
+) {
+    var showGuide by remember { mutableStateOf(false) }
+    val tintColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+    val surfaceColor = if (isDark) Color(0xFF1C1C1E) else Color.White
+    val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
+    val accent = if (isDark) TerracottaLight else TerracottaPrimary
+
+    Box(
+        modifier = modifier
+            .size(26.dp)
+            .clip(CircleShape)
+            .clickable { showGuide = true },
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Outlined.Info,
+            contentDescription = title,
+            tint = tintColor,
+            modifier = Modifier.size(17.dp)
+        )
+    }
+
+    if (showGuide) {
+        AlertDialog(
+            onDismissRequest = { showGuide = false },
+            containerColor = surfaceColor,
+            shape = RoundedCornerShape(16.dp),
+            title = {
+                Text(
+                    text = title,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 16.sp,
+                    color = textColor
+                )
+            },
+            text = {
+                Text(
+                    text = guidance,
+                    fontSize = 13.5.sp,
+                    lineHeight = 19.sp,
+                    color = tintColor
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showGuide = false }) {
+                    Text(
+                        text = "Done",
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent
+                    )
+                }
+            }
+        )
+    }
+}
+
+/**
+ * Clean Apple-style capsule segmented control.
+ */
+@Composable
+fun IosSegmentedControl(
+    options: List<String>,
+    selectedIndex: Int,
+    onSelect: (Int) -> Unit,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    testTags: List<String> = emptyList(),
+    accentSelectedText: Boolean = false
+) {
+    val trackBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE7E2D8)
+    val activeBg = if (isDark) Color(0xFF3A3A3C) else Color.White
+    val activeText = if (accentSelectedText) {
+        if (isDark) TerracottaLight else TerracottaPrimary
+    } else {
+        if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
+    }
+    val inactiveText = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+
+    Row(
+        modifier = modifier
+            .clip(RoundedCornerShape(10.dp))
+            .background(trackBg)
+            .padding(3.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp)
+    ) {
+        options.forEachIndexed { idx, label ->
+            val isSel = selectedIndex == idx
+            val tag = testTags.getOrNull(idx).orEmpty()
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(if (isSel) activeBg else Color.Transparent)
+                    .clickable { onSelect(idx) }
+                    .then(if (tag.isNotBlank()) Modifier.testTag(tag) else Modifier)
+                    .padding(vertical = 7.dp, horizontal = 6.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = label,
+                    fontFamily = InterFontFamily,
+                    fontSize = 12.sp,
+                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                    color = if (isSel) activeText else inactiveText,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Borderless soft-fill iOS Search Pill with automatic placeholder hiding on focus.
+ */
+@Composable
+fun IosSearchBar(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    placeholder: String,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    testTag: String = ""
+) {
+    val pillBg = if (isDark) Color(0xFF242426) else Color(0xFFEDE9E0)
+    val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
+    val hintColor = if (isDark) Color(0xFF8E8E93) else Color(0xFF8A827A)
+    val accent = if (isDark) TerracottaLight else TerracottaPrimary
+    var isFocused by remember { mutableStateOf(false) }
+
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(11.dp))
+            .background(pillBg)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Icon(
+            imageVector = Icons.Default.Search,
+            contentDescription = null,
+            tint = hintColor,
+            modifier = Modifier.size(17.dp)
+        )
+        Box(modifier = Modifier.weight(1f)) {
+            if (query.isEmpty() && !isFocused) {
+                Text(
+                    text = placeholder,
+                    fontFamily = InterFontFamily,
+                    fontSize = 13.5.sp,
+                    color = hintColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            BasicTextField(
+                value = query,
+                onValueChange = onQueryChange,
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                cursorBrush = SolidColor(accent),
+                textStyle = TextStyle(
+                    fontFamily = InterFontFamily,
+                    fontSize = 14.sp,
+                    color = textColor
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onFocusChanged { isFocused = it.isFocused }
+                    .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
+            )
+        }
+        if (query.isNotEmpty()) {
+            Box(
+                modifier = Modifier
+                    .size(20.dp)
+                    .clip(CircleShape)
+                    .background(hintColor.copy(alpha = 0.25f))
+                    .clickable { onQueryChange("") },
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Default.Close,
+                    contentDescription = "Clear",
+                    tint = textColor,
+                    modifier = Modifier.size(12.dp)
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun RubricRemovableChip(
     rubric: SelectedRubric,
@@ -1389,206 +1593,114 @@ fun RepertoryBrowseDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
+        val iosBg = if (isDark) Color(0xFF0A0B0D) else Color(0xFFF2EFE9)
+        val iosBar = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
+        val iosText = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
+        val iosMuted = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+        val iosAccent = if (isDark) TerracottaLight else TerracottaPrimary
+        val iosChipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
+
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.96f)
-                .fillMaxHeight(0.92f)
-                .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, tomeBorderColor, RoundedCornerShape(16.dp)),
-            color = tomeBgColor
+                .fillMaxHeight(0.93f)
+                .clip(RoundedCornerShape(20.dp)),
+            color = iosBg
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // 1. Classical Header with Back, Title, and Botanical Flourish (Part 4, 8)
-                Surface(
-                    color = tomeSurfaceColor,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(start = 10.dp, end = 14.dp, top = 12.dp, bottom = 10.dp),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                IconButton(
-                                    onClick = onDismiss,
-                                    modifier = Modifier.size(36.dp)
-                                ) {
-                                    Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                        contentDescription = "Back",
-                                        tint = textColor,
-                                        modifier = Modifier.size(20.dp)
-                                    )
-                                }
-
-                                Column {
-                                    Text(
-                                        text = "Browse Repertory",
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 18.sp,
-                                        color = textColor
-                                    )
-                                    Text(
-                                        text = "${RepertoryRepository.repertoryDisplayTitle(repertoryType)} · ${allDbChapters.size} Chapters",
-                                        fontFamily = InterFontFamily,
-                                        fontStyle = FontStyle.Italic,
-                                        fontSize = 11.5.sp,
-                                        color = goldAccent
-                                    )
-                                }
-                            }
-
-                            IconButton(
-                                onClick = onDismiss,
-                                modifier = Modifier
-                                    .size(32.dp)
-                                    .clip(CircleShape)
-                                    .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                            ) {
-                                Icon(Icons.Default.Close, contentDescription = "Close", tint = textColor, modifier = Modifier.size(18.dp))
-                            }
-                        }
-                    }
-                }
-
-                // Decorative double border line
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(1.5.dp)
-                        .background(tomeBorderColor)
-                )
-
-                // 2. Category Selector Tabs (only Extended Kent has Additional Chapters) + Non-wrapping Index button
-                val showExtendedTabs = repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT && additionalChapters.isNotEmpty()
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 14.dp, vertical = 7.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (showExtendedTabs) {
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .horizontalScroll(rememberScrollState()),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Surface(
-                                color = if (selectedCategoryTab == 0) TerracottaPrimary else (if (isDark) Color(0xFF2E2018) else Color(0xFFEBE0D2)),
-                                border = BorderStroke(1.dp, if (selectedCategoryTab == 0) goldAccent else tomeBorderColor),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.clickable {
-                                    selectedCategoryTab = 0
-                                    if (selectedItem?.isClassical != true) {
-                                        val first = classicalChapters.firstOrNull()
-                                        if (first != null) {
-                                            selectedItem = first
-                                            selectedSubSection = first.subSections.firstOrNull()
-                                            chapterSearchQuery = ""
-                                        }
-                                    }
-                                }
-                            ) {
-                                Text(
-                                    text = "Classical Chapters (${classicalChapters.size})",
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = if (selectedCategoryTab == 0) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    color = if (selectedCategoryTab == 0) Color.White else textColor,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-
-                            Surface(
-                                color = if (selectedCategoryTab == 1) (if (isDark) SageGreenLight.copy(alpha = 0.35f) else SageGreenPrimary.copy(alpha = 0.25f))
-                                       else (if (isDark) Color(0xFF1E2B22) else Color(0xFFDCEEE3)),
-                                border = BorderStroke(1.dp, if (selectedCategoryTab == 1) (if (isDark) SageGreenLight else SageGreenPrimary) else tomeBorderColor),
-                                shape = RoundedCornerShape(16.dp),
-                                modifier = Modifier.clickable {
-                                    selectedCategoryTab = 1
-                                    if (selectedItem?.isClassical == true) {
-                                        val first = additionalChapters.firstOrNull()
-                                        if (first != null) {
-                                            selectedItem = first
-                                            selectedSubSection = null
-                                            chapterSearchQuery = ""
-                                        }
-                                    }
-                                }
-                            ) {
-                                Text(
-                                    text = "Additional Chapters (${additionalChapters.size})",
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = if (selectedCategoryTab == 1) FontWeight.Bold else FontWeight.Medium,
-                                    fontSize = 11.sp,
-                                    maxLines = 1,
-                                    softWrap = false,
-                                    color = if (selectedCategoryTab == 1) (if (isDark) SageGreenLight else SageGreenPrimary) else textColor,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        Text(
-                            text = "Chapters (${classicalChapters.size})",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
-                            color = subtextColor,
-                            maxLines = 1,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.width(8.dp))
-
-                    Surface(
-                        color = goldAccent.copy(alpha = 0.12f),
-                        border = BorderStroke(0.8.dp, goldAccent.copy(alpha = 0.45f)),
-                        shape = RoundedCornerShape(10.dp),
+                // 1. Clean iPhone Modal Top Bar
+                Surface(color = iosBar, modifier = Modifier.fillMaxWidth()) {
+                    Row(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { showIndexDialog = true }
+                            .fillMaxWidth()
+                            .padding(horizontal = 10.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        IconButton(
+                            onClick = onDismiss,
+                            modifier = Modifier.size(34.dp)
                         ) {
-                            Icon(Icons.Default.MenuBook, contentDescription = null, tint = goldAccent, modifier = Modifier.size(13.dp))
-                            Text(
-                                text = "Index",
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.5.sp,
-                                maxLines = 1,
-                                softWrap = false,
-                                color = goldAccent
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                contentDescription = "Back",
+                                tint = iosText,
+                                modifier = Modifier.size(20.dp)
                             )
                         }
+
+                        Column(
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            modifier = Modifier.weight(1f).padding(horizontal = 6.dp)
+                        ) {
+                            Text(
+                                text = "Browse Repertory",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.5.sp,
+                                color = iosText,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                            Text(
+                                text = "${RepertoryRepository.repertoryDisplayTitle(repertoryType)} · ${allDbChapters.size} Ch",
+                                fontFamily = InterFontFamily,
+                                fontSize = 11.5.sp,
+                                color = iosMuted,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+
+                        Text(
+                            text = "Index",
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.5.sp,
+                            color = iosAccent,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { showIndexDialog = true }
+                                .padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
                     }
                 }
+                IosHairlineDivider(isDark = isDark)
 
-                // 3. Circular Semantic Chapter Icons (Part 5, 8, 10)
+                // 2. Category Segmented Toggle (only when Extended Kent has Additional Chapters)
+                val showExtendedTabs = repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT && additionalChapters.isNotEmpty()
+                if (showExtendedTabs) {
+                    IosSegmentedControl(
+                        options = listOf(
+                            "Classical (${classicalChapters.size})",
+                            "Additional (${additionalChapters.size})"
+                        ),
+                        selectedIndex = selectedCategoryTab,
+                        onSelect = { tabIdx ->
+                            selectedCategoryTab = tabIdx
+                            val targetList = if (tabIdx == 0) classicalChapters else additionalChapters
+                            val first = targetList.firstOrNull()
+                            if (first != null) {
+                                selectedItem = first
+                                selectedSubSection = first.subSections.firstOrNull()
+                                chapterSearchQuery = ""
+                            }
+                        },
+                        isDark = isDark,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp)
+                    )
+                }
+
+                // 3. Semantic Vector Chapter Carousel (All 6 Repertories)
                 val activeChapterList = if (selectedCategoryTab == 0) classicalChapters else additionalChapters
                 if (activeChapterList.isNotEmpty()) {
                     LazyRow(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(14.dp),
+                            .padding(top = if (showExtendedTabs) 2.dp else 8.dp, bottom = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
                         contentPadding = PaddingValues(horizontal = 16.dp)
                     ) {
                         items(activeChapterList, key = { it.id }) { chItem ->
@@ -1607,102 +1719,55 @@ fun RepertoryBrowseDialog(
                     }
                 }
 
-                // Sub-sections (for composite chapters like Stomach, Urinary Organs, Chest)
+                // Sub-sections (e.g. Urinary Organs)
                 if (selectedItem != null && selectedItem!!.isComposite) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                    LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 16.dp, vertical = 3.dp)
+                            .padding(bottom = 6.dp)
                     ) {
-                        Text(
-                            text = "Sub-sections:",
-                            fontFamily = InterFontFamily,
-                            fontStyle = FontStyle.Italic,
-                            fontSize = 11.sp,
-                            color = subtextColor
-                        )
-
-                        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            items(selectedItem!!.subSections) { sub ->
-                                val isSubSelected = sub == selectedSubSection
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .background(
-                                            if (isSubSelected) goldAccent.copy(alpha = 0.25f) else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                                        )
-                                        .border(
-                                            1.dp,
-                                            if (isSubSelected) goldAccent else tomeBorderColor.copy(alpha = 0.4f),
-                                            RoundedCornerShape(6.dp)
-                                        )
-                                        .clickable {
-                                            selectedSubSection = sub
-                                            chapterSearchQuery = ""
-                                        }
-                                        .padding(horizontal = 8.dp, vertical = 3.dp),
-                                    color = Color.Transparent
-                                ) {
-                                    Text(
-                                        text = sub.title,
-                                        fontFamily = InterFontFamily,
-                                        fontWeight = if (isSubSelected) FontWeight.Bold else FontWeight.Normal,
-                                        fontSize = 11.5.sp,
-                                        color = if (isSubSelected) (if (isDark) Color.White else DarkBrownText) else textColor
+                        items(selectedItem!!.subSections) { sub ->
+                            val isSubSelected = sub == selectedSubSection
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSubSelected) iosAccent.copy(alpha = 0.14f) else iosChipBg)
+                                    .border(
+                                        0.8.dp,
+                                        if (isSubSelected) iosAccent else iosGroupedBorderColor(isDark),
+                                        RoundedCornerShape(8.dp)
                                     )
-                                }
+                                    .clickable {
+                                        selectedSubSection = sub
+                                        chapterSearchQuery = ""
+                                    }
+                                    .padding(horizontal = 10.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = sub.title,
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = if (isSubSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                    fontSize = 11.5.sp,
+                                    color = if (isSubSelected) iosAccent else iosText,
+                                    maxLines = 1
+                                )
                             }
                         }
                     }
                 }
 
-                // 4. Search Bar
-                OutlinedTextField(
-                    value = chapterSearchQuery,
-                    onValueChange = { chapterSearchQuery = it },
-                    placeholder = {
-                        Text(
-                            text = "Search rubrics in ${selectedItem?.title ?: "Kent's Repertory"}...",
-                            fontFamily = InterFontFamily,
-                            fontStyle = FontStyle.Italic,
-                            fontSize = 11.5.sp,
-                            color = subtextColor
-                        )
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = goldAccent,
-                            modifier = Modifier.size(18.dp)
-                        )
-                    },
-                    trailingIcon = {
-                        if (chapterSearchQuery.isNotEmpty()) {
-                            IconButton(onClick = { chapterSearchQuery = "" }) {
-                                Icon(Icons.Default.Clear, contentDescription = "Clear", tint = subtextColor, modifier = Modifier.size(16.dp))
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-                    shape = RoundedCornerShape(10.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedTextColor = textColor,
-                        unfocusedTextColor = textColor,
-                        focusedBorderColor = TerracottaPrimary,
-                        unfocusedBorderColor = tomeBorderColor,
-                        focusedContainerColor = tomeSurfaceColor,
-                        unfocusedContainerColor = tomeSurfaceColor
-                    )
+                // 4. Clean iOS Search Pill
+                IosSearchBar(
+                    query = chapterSearchQuery,
+                    onQueryChange = { chapterSearchQuery = it },
+                    placeholder = "Search in ${selectedItem?.title?.toClinicalTitle() ?: "Repertory"}",
+                    isDark = isDark,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
                 )
 
-                // 5. Selected Chapter Info Bar (with active selected count badge)
+                // 5. Chapter Title & Rubric Count Header
                 val currentChapterRawSet = remember(selectedItem, selectedSubSection) {
                     (selectedSubSection?.rawChapters ?: selectedItem?.rawChapters ?: emptyList())
                         .map { it.uppercase().trim() }
@@ -1714,43 +1779,40 @@ fun RepertoryBrowseDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 18.dp, vertical = 4.dp),
+                        .padding(horizontal = 20.dp, vertical = 6.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.weight(1f)
                     ) {
-                        ChapterSemanticIcon(
-                            chapterName = selectedItem?.title ?: "",
-                            tint = if (isDark) goldAccent else TerracottaPrimary,
-                            modifier = Modifier.size(16.dp)
-                        )
                         Text(
-                            text = "${selectedItem?.orderNumber?.let { "$it. " } ?: ""}${selectedItem?.title?.toClinicalTitle() ?: ""}${if (selectedSubSection != null) " · ${selectedSubSection?.title}" else ""}",
+                            text = "${selectedItem?.orderNumber?.let { "$it. " } ?: ""}${selectedItem?.title?.toClinicalTitle() ?: ""}${if (selectedSubSection != null) " · ${selectedSubSection?.title}" else ""}".uppercase(),
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.sp,
+                            fontSize = 11.sp,
+                            letterSpacing = 0.45.sp,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
-                            color = if (isDark) goldAccent else TerracottaPrimary,
+                            color = iosMuted,
                             modifier = Modifier.weight(1f, fill = false)
                         )
                         if (chapterSelectedCount > 0) {
-                            Surface(
-                                color = goldAccent.copy(alpha = 0.16f),
-                                shape = RoundedCornerShape(6.dp)
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(6.dp))
+                                    .background(iosAccent.copy(alpha = 0.14f))
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
                             ) {
                                 Text(
                                     text = "$chapterSelectedCount added",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = goldAccent,
+                                    fontSize = 10.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = iosAccent,
                                     maxLines = 1,
-                                    softWrap = false,
-                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                    softWrap = false
                                 )
                             }
                         }
@@ -1759,17 +1821,16 @@ fun RepertoryBrowseDialog(
                     Spacer(modifier = Modifier.width(6.dp))
 
                     Text(
-                        text = "$totalRubricCount rubrics →",
+                        text = "$totalRubricCount rubrics",
                         fontFamily = InterFontFamily,
-                        fontStyle = FontStyle.Italic,
-                        fontSize = 11.5.sp,
+                        fontSize = 11.sp,
                         maxLines = 1,
                         softWrap = false,
-                        color = subtextColor
+                        color = iosMuted
                     )
                 }
 
-                // 3. Classic Rubrics Catalog List
+                // 6. Clean iOS Grouped List of Rubrics
                 Box(
                     modifier = Modifier
                         .weight(1f)
@@ -1778,194 +1839,130 @@ fun RepertoryBrowseDialog(
                 ) {
                     if (isLoading) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Text(
-                                    text = "Searching classical pages...",
-                                    fontFamily = InterFontFamily,
-                                    fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
-                                    fontSize = 13.sp,
-                                    color = subtextColor
-                                )
-                            }
+                            CircularProgressIndicator(
+                                modifier = Modifier.size(22.dp),
+                                strokeWidth = 2.dp,
+                                color = iosAccent
+                            )
                         }
                     } else if (chapterRubrics.isEmpty()) {
                         Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.padding(24.dp)
-                            ) {
-                                Text(
-                                    text = "No rubrics found in section",
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 14.sp,
-                                    color = textColor
-                                )
-                                Text(
-                                    text = "Try clearing the search query or selecting another chapter above.",
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 12.sp,
-                                    color = subtextColor
-                                )
+                            IosGroupedBox(isDark = isDark) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(vertical = 24.dp, horizontal = 16.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Text(
+                                        text = "No matching rubrics",
+                                        fontFamily = InterFontFamily,
+                                        fontSize = 13.sp,
+                                        color = iosMuted
+                                    )
+                                }
                             }
                         }
                     } else {
                         LazyColumn(
                             modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                            contentPadding = PaddingValues(bottom = 12.dp)
                         ) {
                             item {
-                                Text(
-                                    text = "Showing ${chapterRubrics.size} of $totalRubricCount rubrics in [${selectedItem?.title ?: ""}${if (selectedSubSection != null) " → ${selectedSubSection?.title}" else ""}]",
-                                    fontFamily = InterFontFamily,
-                                    fontSize = 11.sp,
-                                    color = subtextColor,
-                                    modifier = Modifier.padding(vertical = 2.dp)
-                                )
-                            }
-
-                            items(chapterRubrics, key = { it.id }) { rub ->
-                                val isSelected = selectedRubrics.any { it.id == rub.id }
-                                val remMap = remember(rub.remediesJson) { RepertoryRepository.parseRubricRemedies(rub.remediesJson) }
-                                val isSubRubric = rub.rubricText.startsWith("-") || rub.rubricText.contains(" - ") || rub.rubricText.contains(", ")
-
                                 Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(start = if (isSubRubric) 10.dp else 0.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(
-                                            if (isSelected) TerracottaPrimary.copy(alpha = 0.16f) else tomeSurfaceColor
-                                        )
-                                        .border(
-                                            if (isSelected) 1.5.dp else 1.dp,
-                                            if (isSelected) TerracottaPrimary else tomeBorderColor.copy(alpha = 0.5f),
-                                            RoundedCornerShape(10.dp)
-                                        )
-                                        .clickable { previewRubric = rub }
-                                        .padding(horizontal = 14.dp, vertical = 9.dp),
-                                    color = Color.Transparent
+                                    modifier = Modifier.fillMaxWidth(),
+                                    shape = RoundedCornerShape(13.dp),
+                                    color = iosBar,
+                                    border = BorderStroke(0.6.dp, iosGroupedBorderColor(isDark))
                                 ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.SpaceBetween,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Column(modifier = Modifier.weight(1f)) {
-                                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                                if (isSubRubric) {
-                                                    Text(
-                                                        text = "↳",
-                                                        fontSize = 12.sp,
-                                                        color = goldAccent,
-                                                        fontWeight = FontWeight.Bold
-                                                    )
-                                                }
-                                                HighlightedRubricText(
-                                                    text = rub.rubricText,
-                                                    query = chapterSearchQuery,
-                                                    baseColor = if (isSelected) TerracottaPrimary else textColor,
-                                                    highlightColor = if (isDark) Color(0xFFFFCC80) else Color(0xFFBF360C),
-                                                    fontSize = 13.5.sp,
-                                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                                    fontFamily = InterFontFamily
-                                                )
-                                            }
-
-                                            Spacer(modifier = Modifier.height(4.dp))
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        chapterRubrics.forEachIndexed { idx, rub ->
+                                            val isSelected = selectedRubrics.any { it.id == rub.id }
+                                            val remMap = remember(rub.remediesJson) { RepertoryRepository.parseRubricRemedies(rub.remediesJson) }
 
                                             Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .background(if (isSelected) iosAccent.copy(alpha = 0.06f) else Color.Transparent)
+                                                    .clickable { previewRubric = rub }
+                                                    .padding(horizontal = 14.dp, vertical = 11.dp),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Surface(
-                                                    color = if (isDark) Color(0x33B5502F) else Color(0x22B5502F),
-                                                    shape = RoundedCornerShape(4.dp)
+                                                Column(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .padding(end = 10.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
                                                 ) {
+                                                    HighlightedRubricText(
+                                                        text = rub.rubricText,
+                                                        query = chapterSearchQuery,
+                                                        baseColor = iosText,
+                                                        highlightColor = iosAccent,
+                                                        fontSize = 14.sp,
+                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                        fontFamily = InterFontFamily
+                                                    )
                                                     Text(
-                                                        text = rub.chapter,
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = TerracottaPrimary,
-                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
+                                                        text = "${rub.source ?: "Kent"} · ${remMap.size} remedies",
+                                                        fontFamily = InterFontFamily,
+                                                        fontSize = 11.5.sp,
+                                                        color = iosMuted
                                                     )
                                                 }
 
-                                                Surface(
-                                                    color = if (isDark) Color(0x22D4AF37) else Color(0x22B8860B),
-                                                    shape = RoundedCornerShape(4.dp)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .background(if (isSelected) iosAccent else iosChipBg)
+                                                        .border(
+                                                            0.7.dp,
+                                                            if (isSelected) iosAccent else iosGroupedBorderColor(isDark),
+                                                            RoundedCornerShape(999.dp)
+                                                        )
+                                                        .clickable {
+                                                            if (isSelected) {
+                                                                onRemoveRubric(rub.id)
+                                                            } else {
+                                                                onAddRubric(
+                                                                    SelectedRubric(
+                                                                        id = rub.id,
+                                                                        chapter = rub.chapter,
+                                                                        rubricText = rub.rubricText,
+                                                                        remedies = remMap
+                                                                    )
+                                                                )
+                                                            }
+                                                        }
+                                                        .padding(horizontal = 11.dp, vertical = 6.dp),
+                                                    contentAlignment = Alignment.Center
                                                 ) {
-                                                    Text(
-                                                        text = rub.source ?: "Kent",
-                                                        fontSize = 11.sp,
-                                                        color = goldAccent,
-                                                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.5.dp)
-                                                    )
-                                                }
-
-                                                Text(
-                                                    text = "·",
-                                                    fontSize = 11.sp,
-                                                    color = subtextColor
-                                                )
-
-                                                Text(
-                                                    text = "${remMap.size} remedies",
-                                                    fontFamily = InterFontFamily,
-                                                    fontStyle = FontStyle.Italic,
-                                                    fontSize = 11.sp,
-                                                    color = subtextColor
-                                                )
-                                            }
-                                        }
-
-                                        // Action Button: Add/Remove Rubric
-                                        Surface(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(
-                                                    if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                                                )
-                                                .border(
-                                                    1.dp,
-                                                    if (isSelected) goldAccent else tomeBorderColor,
-                                                    RoundedCornerShape(8.dp)
-                                                )
-                                                .clickable {
-                                                    if (isSelected) {
-                                                        onRemoveRubric(rub.id)
-                                                    } else {
-                                                        onAddRubric(
-                                                            SelectedRubric(
-                                                                id = rub.id,
-                                                                chapter = rub.chapter,
-                                                                rubricText = rub.rubricText,
-                                                                remedies = remMap
-                                                            )
+                                                    Row(
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Add,
+                                                            contentDescription = null,
+                                                            tint = if (isSelected) Color.White else iosText,
+                                                            modifier = Modifier.size(13.dp)
+                                                        )
+                                                        Text(
+                                                            text = if (isSelected) "Added" else "Add",
+                                                            fontFamily = InterFontFamily,
+                                                            fontWeight = FontWeight.SemiBold,
+                                                            fontSize = 11.5.sp,
+                                                            maxLines = 1,
+                                                            softWrap = false,
+                                                            color = if (isSelected) Color.White else iosText
                                                         )
                                                     }
                                                 }
-                                                .padding(horizontal = 10.dp, vertical = 6.dp),
-                                            color = Color.Transparent
-                                        ) {
-                                            Row(
-                                                verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                            ) {
-                                                Icon(
-                                                    imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Add,
-                                                    contentDescription = null,
-                                                    tint = if (isSelected) Color.White else textColor,
-                                                    modifier = Modifier.size(13.dp)
-                                                )
-                                                Text(
-                                                    text = if (isSelected) "Selected" else "Add",
-                                                    fontFamily = InterFontFamily,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 11.sp,
-                                                    color = if (isSelected) Color.White else textColor
-                                                )
+                                            }
+
+                                            if (idx < chapterRubrics.lastIndex) {
+                                                IosHairlineDivider(isDark = isDark)
                                             }
                                         }
                                     }
@@ -1977,42 +1974,30 @@ fun RepertoryBrowseDialog(
                                     Box(
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .padding(vertical = 8.dp),
+                                            .padding(top = 10.dp),
                                         contentAlignment = Alignment.Center
                                     ) {
-                                        Surface(
+                                        Box(
                                             modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .background(if (isDark) Color(0xFF2E2018) else Color(0xFFEBE0D2))
-                                                .border(1.dp, goldAccent.copy(alpha = 0.6f), RoundedCornerShape(8.dp))
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(iosChipBg)
+                                                .border(0.7.dp, iosGroupedBorderColor(isDark), RoundedCornerShape(999.dp))
                                                 .clickable(enabled = !isLoadingMore) { loadNextPage() }
-                                                .padding(horizontal = 16.dp, vertical = 8.dp),
-                                            color = Color.Transparent
+                                                .padding(horizontal = 16.dp, vertical = 8.dp)
                                         ) {
                                             if (isLoadingMore) {
-                                                Row(
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                                ) {
-                                                    CircularProgressIndicator(
-                                                        modifier = Modifier.size(14.dp),
-                                                        strokeWidth = 2.dp,
-                                                        color = TerracottaPrimary
-                                                    )
-                                                    Text(
-                                                        text = "Loading next rubrics...",
-                                                        fontFamily = InterFontFamily,
-                                                        fontSize = 11.sp,
-                                                        color = subtextColor
-                                                    )
-                                                }
+                                                CircularProgressIndicator(
+                                                    modifier = Modifier.size(14.dp),
+                                                    strokeWidth = 2.dp,
+                                                    color = iosAccent
+                                                )
                                             } else {
                                                 Text(
-                                                    text = "Load More (${(totalRubricCount - chapterRubrics.size).coerceAtLeast(0)} remaining) ▾",
+                                                    text = "Load More (${(totalRubricCount - chapterRubrics.size).coerceAtLeast(0)})",
                                                     fontFamily = InterFontFamily,
-                                                    fontWeight = FontWeight.Bold,
-                                                    fontSize = 11.sp,
-                                                    color = TerracottaPrimary
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 12.sp,
+                                                    color = iosAccent
                                                 )
                                             }
                                         }
@@ -2023,47 +2008,36 @@ fun RepertoryBrowseDialog(
                     }
                 }
 
-                // 4. Classic Bottom Action Footer
-                Surface(
-                    color = tomeSurfaceColor,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                // 7. Clean iPhone Bottom Footer
+                IosHairlineDivider(isDark = isDark)
+                Surface(color = iosBar, modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 12.dp),
+                            .padding(horizontal = 16.dp, vertical = 10.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Column {
-                            Text(
-                                text = "Totality selection",
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp,
-                                color = goldAccent
-                            )
-                            Text(
-                                text = "${selectedRubrics.size} rubrics selected for case",
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = textColor
-                            )
-                        }
+                        Text(
+                            text = "${selectedRubrics.size} rubric${if (selectedRubrics.size == 1) "" else "s"} selected",
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = iosMuted
+                        )
 
                         Button(
                             onClick = onDismiss,
-                            colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
-                            shape = RoundedCornerShape(10.dp)
+                            colors = ButtonDefaults.buttonColors(containerColor = iosAccent),
+                            shape = RoundedCornerShape(12.dp),
+                            contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp)
                         ) {
-                            Icon(Icons.Default.Check, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Done Repertorizing",
+                                text = "Done",
                                 fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.5.sp
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = Color.White
                             )
                         }
                     }
@@ -2143,12 +2117,13 @@ fun ClassicalIndexDialog(
     onDismiss: () -> Unit,
     isDark: Boolean
 ) {
-    val tomeBgColor = if (isDark) DarkBgBase else LightBgBase
-    val tomeSurfaceColor = if (isDark) DarkGlassSurface else LightGlassSurface
-    val goldAccent = if (isDark) TerracottaLight else TerracottaPrimary
-    val tomeBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val iosBg = if (isDark) Color(0xFF0A0B0D) else Color(0xFFF2EFE9)
+    val iosCard = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
+    val iosAccent = if (isDark) TerracottaLight else TerracottaPrimary
+    val iosSage = if (isDark) SageGreenLight else SageGreenPrimary
+    val iosText = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
+    val iosMuted = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+    val iosChipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -2158,290 +2133,197 @@ fun ClassicalIndexDialog(
             modifier = Modifier
                 .fillMaxWidth(0.92f)
                 .fillMaxHeight(0.85f)
-                .clip(RoundedCornerShape(16.dp))
-                .border(1.dp, tomeBorderColor, RoundedCornerShape(16.dp)),
-            color = tomeBgColor
+                .clip(RoundedCornerShape(20.dp)),
+            color = iosBg
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
-                // Header
-                Surface(
-                    color = tomeSurfaceColor,
-                    modifier = Modifier.fillMaxWidth()
-                ) {
+                Surface(color = iosCard, modifier = Modifier.fillMaxWidth()) {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 18.dp, vertical = 14.dp),
+                            .padding(horizontal = 16.dp, vertical = 12.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column {
                             Text(
-                                text = "Index Repertorii",
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.sp,
-                                color = goldAccent
-                            )
-                            Text(
-                                text = "Classical Chapter Catalog",
+                                text = "Chapters",
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 16.sp,
-                                color = textColor
+                                fontSize = 17.sp,
+                                color = iosText
                             )
                             Text(
                                 text = if (additionalChapters.isNotEmpty()) {
-                                    "${classicalChapters.size} Classical Chapters • ${additionalChapters.size} Additional Chapters"
+                                    "${classicalChapters.size} Classical · ${additionalChapters.size} Additional"
                                 } else {
                                     "${classicalChapters.size} Chapters"
                                 },
                                 fontFamily = InterFontFamily,
-                                fontSize = 11.sp,
-                                color = subtextColor
+                                fontSize = 11.5.sp,
+                                color = iosMuted
                             )
                         }
 
-                        IconButton(
-                            onClick = onDismiss,
+                        Text(
+                            text = "Done",
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 14.sp,
+                            color = iosAccent,
                             modifier = Modifier
-                                .size(30.dp)
-                                .clip(CircleShape)
-                                .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                        ) {
-                            Icon(Icons.Default.Close, contentDescription = "Close", tint = textColor, modifier = Modifier.size(16.dp))
-                        }
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onDismiss() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp)
+                        )
                     }
                 }
+                IosHairlineDivider(isDark = isDark)
 
-                Box(modifier = Modifier.fillMaxWidth().height(1.dp).background(tomeBorderColor))
-
-                // Scrollable chapters list
                 LazyColumn(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // SECTION 1 Header
-                    item {
-                        Surface(
-                            color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
-                            border = BorderStroke(1.dp, goldAccent.copy(alpha = 0.6f)),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 6.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "Section 1 — Kent's Repertory (${classicalChapters.size} Classical Chapters)",
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    color = goldAccent
-                                )
-                                Text(
-                                    text = "Displaying chapters in Dr. Kent's classical hierarchy (1. Mind to 33. Generalities)",
-                                    fontFamily = InterFontFamily,
-                                    fontStyle = FontStyle.Italic,
-                                    fontSize = 11.5.sp,
-                                    color = subtextColor
-                                )
-                            }
-                        }
-                    }
-
-                    // Section 1 items
-                    items(classicalChapters, key = { it.id }) { chItem ->
-                        val isSelected = chItem.id == selectedItem?.id
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    if (isSelected) TerracottaPrimary.copy(alpha = 0.18f) else tomeSurfaceColor
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isSelected) TerracottaPrimary else tomeBorderColor.copy(alpha = 0.5f),
-                                    RoundedCornerShape(8.dp)
-                                )
-                                .clickable {
-                                    onSelectChapter(chItem)
-                                    onDismiss()
-                                }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            color = Color.Transparent
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Surface(
-                                        color = if (isSelected) TerracottaPrimary else goldAccent.copy(alpha = 0.2f),
-                                        shape = CircleShape,
-                                        modifier = Modifier.size(26.dp)
+                    if (classicalChapters.isNotEmpty()) {
+                        item {
+                            IosSectionHeader(
+                                title = "Chapters (${classicalChapters.size})",
+                                isDark = isDark
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            IosGroupedBox(isDark = isDark) {
+                                classicalChapters.forEachIndexed { idx, chItem ->
+                                    val isSelected = chItem.id == selectedItem?.id
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(if (isSelected) iosAccent.copy(alpha = 0.06f) else Color.Transparent)
+                                            .clickable {
+                                                onSelectChapter(chItem)
+                                                onDismiss()
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            ChapterSemanticIcon(
-                                                chapterName = chItem.title,
-                                                tint = if (isSelected) Color.White else (if (isDark) goldAccent else DarkBrownText),
-                                                modifier = Modifier.size(16.dp)
-                                            )
-                                        }
-                                    }
-
-                                    Column {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f)
                                         ) {
-                                            Text(
-                                                text = "${chItem.orderNumber}.",
-                                                fontFamily = InterFontFamily,
-                                                fontWeight = FontWeight.Bold,
-                                                fontSize = 13.5.sp,
-                                                color = if (isSelected) TerracottaPrimary else goldAccent
-                                            )
-                                            Text(
-                                                text = chItem.title,
-                                                fontFamily = InterFontFamily,
-                                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                                fontSize = 13.5.sp,
-                                                color = if (isSelected) TerracottaPrimary else textColor
-                                            )
+                                            Surface(
+                                                color = if (isSelected) iosAccent else iosChipBg,
+                                                shape = CircleShape,
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    ChapterSemanticIcon(
+                                                        chapterName = chItem.title,
+                                                        tint = if (isSelected) Color.White else iosMuted,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+
+                                            Column {
+                                                Text(
+                                                    text = "${chItem.orderNumber}. ${chItem.title}",
+                                                    fontFamily = InterFontFamily,
+                                                    fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                    fontSize = 14.sp,
+                                                    color = if (isSelected) iosAccent else iosText
+                                                )
+                                                if (chItem.isComposite) {
+                                                    Text(
+                                                        text = chItem.subSections.joinToString(" · ") { it.title },
+                                                        fontFamily = InterFontFamily,
+                                                        fontSize = 11.sp,
+                                                        color = iosMuted
+                                                    )
+                                                }
+                                            }
                                         }
 
-                                        if (chItem.isComposite) {
-                                            Text(
-                                                text = "Sub-sections: ${chItem.subSections.joinToString(", ") { it.title }}",
-                                                fontFamily = InterFontFamily,
-                                                fontStyle = FontStyle.Italic,
-                                                fontSize = 11.sp,
-                                                color = subtextColor
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "Active",
+                                                tint = iosAccent,
+                                                modifier = Modifier.size(18.dp)
                                             )
                                         }
                                     }
-                                }
-
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "Active",
-                                        tint = TerracottaPrimary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
+                                    if (idx < classicalChapters.lastIndex) {
+                                        IosHairlineDivider(isDark = isDark)
+                                    }
                                 }
                             }
                         }
                     }
 
-                    // SECTION 2 Header
-                    item {
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Surface(
-                            color = if (isDark) Color(0xFF1E2B22) else Color(0xFFDCEEE3),
-                            border = BorderStroke(1.dp, if (isDark) SageGreenLight.copy(alpha = 0.6f) else SageGreenPrimary.copy(alpha = 0.6f)),
-                            shape = RoundedCornerShape(8.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(bottom = 6.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "Section 2 — Additional Rubrics (${additionalChapters.size} Chapters)",
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.sp,
-                                    color = if (isDark) SageGreenLight else SageGreenPrimary
-                                )
-                                Text(
-                                    text = "Additional / Extended Rubrics (not part of Kent's original 37 chapters)",
-                                    fontFamily = InterFontFamily,
-                                    fontStyle = FontStyle.Italic,
-                                    fontSize = 11.5.sp,
-                                    color = subtextColor
-                                )
-                            }
-                        }
-                    }
-
-                    // Section 2 items
-                    items(additionalChapters, key = { it.id }) { addChItem ->
-                        val isSelected = addChItem.id == selectedItem?.id
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(
-                                    if (isSelected) (if (isDark) SageGreenLight.copy(alpha = 0.25f) else SageGreenPrimary.copy(alpha = 0.2f)) else tomeSurfaceColor
-                                )
-                                .border(
-                                    1.dp,
-                                    if (isSelected) (if (isDark) SageGreenLight else SageGreenPrimary) else tomeBorderColor.copy(alpha = 0.5f),
-                                    RoundedCornerShape(8.dp)
-                                )
-                                .clickable {
-                                    onSelectChapter(addChItem)
-                                    onDismiss()
-                                }
-                                .padding(horizontal = 14.dp, vertical = 10.dp),
-                            color = Color.Transparent
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Row(
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Surface(
-                                        color = if (isSelected) (if (isDark) SageGreenLight.copy(alpha = 0.4f) else SageGreenPrimary.copy(alpha = 0.3f)) else (if (isDark) Color(0xFF1F2B23) else Color(0xFFE2EFE7)),
-                                        shape = CircleShape,
-                                        modifier = Modifier.size(26.dp)
+                    if (additionalChapters.isNotEmpty()) {
+                        item {
+                            IosSectionHeader(
+                                title = "Additional (${additionalChapters.size})",
+                                isDark = isDark
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            IosGroupedBox(isDark = isDark) {
+                                additionalChapters.forEachIndexed { idx, addChItem ->
+                                    val isSelected = addChItem.id == selectedItem?.id
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(if (isSelected) iosSage.copy(alpha = 0.08f) else Color.Transparent)
+                                            .clickable {
+                                                onSelectChapter(addChItem)
+                                                onDismiss()
+                                            }
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
                                     ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            ChapterSemanticIcon(
-                                                chapterName = addChItem.title,
-                                                tint = if (isDark) SageGreenLight else SageGreenPrimary,
-                                                modifier = Modifier.size(16.dp)
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f)
+                                        ) {
+                                            Surface(
+                                                color = if (isSelected) iosSage else iosChipBg,
+                                                shape = CircleShape,
+                                                modifier = Modifier.size(28.dp)
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    ChapterSemanticIcon(
+                                                        chapterName = addChItem.title,
+                                                        tint = if (isSelected) Color.White else iosSage,
+                                                        modifier = Modifier.size(16.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = addChItem.title,
+                                                fontFamily = InterFontFamily,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                fontSize = 14.sp,
+                                                color = if (isSelected) iosSage else iosText
+                                            )
+                                        }
+
+                                        if (isSelected) {
+                                            Icon(
+                                                imageVector = Icons.Default.Check,
+                                                contentDescription = "Active",
+                                                tint = iosSage,
+                                                modifier = Modifier.size(18.dp)
                                             )
                                         }
                                     }
-
-                                    Column {
-                                        Text(
-                                            text = addChItem.title,
-                                            fontFamily = InterFontFamily,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
-                                            fontSize = 13.5.sp,
-                                            color = if (isSelected) (if (isDark) SageGreenLight else SageGreenPrimary) else textColor
-                                        )
-                                        Text(
-                                            text = "Supplementary clinical section",
-                                            fontFamily = InterFontFamily,
-                                            fontStyle = FontStyle.Italic,
-                                            fontSize = 11.sp,
-                                            color = subtextColor
-                                        )
+                                    if (idx < additionalChapters.lastIndex) {
+                                        IosHairlineDivider(isDark = isDark)
                                     }
-                                }
-
-                                if (isSelected) {
-                                    Icon(
-                                        imageVector = Icons.Default.CheckCircle,
-                                        contentDescription = "Active",
-                                        tint = if (isDark) SageGreenLight else SageGreenPrimary,
-                                        modifier = Modifier.size(18.dp)
-                                    )
                                 }
                             }
                         }

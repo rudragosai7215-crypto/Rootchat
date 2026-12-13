@@ -285,7 +285,7 @@ fun StartCaseProtocolSheet(
             ProtocolCard(
                 title = "Acute Protocol",
                 badge = "Acute",
-                description = "Rapid totality, LS/MC particular modalities, exciting cause & sudden keynotes.",
+                description = "Rapid onset · LS/MC",
                 accentColor = if (isDark) TerracottaLight else TerracottaPrimary,
                 icon = Icons.Filled.FlashOn,
                 isDark = isDark,
@@ -301,7 +301,7 @@ fun StartCaseProtocolSheet(
             ProtocolCard(
                 title = "Chronic Protocol",
                 badge = "Chronic",
-                description = "Comprehensive Hahnemannian case: miasmatic inquiry, past/family history & constitutional similimum.",
+                description = "Constitutional · Miasmatic",
                 accentColor = if (isDark) SageGreenLight else SageGreenPrimary,
                 icon = Icons.Filled.Spa,
                 isDark = isDark,

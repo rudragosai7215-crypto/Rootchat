@@ -363,22 +363,11 @@ fun HomeScreen(
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
-                            text = if (searchQuery.isNotEmpty()) "No matching cases found" else "No consultations yet",
+                            text = if (searchQuery.isNotEmpty()) "No matching cases" else "No consultations yet",
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 15.5.sp,
                             color = textColor
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (searchQuery.isNotEmpty()) {
-                                "Try a different patient, complaint or remedy keyword."
-                            } else {
-                                "Tap Acute Case or Chronic Case above to begin."
-                            },
-                            fontSize = 12.5.sp,
-                            color = subtextColor,
-                            textAlign = TextAlign.Center
                         )
                     }
                 }
@@ -410,23 +399,8 @@ fun HomeScreen(
             }
         }
 
-        // Subtle Hahnemann Footnote
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(top = 4.dp, bottom = 8.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "\"The highest ideal of cure is rapid, gentle and permanent restoration of health.\" — Organon §2",
-                    fontFamily = InterFontFamily,
-                    fontSize = 11.5.sp,
-                    lineHeight = 16.sp,
-                    color = subtleColor,
-                    textAlign = TextAlign.Center
-                )
-            }
+            Spacer(modifier = Modifier.height(8.dp))
         }
     }
 }

@@ -476,10 +476,10 @@ fun ManagementStep(
         IosSectionHeader(title = "Management & Advices", isDark = isDark)
         IosGroupedBox(isDark = isDark) {
             IosGroupedTextCell(
-                label = "MANAGEMENT (ADVICES, DIET & AUXILIARY MEASURES)",
+                label = "MANAGEMENT & ADVICES",
                 value = formData.managementAdvices,
                 onValueChange = { onUpdateForm(formData.copy(managementAdvices = it)) },
-                placeholder = "Dietary guidelines, posture, rest, hydration, avoidance of allergens/cold drafts, exercise regimen, and auxiliary supportive care...",
+                placeholder = "Diet, rest & regimen advice...",
                 minLines = 7,
                 isRequired = true,
                 testTag = "input_management_advices",

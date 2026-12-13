@@ -18,7 +18,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -71,7 +70,7 @@ fun ChapterSemanticIcon(
                 drawSpiral(tint, strokeWidth, w, h)
             }
             // 3. HEAD -> Head/skull profile silhouette
-            norm == "HEAD" || norm.contains("HEADEXTERNAL") || norm.contains("HEAD INTERNAL") -> {
+            norm == "HEAD" || norm.contains("HEADEXTERNAL") || norm.contains("HEADINTERNAL") || norm.contains("HEAD INTERNAL") -> {
                 drawHeadProfile(tint, strokeWidth, w, h)
             }
             // 5. VISION -> Eye with radiant rays
@@ -98,32 +97,44 @@ fun ChapterSemanticIcon(
             norm == "FACE" || norm.contains("FACE") -> {
                 drawFace(tint, strokeWidth, w, h)
             }
+            // TONGUE / TASTE -> Dedicated tongue & taste outline
+            norm == "TONGUE" || norm == "TONG" || norm.contains("TONG") || norm.contains("TASTE") -> {
+                drawTongue(tint, strokeWidth, w, h)
+            }
             // 10. MOUTH -> Lips / mouth outline
-            norm == "MOUTH" || norm.contains("MOUTH") || norm.contains("TONGUE") || norm.contains("TASTE") -> {
+            norm == "MOUTH" || norm.contains("MOUTH") -> {
                 drawLips(tint, strokeWidth, w, h)
             }
             // 11. TEETH -> Molar tooth with anatomical roots
             norm == "TEETH" || norm.contains("TOOTH") || norm.contains("TEETH") || norm.contains("GUMS") -> {
                 drawTooth(tint, strokeWidth, w, h)
             }
-            // 13. EXTERNAL THROAT -> Neck with thyroid & clavicle anchors
-            norm == "EXTERNAL THROAT" || norm.contains("EXTERNAL THROAT") || norm.contains("NECK") || norm.contains("GLAND") -> {
+            // 13. EXTERNAL THROAT / NECK / NECKBACK -> Neck & thyroid / spine
+            norm == "EXTERNAL THROAT" || norm.contains("EXTERNAL THROAT") || norm.contains("NECKBACK") -> {
+                if (norm.contains("BACK")) drawSpine(tint, strokeWidth, w, h)
+                else drawExternalThroat(tint, strokeWidth, w, h)
+            }
+            norm == "NECK" || norm.contains("GLAND") || norm.contains("THYROID") -> {
                 drawExternalThroat(tint, strokeWidth, w, h)
             }
             // 12. THROAT -> Neck / throat contours
             norm == "THROAT" || norm.contains("THROAT") -> {
                 drawThroat(tint, strokeWidth, w, h)
             }
+            // THIRST / APPETITE -> Dedicated goblet/water cup
+            norm == "THIRST" || norm == "APPETITE" || norm.contains("THIRST") || norm.contains("APPETITE") -> {
+                drawWaterCup(tint, strokeWidth, w, h)
+            }
             // 14. STOMACH -> Stomach organ contour
-            norm == "STOMACH" || norm.contains("STOMACH") || norm.contains("APPETITE") || norm.contains("ERUCTATION") || norm.contains("GASTRIC") -> {
+            norm == "STOMACH" || norm.contains("STOMACH") || norm.contains("ERUCTATION") || norm.contains("GAST") || norm.contains("NAUSEA") || norm.contains("WATERBRASH") || norm.contains("HICCOUGH") -> {
                 drawStomach(tint, strokeWidth, w, h)
             }
             // 15. ABDOMEN -> Intestines / abdominal organ coils
-            norm == "ABDOMEN" || norm.contains("ABDOMEN") || norm.contains("FLATULENCE") || norm.contains("HYPOCHONDR") -> {
+            norm == "ABDOMEN" || norm.contains("ABDOMEN") || norm.contains("FLATULENCE") || norm.contains("HYPOCHONDR") || norm.contains("INGUINAL") -> {
                 drawAbdomen(tint, strokeWidth, w, h)
             }
             // 16. RECTUM -> Rectal & colon tract
-            norm == "RECTUM" || norm.contains("RECTUM") || norm.contains("ANUS") -> {
+            norm == "RECTUM" || norm.contains("RECTUM") || norm.contains("ANUS") || norm.contains("PERINEUM") -> {
                 drawRectum(tint, strokeWidth, w, h)
             }
             // 17. STOOL -> Digestive elimination / swirl
@@ -131,14 +142,14 @@ fun ChapterSemanticIcon(
                 drawStool(tint, strokeWidth, w, h)
             }
             // 18. URINARY ORGANS -> Kidneys & Bladder
-            norm == "URINARY ORGANS" || norm.contains("URIN") || norm.contains("BLADDER") || norm.contains("KIDNEY") -> {
+            norm == "URINARY ORGANS" || norm.contains("URIN") || norm.contains("BLADDER") || norm.contains("KIDNEY") || norm.contains("PROSTATE") || norm.contains("URETHRA") -> {
                 drawUrinaryOrgans(tint, strokeWidth, w, h)
             }
-            // 20. FEMALE GENITALIA -> Venus symbol ♀ (check FEMALE before MALE!)
-            norm.contains("FEMALE") || norm.contains("GENITALIA FEMALE") || norm.contains("MENSES") -> {
+            // 20. FEMALE GENITALIA -> Venus symbol (check FEMALE before MALE!)
+            norm.contains("FEMALE") || norm.contains("MENSTRU") || norm.contains("MENSES") -> {
                 drawVenusSymbol(tint, strokeWidth, w, h)
             }
-            // 19. MALE GENITALIA -> Mars symbol ♂
+            // 19. MALE GENITALIA -> Mars symbol
             norm.contains("MALE") || norm.contains("GENITALIA") || norm.contains("SEXUAL") -> {
                 drawMarsSymbol(tint, strokeWidth, w, h)
             }
@@ -158,6 +169,10 @@ fun ChapterSemanticIcon(
             norm == "RESPIRATION" || norm.contains("RESPIR") || norm.contains("LUNG") -> {
                 drawLungs(tint, strokeWidth, w, h)
             }
+            // HEART -> Classic anatomical Heart silhouette
+            norm.contains("HEART") -> {
+                drawHeart(tint, strokeWidth, w, h)
+            }
             // 25. CHEST -> Ribcage / Thorax
             norm == "CHEST" || norm.contains("CHEST") || norm.contains("MAMMAE") -> {
                 drawRibcage(tint, strokeWidth, w, h)
@@ -170,13 +185,21 @@ fun ChapterSemanticIcon(
             norm == "EXTREMITIES" || norm.contains("EXTREMIT") || norm.contains("LOCOMOTOR") || norm.contains("BONE") -> {
                 drawJoint(tint, strokeWidth, w, h)
             }
-            // 28. SLEEP -> Bed with zzz indication
+            // 28. SLEEP / DREAMS -> Bed with zzz indication
             norm == "SLEEP" || norm.contains("SLEEP") || norm.contains("DREAM") -> {
                 drawSleep(tint, strokeWidth, w, h)
             }
+            // TIME -> Classic clock dial
+            norm == "TIME" || norm.contains("TIME") -> {
+                drawTimeClock(tint, strokeWidth, w, h)
+            }
             // 29. CHILL -> Snowflake / frost crystal
-            norm == "CHILL" || norm.contains("CHILL") -> {
+            norm == "CHILL" || (norm.contains("CHILL") && !norm.contains("FEVER")) -> {
                 drawSnowflake(tint, strokeWidth, w, h)
+            }
+            // HEAT -> Radiant sun warmth
+            norm == "HEAT" -> {
+                drawHeatSun(tint, strokeWidth, w, h)
             }
             // 30. FEVER -> Thermometer with temperature mercury
             norm == "FEVER" || norm.contains("FEVER") -> {
@@ -190,29 +213,33 @@ fun ChapterSemanticIcon(
             norm == "SKIN" || norm.contains("SKIN") -> {
                 drawSkinHand(tint, strokeWidth, w, h)
             }
-            // Brain / Nervous System (Boericke / Boger)
+            // NERVOUS SYSTEM
             norm.contains("NERVOUS") -> {
                 drawBrain(tint, strokeWidth, w, h)
             }
-            // Modalities / Causes / Time / Agg & Amel / Sensations
-            norm.contains("MODALITY") || norm.contains("MODALIT") || norm.contains("AGGRAV") || norm.contains("CONDITION") || norm.contains("CAUSE") || norm.contains("TIME") || norm.contains("SENSATION") -> {
-                drawClinicalClipboard(tint, strokeWidth, w, h)
+            // MODALITIES / AGGRAVATION & AMELIORATION -> Up/Down modality sliders
+            norm.contains("MODALIT") || norm.contains("AGGRAV") || norm.contains("AMELIOR") || norm.contains("CONDITION") -> {
+                drawModalityBalance(tint, strokeWidth, w, h)
             }
-            // 33. GENERALITIES -> Standing human figure
-            norm == "GENERALITIES" || norm.contains("GENERAL") || norm.contains("CONSTITU") -> {
+            // CAUSES / SENSATIONS -> Causal origin ripple
+            norm.contains("CAUSE") || norm.contains("SENSATION") -> {
+                drawCauseOrigin(tint, strokeWidth, w, h)
+            }
+            // 33. GENERALITIES / CONSTITUTION -> Standing human figure
+            norm == "GENERALITIES" || norm == "GENERAL" || norm.contains("GENERAL") || norm.contains("CONSTITU") -> {
                 drawHumanFigure(tint, strokeWidth, w, h)
             }
-            // ADDITIONAL 1: BLOOD / CIRCULATORY -> Blood drop
+            // BLOOD / CIRCULATION -> Blood drop
             norm == "BLOOD" || norm.contains("BLOOD") || norm.contains("CIRCULAT") -> {
                 drawBloodDrop(tint, strokeWidth, w, h)
             }
-            // ADDITIONAL 3: CLINICAL -> Clipboard with clinical cross
+            // CLINICAL -> Clipboard with clinical cross
             norm == "CLINICAL" || norm.contains("CLINIC") -> {
                 drawClinicalClipboard(tint, strokeWidth, w, h)
             }
-            // ADDITIONAL 4: HEART & CHEST / HEART & CIRCULATION -> Cardiovascular / Thorax
-            norm.contains("HEART") -> {
-                drawRibcage(tint, strokeWidth, w, h)
+            // Roberts & Remedy-indexed chapters -> Apothecary Remedy Vial
+            norm.length in 2..12 && !norm.contains(" ") -> {
+                drawRemedyVial(tint, strokeWidth, w, h)
             }
             // Fallback: Elegant book symbol
             else -> {
@@ -233,47 +260,43 @@ fun CircularChapterItem(
     onClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val activeBg = if (isDark) TerracottaPrimary else TerracottaPrimary
-    val unselectedBg = if (isDark) Color(0xFF28201A) else Color(0xFFF3ECE0)
+    val activeBg = if (isDark) TerracottaLight else TerracottaPrimary
+    val unselectedBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
     val borderColor = if (isSelected) {
-        if (isDark) TerracottaLight else TerracottaPrimary
+        activeBg
     } else {
-        if (isDark) DarkGlassBorder else LightGlassBorder
+        if (isDark) Color(0x1FFFFFFF) else Color(0x16000000)
     }
-    val iconTint = if (isSelected) Color.White else (if (isDark) CreamIvoryText else DarkBrownText)
-    val labelColor = if (isSelected) (if (isDark) TerracottaLight else TerracottaPrimary) else (if (isDark) CreamIvoryText else DarkBrownText)
+    val iconTint = if (isSelected) Color.White else (if (isDark) Color(0xFFD1D1D6) else Color(0xFF57534E))
+    val labelColor = if (isSelected) activeBg else (if (isDark) Color(0xFF98989D) else Color(0xFF78716C))
 
     Column(
         modifier = modifier
-            .width(68.dp)
+            .width(64.dp)
             .clickable { onClick() }
-            .padding(vertical = 4.dp),
+            .padding(vertical = 2.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        // Circular Icon Container
         Box(
             modifier = Modifier
-                .size(54.dp)
-                .then(
-                    if (isSelected) Modifier.shadow(6.dp, CircleShape) else Modifier
-                )
+                .size(48.dp)
                 .clip(CircleShape)
                 .background(if (isSelected) activeBg else unselectedBg)
-                .border(if (isSelected) 1.5.dp else 1.dp, borderColor, CircleShape),
+                .border(0.8.dp, borderColor, CircleShape),
             contentAlignment = Alignment.Center
         ) {
             ChapterSemanticIcon(
                 chapterName = item.title,
                 tint = iconTint,
-                modifier = Modifier.size(24.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
 
-        Spacer(modifier = Modifier.height(6.dp))
+        Spacer(modifier = Modifier.height(5.dp))
 
         Text(
             text = item.title,
-            fontSize = 11.5.sp,
+            fontSize = 11.sp,
             fontFamily = InterFontFamily,
             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             color = labelColor,
@@ -951,4 +974,110 @@ private fun DrawScope.drawBookSymbol(tint: Color, strokeWidth: Float, w: Float, 
         lineTo(w * 0.50f, h * 0.72f)
     }
     drawPath(path, tint, style = style)
+}
+
+private fun DrawScope.drawHeart(tint: Color, strokeWidth: Float, w: Float, h: Float) {
+    val style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val path = Path().apply {
+        moveTo(w * 0.50f, h * 0.80f)
+        cubicTo(w * 0.16f, h * 0.58f, w * 0.14f, h * 0.30f, w * 0.30f, h * 0.22f)
+        cubicTo(w * 0.40f, h * 0.17f, w * 0.48f, h * 0.25f, w * 0.50f, h * 0.32f)
+        cubicTo(w * 0.52f, h * 0.25f, w * 0.60f, h * 0.17f, w * 0.70f, h * 0.22f)
+        cubicTo(w * 0.86f, h * 0.30f, w * 0.84f, h * 0.58f, w * 0.50f, h * 0.80f)
+        close()
+    }
+    drawPath(path, tint, style = style)
+}
+
+private fun DrawScope.drawTimeClock(tint: Color, strokeWidth: Float, w: Float, h: Float) {
+    val style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val cx = w * 0.50f
+    val cy = h * 0.50f
+    drawCircle(tint, radius = w * 0.34f, center = Offset(cx, cy), style = style)
+    drawLine(tint, Offset(cx, cy), Offset(cx, h * 0.28f), strokeWidth = strokeWidth, cap = StrokeCap.Round)
+    drawLine(tint, Offset(cx, cy), Offset(w * 0.66f, h * 0.56f), strokeWidth = strokeWidth, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawHeatSun(tint: Color, strokeWidth: Float, w: Float, h: Float) {
+    val style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val cx = w * 0.50f
+    val cy = h * 0.50f
+    val inner = w * 0.28f
+    val outer = w * 0.40f
+    drawCircle(tint, radius = w * 0.18f, center = Offset(cx, cy), style = style)
+    for (i in 0..7) {
+        val a = i * (Math.PI / 4)
+        drawLine(
+            tint,
+            Offset(cx + inner * cos(a).toFloat(), cy + inner * sin(a).toFloat()),
+            Offset(cx + outer * cos(a).toFloat(), cy + outer * sin(a).toFloat()),
+            strokeWidth = strokeWidth,
+            cap = StrokeCap.Round
+        )
+    }
+}
+
+private fun DrawScope.drawTongue(tint: Color, strokeWidth: Float, w: Float, h: Float) {
+    val style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val path = Path().apply {
+        moveTo(w * 0.24f, h * 0.28f)
+        cubicTo(w * 0.36f, h * 0.22f, w * 0.64f, h * 0.22f, w * 0.76f, h * 0.28f)
+        lineTo(w * 0.72f, h * 0.62f)
+        cubicTo(w * 0.70f, h * 0.84f, w * 0.30f, h * 0.84f, w * 0.28f, h * 0.62f)
+        close()
+    }
+    drawPath(path, tint, style = style)
+    drawLine(tint, Offset(w * 0.50f, h * 0.30f), Offset(w * 0.50f, h * 0.64f), strokeWidth = strokeWidth, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawWaterCup(tint: Color, strokeWidth: Float, w: Float, h: Float) {
+    val style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val cup = Path().apply {
+        moveTo(w * 0.26f, h * 0.22f)
+        lineTo(w * 0.74f, h * 0.22f)
+        lineTo(w * 0.66f, h * 0.80f)
+        lineTo(w * 0.34f, h * 0.80f)
+        close()
+    }
+    drawPath(cup, tint, style = style)
+    drawLine(tint, Offset(w * 0.30f, h * 0.48f), Offset(w * 0.70f, h * 0.48f), strokeWidth = strokeWidth * 0.9f, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawModalityBalance(tint: Color, strokeWidth: Float, w: Float, h: Float) {
+    val style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawLine(tint, Offset(w * 0.32f, h * 0.22f), Offset(w * 0.32f, h * 0.76f), strokeWidth = strokeWidth, cap = StrokeCap.Round)
+    val downTip = Path().apply {
+        moveTo(w * 0.20f, h * 0.62f); lineTo(w * 0.32f, h * 0.78f); lineTo(w * 0.44f, h * 0.62f)
+    }
+    drawPath(downTip, tint, style = style)
+    drawLine(tint, Offset(w * 0.68f, h * 0.78f), Offset(w * 0.68f, h * 0.24f), strokeWidth = strokeWidth, cap = StrokeCap.Round)
+    val upTip = Path().apply {
+        moveTo(w * 0.56f, h * 0.38f); lineTo(w * 0.68f, h * 0.22f); lineTo(w * 0.80f, h * 0.38f)
+    }
+    drawPath(upTip, tint, style = style)
+}
+
+private fun DrawScope.drawCauseOrigin(tint: Color, strokeWidth: Float, w: Float, h: Float) {
+    val style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    drawCircle(tint, radius = w * 0.10f, center = Offset(w * 0.50f, h * 0.50f), style = style)
+    drawCircle(tint, radius = w * 0.26f, center = Offset(w * 0.50f, h * 0.50f), style = style)
+    drawLine(tint, Offset(w * 0.16f, h * 0.50f), Offset(w * 0.24f, h * 0.50f), strokeWidth = strokeWidth, cap = StrokeCap.Round)
+    drawLine(tint, Offset(w * 0.76f, h * 0.50f), Offset(w * 0.84f, h * 0.50f), strokeWidth = strokeWidth, cap = StrokeCap.Round)
+}
+
+private fun DrawScope.drawRemedyVial(tint: Color, strokeWidth: Float, w: Float, h: Float) {
+    val style = Stroke(width = strokeWidth, cap = StrokeCap.Round, join = StrokeJoin.Round)
+    val vial = Path().apply {
+        moveTo(w * 0.40f, h * 0.18f)
+        lineTo(w * 0.60f, h * 0.18f)
+        lineTo(w * 0.60f, h * 0.30f)
+        lineTo(w * 0.68f, h * 0.38f)
+        lineTo(w * 0.68f, h * 0.80f)
+        lineTo(w * 0.32f, h * 0.80f)
+        lineTo(w * 0.32f, h * 0.38f)
+        lineTo(w * 0.40f, h * 0.30f)
+        close()
+    }
+    drawPath(vial, tint, style = style)
+    drawLine(tint, Offset(w * 0.32f, h * 0.56f), Offset(w * 0.68f, h * 0.56f), strokeWidth = strokeWidth * 0.85f, cap = StrokeCap.Round)
 }

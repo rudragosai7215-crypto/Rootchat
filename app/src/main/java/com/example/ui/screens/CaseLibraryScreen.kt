@@ -209,7 +209,7 @@ fun CaseLibraryScreen(
                         color = textColor
                     )
                     Text(
-                        text = "${filteredCases.size} of ${caseList.size} cases available offline",
+                        text = "${filteredCases.size} of ${caseList.size} cases",
                         fontSize = 13.sp,
                         color = subtextColor,
                         modifier = Modifier.padding(top = 2.dp)
@@ -251,7 +251,7 @@ fun CaseLibraryScreen(
             OutlinedTextField(
                 value = searchQuery,
                 onValueChange = { searchQuery = it },
-                placeholder = { Text("Search patient, diagnosis, complaint, remedy...") },
+                placeholder = { Text("Search cases") },
                 leadingIcon = {
                     Icon(
                         imageVector = Icons.Default.Search,
@@ -343,17 +343,11 @@ fun CaseLibraryScreen(
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Text(
-                            text = if (searchQuery.isNotEmpty()) "No cases matching filter" else "No clinical cases found",
+                            text = if (searchQuery.isNotEmpty()) "No matching cases" else "No clinical cases",
                             fontFamily = InterFontFamily,
                             fontWeight = FontWeight.SemiBold,
                             fontSize = 16.sp,
                             color = textColor
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = if (searchQuery.isNotEmpty()) "Try adjusting your search criteria." else "Start a new Acute or Chronic clinical case below.",
-                            fontSize = 12.sp,
-                            color = subtextColor
                         )
                         if (searchQuery.isEmpty()) {
                             Spacer(modifier = Modifier.height(14.dp))
