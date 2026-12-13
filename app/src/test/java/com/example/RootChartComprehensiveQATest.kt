@@ -1211,21 +1211,21 @@ class RootChartComprehensiveQATest {
             existingForm = ClinicalFormData(name = "Existing Patient", srNo = "101"),
             fillEmptyOnly = true
         )
-        assertEquals("Existing Patient", acuteRes.updatedForm.name) // fillEmptyOnly preserved existing non-empty name
-        assertEquals("101", acuteRes.updatedForm.srNo)
-        assertEquals("34 yrs", acuteRes.updatedForm.age)
-        assertEquals("Male", acuteRes.updatedForm.sex)
-        assertEquals("Thirstless", acuteRes.updatedForm.thirst)
-        assertEquals("Chilly", acuteRes.updatedForm.thermalState)
-        assertTrue(acuteRes.updatedForm.temperature.contains("101.4"))
-        assertTrue(acuteRes.updatedForm.bp.contains("120/80"))
-        assertTrue(acuteRes.updatedForm.lsmcRows.any { it.sensation.contains("Throbbing", ignoreCase = true) })
-        assertTrue(acuteRes.updatedForm.symptomAnalysisList.isNotEmpty())
-        assertTrue(acuteRes.updatedForm.symptomEvaluationList.any { it.grade == "+++" })
-        assertTrue(acuteRes.updatedForm.totalityNotes.isNotBlank())
-        assertTrue(acuteRes.filledStepTitles.contains("Personal History"))
-        assertTrue(acuteRes.filledStepTitles.contains("Vital Examination"))
-        assertTrue("Missing gaps should be empty when thirst, thermal, mental, and sleep are all present",
+        assertEquals("acute.name", "Existing Patient", acuteRes.updatedForm.name) // fillEmptyOnly preserved existing non-empty name
+        assertEquals("acute.srNo", "101", acuteRes.updatedForm.srNo)
+        assertEquals("acute.age", "34 yrs", acuteRes.updatedForm.age)
+        assertEquals("acute.sex", "Male", acuteRes.updatedForm.sex)
+        assertEquals("acute.thirst", "Thirstless", acuteRes.updatedForm.thirst)
+        assertEquals("acute.thermal", "Chilly", acuteRes.updatedForm.thermalState)
+        assertTrue("acute.temp='${acuteRes.updatedForm.temperature}'", acuteRes.updatedForm.temperature.contains("101.4"))
+        assertTrue("acute.bp='${acuteRes.updatedForm.bp}'", acuteRes.updatedForm.bp.contains("120/80"))
+        assertTrue("acute.lsmc=${acuteRes.updatedForm.lsmcRows}", acuteRes.updatedForm.lsmcRows.any { it.sensation.contains("Throbbing", ignoreCase = true) })
+        assertTrue("acute.analysis=${acuteRes.updatedForm.symptomAnalysisList}", acuteRes.updatedForm.symptomAnalysisList.isNotEmpty())
+        assertTrue("acute.eval+++=${acuteRes.updatedForm.symptomEvaluationList}", acuteRes.updatedForm.symptomEvaluationList.any { it.grade == "+++" })
+        assertTrue("acute.totality='${acuteRes.updatedForm.totalityNotes}'", acuteRes.updatedForm.totalityNotes.isNotBlank())
+        assertTrue("acute.steps=${acuteRes.filledStepTitles}", acuteRes.filledStepTitles.contains("Personal History"))
+        assertTrue("acute.vitalsStep=${acuteRes.filledStepTitles}", acuteRes.filledStepTitles.contains("Vital Examination"))
+        assertTrue("Missing gaps should be empty (gaps=${acuteRes.missingClinicalGaps})",
             acuteRes.missingClinicalGaps.isEmpty()
         )
 
@@ -1237,16 +1237,16 @@ class RootChartComprehensiveQATest {
             existingForm = ClinicalFormData(name = "Old Name"),
             fillEmptyOnly = false
         )
-        assertEquals("Anita Sharma", chronicRes.updatedForm.name)
-        assertEquals("42 yrs", chronicRes.updatedForm.age)
-        assertEquals("Female", chronicRes.updatedForm.sex)
-        assertEquals("3 years", chronicRes.updatedForm.duration)
-        assertTrue(chronicRes.updatedForm.desire.contains("sweets", ignoreCase = true))
-        assertTrue(chronicRes.updatedForm.aversion.contains("milk", ignoreCase = true))
-        assertTrue(chronicRes.updatedForm.bowel.contains("Constipation", ignoreCase = true))
-        assertTrue(chronicRes.updatedForm.pastHistoryRows.any { it.disease.contains("Typhoid", ignoreCase = true) })
-        assertTrue(chronicRes.updatedForm.familyHistoryRows.any { it.healthIllness.contains("diabetes", ignoreCase = true) })
-        assertTrue("Missing gaps should flag unmentioned Thirst / Thermal state / Mental state / Sleep",
+        assertEquals("chronic.name", "Anita Sharma", chronicRes.updatedForm.name)
+        assertEquals("chronic.age", "42 yrs", chronicRes.updatedForm.age)
+        assertEquals("chronic.sex", "Female", chronicRes.updatedForm.sex)
+        assertEquals("chronic.duration", "3 years", chronicRes.updatedForm.duration)
+        assertTrue("chronic.desire='${chronicRes.updatedForm.desire}'", chronicRes.updatedForm.desire.contains("sweets", ignoreCase = true))
+        assertTrue("chronic.aversion='${chronicRes.updatedForm.aversion}'", chronicRes.updatedForm.aversion.contains("milk", ignoreCase = true))
+        assertTrue("chronic.bowel='${chronicRes.updatedForm.bowel}'", chronicRes.updatedForm.bowel.contains("Constipation", ignoreCase = true))
+        assertTrue("chronic.past=${chronicRes.updatedForm.pastHistoryRows}", chronicRes.updatedForm.pastHistoryRows.any { it.disease.contains("Typhoid", ignoreCase = true) })
+        assertTrue("chronic.fam=${chronicRes.updatedForm.familyHistoryRows}", chronicRes.updatedForm.familyHistoryRows.any { it.healthIllness.contains("diabetes", ignoreCase = true) })
+        assertTrue("Missing gaps=${chronicRes.missingClinicalGaps}",
             chronicRes.missingClinicalGaps.containsAll(listOf("Thirst", "Thermal state", "Mental state", "Sleep"))
         )
 
@@ -1257,10 +1257,10 @@ class RootChartComprehensiveQATest {
             existingForm = ClinicalFormData(),
             fillEmptyOnly = true
         )
-        assertEquals("Rudra", demoOnlyRes.updatedForm.name)
-        assertEquals("18 yrs", demoOnlyRes.updatedForm.age)
-        assertEquals("Male", demoOnlyRes.updatedForm.sex)
-        assertEquals(0, demoOnlyRes.clinicalSymptomCount)
+        assertEquals("demo.name", "Rudra", demoOnlyRes.updatedForm.name)
+        assertEquals("demo.age", "18 yrs", demoOnlyRes.updatedForm.age)
+        assertEquals("demo.sex", "Male", demoOnlyRes.updatedForm.sex)
+        assertEquals("demo.symCount", 0, demoOnlyRes.clinicalSymptomCount)
         assertTrue("Demographic-only input must NOT leak into LSMC",
             demoOnlyRes.updatedForm.lsmcRows.none { it.location.isNotBlank() || it.sensation.isNotBlank() || it.modality.isNotBlank() }
         )
@@ -1275,9 +1275,9 @@ class RootChartComprehensiveQATest {
             existingForm = ClinicalFormData(),
             fillEmptyOnly = true
         )
-        assertEquals("Priya", extendedRes.updatedForm.name)
-        assertEquals("Female", extendedRes.updatedForm.sex)
-        assertEquals("Thirstless", extendedRes.updatedForm.thirst)
+        assertEquals("ext.name", "Priya", extendedRes.updatedForm.name)
+        assertEquals("ext.sex", "Female", extendedRes.updatedForm.sex)
+        assertEquals("ext.thirst", "Thirstless", extendedRes.updatedForm.thirst)
         assertTrue("Negated 'no fever' must leave temperature empty", extendedRes.updatedForm.temperature.isBlank())
         assertTrue("Expanded menstrual fields must extract LMP", extendedRes.updatedForm.menstrualApplicable && extendedRes.updatedForm.lmp.contains("5 Dec"))
         assertFalse("Irregular menses flag should be false", extendedRes.updatedForm.cycleRegular)
