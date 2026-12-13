@@ -95,7 +95,7 @@ fun CaseIdentificationStep(
     missingClinicalGaps: List<String> = emptyList()
 ) {
     val context = LocalContext.current
-    val maritalOptions = listOf("Single", "Married", "Widowed", "Divorced", "Child")
+    val maritalOptions = listOf("Single", "Married", "Widowed", "Divorced")
     val accent = if (isDark) TerracottaLight else TerracottaPrimary
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
     val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
@@ -311,11 +311,11 @@ fun CaseIdentificationStep(
                     )
                 },
                 rightContent = {
-                    IosGroupedTextCell(
+                    IosGroupedDropdownCell(
                         label = "SEX",
-                        value = formData.sex,
-                        onValueChange = { onUpdateForm(formData.copy(sex = it)) },
-                        placeholder = "Male / Female",
+                        selectedValue = formData.sex,
+                        options = listOf("Male", "Female", "Other"),
+                        onSelect = { onUpdateForm(formData.copy(sex = it)) },
                         testTag = "input_patient_gender",
                         isDark = isDark
                     )
@@ -470,7 +470,8 @@ fun PersonalHistoryStep(
                         label = "DESIRE (CRAVINGS)",
                         value = formData.desire,
                         onValueChange = { onUpdateForm(formData.copy(desire = it)) },
-                        placeholder = "e.g. Sweets, salt, spicy",
+                        placeholder = "Sweets, salt, spicy",
+                        quickSuggestions = listOf("Sweets", "Salt", "Spicy", "Sour", "Warm drinks", "Cold drinks"),
                         testTag = "input_ph_desire",
                         isDark = isDark
                     )
@@ -480,7 +481,8 @@ fun PersonalHistoryStep(
                         label = "AVERSION",
                         value = formData.aversion,
                         onValueChange = { onUpdateForm(formData.copy(aversion = it)) },
-                        placeholder = "e.g. Milk, fat/meat, bread",
+                        placeholder = "Milk, fat/meat",
+                        quickSuggestions = listOf("Milk", "Fats / Meat", "Sweets", "Bread", "Cold water"),
                         testTag = "input_ph_aversion",
                         isDark = isDark
                     )
@@ -495,7 +497,7 @@ fun PersonalHistoryStep(
                         label = "URINE",
                         value = formData.urine,
                         onValueChange = { onUpdateForm(formData.copy(urine = it)) },
-                        placeholder = "e.g. Clear, burning, nocturnal",
+                        placeholder = "Clear, burning",
                         quickSuggestions = listOf("Clear", "Burning", "Frequent night", "Scanty"),
                         testTag = "input_ph_urine",
                         isDark = isDark
@@ -506,7 +508,7 @@ fun PersonalHistoryStep(
                         label = "BOWEL (STOOL)",
                         value = formData.bowel,
                         onValueChange = { onUpdateForm(formData.copy(bowel = it)) },
-                        placeholder = "e.g. Constipated hard dry",
+                        placeholder = "Regular / Constipated",
                         quickSuggestions = listOf("Regular", "Constipated", "Hard dry", "Loose"),
                         testTag = "input_ph_bowel",
                         isDark = isDark
@@ -519,7 +521,8 @@ fun PersonalHistoryStep(
                 label = "PERSPIRATION",
                 value = formData.perspiration,
                 onValueChange = { onUpdateForm(formData.copy(perspiration = it)) },
-                placeholder = "e.g. Profuse head/chest, staining yellow, offensive foot sweat",
+                placeholder = "Scanty, profuse, staining",
+                quickSuggestions = listOf("Scanty", "Profuse", "Head & neck", "Offensive", "Staining yellow"),
                 testTag = "input_ph_perspiration",
                 isDark = isDark
             )
@@ -532,7 +535,7 @@ fun PersonalHistoryStep(
                         label = "SLEEP",
                         value = formData.sleep,
                         onValueChange = { onUpdateForm(formData.copy(sleep = it)) },
-                        placeholder = "e.g. Insomnia 2-4 AM, restless",
+                        placeholder = "Sound / Restless",
                         quickSuggestions = listOf("Sound", "Insomnia", "Restless", "Unrefreshing"),
                         testTag = "input_ph_sleep",
                         isDark = isDark
@@ -543,7 +546,8 @@ fun PersonalHistoryStep(
                         label = "DREAM",
                         value = formData.dream,
                         onValueChange = { onUpdateForm(formData.copy(dream = it)) },
-                        placeholder = "e.g. Falling, anxious business",
+                        placeholder = "Anxious, falling",
+                        quickSuggestions = listOf("None", "Anxious", "Falling", "Business", "Frightful"),
                         testTag = "input_ph_dream",
                         isDark = isDark
                     )
@@ -564,7 +568,7 @@ fun PersonalHistoryStep(
                 label = "TENDENCY TO",
                 value = formData.tendencyTo,
                 onValueChange = { onUpdateForm(formData.copy(tendencyTo = it)) },
-                placeholder = "e.g. Catch cold easily, suppuration, hemorrhage, skin eruptions",
+                placeholder = "Catch cold, skin eruptions",
                 testTag = "input_ph_tendency",
                 isDark = isDark
             )
@@ -577,7 +581,8 @@ fun PersonalHistoryStep(
                         label = "ADDICTION",
                         value = formData.addiction,
                         onValueChange = { onUpdateForm(formData.copy(addiction = it)) },
-                        placeholder = "e.g. Tobacco, alcohol, none",
+                        placeholder = "None / Tobacco / Alcohol",
+                        quickSuggestions = listOf("None", "Tea / Coffee", "Tobacco", "Alcohol", "Smoking"),
                         testTag = "input_ph_addiction",
                         isDark = isDark
                     )
@@ -587,7 +592,8 @@ fun PersonalHistoryStep(
                         label = "ALLERGY",
                         value = formData.allergy,
                         onValueChange = { onUpdateForm(formData.copy(allergy = it)) },
-                        placeholder = "e.g. Dust, pollen, NSAIDs",
+                        placeholder = "Dust, pollen, none",
+                        quickSuggestions = listOf("None", "Dust", "Pollen", "Food", "Drug"),
                         testTag = "input_ph_allergy",
                         isDark = isDark
                     )
@@ -598,24 +604,23 @@ fun PersonalHistoryStep(
             IosGroupedTwoColRow(
                 isDark = isDark,
                 leftContent = {
-                    IosGroupedTextCell(
+                    IosGroupedDropdownCell(
                         label = "MILESTONES",
-                        value = formData.milestones,
-                        onValueChange = { onUpdateForm(formData.copy(milestones = it)) },
-                        placeholder = "e.g. Normal / Delayed",
+                        selectedValue = formData.milestones,
+                        options = listOf("Normal", "Delayed Walking", "Delayed Speech", "Late Dentition", "Not Applicable"),
+                        onSelect = { onUpdateForm(formData.copy(milestones = it)) },
                         testTag = "input_ph_milestones",
                         isDark = isDark
                     )
                 },
                 rightContent = {
-                    IosGroupedTextCell(
+                    IosGroupedDropdownCell(
                         label = "VACCINATIONS",
-                        value = formData.vaccinations,
-                        onValueChange = { onUpdateForm(formData.copy(vaccinations = it)) },
-                        placeholder = "e.g. Up to date / Adverse effect",
+                        selectedValue = formData.vaccinations,
+                        options = listOf("Up to Date", "Partial", "Unvaccinated", "Reaction Noted"),
+                        onSelect = { onUpdateForm(formData.copy(vaccinations = it)) },
                         testTag = "input_ph_vaccinations",
-                        isDark = isDark,
-                        imeAction = ImeAction.Done
+                        isDark = isDark
                     )
                 }
             )
@@ -996,21 +1001,21 @@ fun GeneralPhysicalExamStep(
             IosGroupedTwoColRow(
                 isDark = isDark,
                 leftContent = {
-                    IosGroupedTextCell(
+                    IosGroupedDropdownCell(
                         label = "CONSCIOUSNESS",
-                        value = formData.consciousness,
-                        onValueChange = { onUpdateForm(formData.copy(consciousness = it)) },
-                        placeholder = "e.g. Alert, oriented",
+                        selectedValue = formData.consciousness,
+                        options = listOf("Alert & Oriented", "Drowsy", "Lethargic", "Stuporous", "Unconscious"),
+                        onSelect = { onUpdateForm(formData.copy(consciousness = it)) },
                         testTag = "input_gpe_consciousness",
                         isDark = isDark
                     )
                 },
                 rightContent = {
-                    IosGroupedTextCell(
+                    IosGroupedDropdownCell(
                         label = "BUILT",
-                        value = formData.built,
-                        onValueChange = { onUpdateForm(formData.copy(built = it)) },
-                        placeholder = "e.g. Moderate, emaciated",
+                        selectedValue = formData.built,
+                        options = listOf("Moderate", "Lean / Asthenic", "Stout / Obese", "Emaciated"),
+                        onSelect = { onUpdateForm(formData.copy(built = it)) },
                         testTag = "input_gpe_built",
                         isDark = isDark
                     )
@@ -1052,17 +1057,18 @@ fun GeneralPhysicalExamStep(
                         label = "SKIN",
                         value = formData.skin,
                         onValueChange = { onUpdateForm(formData.copy(skin = it)) },
-                        placeholder = "e.g. Dry, moist, pale",
+                        placeholder = "Dry, moist, pale",
+                        quickSuggestions = listOf("Normal", "Dry", "Moist", "Pale", "Flushed"),
                         testTag = "input_gpe_skin",
                         isDark = isDark
                     )
                 },
                 rightContent = {
-                    IosGroupedTextCell(
+                    IosGroupedDropdownCell(
                         label = "CONJUNCTIVA",
-                        value = formData.conjunctiva,
-                        onValueChange = { onUpdateForm(formData.copy(conjunctiva = it)) },
-                        placeholder = "e.g. Pink, pallor, icteric",
+                        selectedValue = formData.conjunctiva,
+                        options = listOf("Pink / Normal", "Pale (Pallor)", "Icteric (Yellow)", "Congested", "Cyanotic"),
+                        onSelect = { onUpdateForm(formData.copy(conjunctiva = it)) },
                         testTag = "input_gpe_conjunctiva",
                         isDark = isDark
                     )
@@ -1077,7 +1083,8 @@ fun GeneralPhysicalExamStep(
                         label = "NAILS",
                         value = formData.nails,
                         onValueChange = { onUpdateForm(formData.copy(nails = it)) },
-                        placeholder = "e.g. Clubbing, brittle",
+                        placeholder = "Normal, brittle",
+                        quickSuggestions = listOf("Normal", "Pale", "Brittle", "Clubbing"),
                         testTag = "input_gpe_nails",
                         isDark = isDark
                     )
@@ -1087,7 +1094,8 @@ fun GeneralPhysicalExamStep(
                         label = "TONGUE",
                         value = formData.tongue,
                         onValueChange = { onUpdateForm(formData.copy(tongue = it)) },
-                        placeholder = "e.g. White coated, mapped",
+                        placeholder = "Clean, coated",
+                        quickSuggestions = listOf("Clean moist", "White coated", "Yellow coated", "Dry", "Mapped"),
                         testTag = "input_gpe_tongue",
                         isDark = isDark
                     )
@@ -1102,20 +1110,20 @@ fun GeneralPhysicalExamStep(
                         label = "TEETH",
                         value = formData.teeth,
                         onValueChange = { onUpdateForm(formData.copy(teeth = it)) },
-                        placeholder = "e.g. Intact, caries",
+                        placeholder = "Intact, caries",
+                        quickSuggestions = listOf("Intact", "Caries", "Bleeding gums", "Dentures"),
                         testTag = "input_gpe_teeth",
                         isDark = isDark
                     )
                 },
                 rightContent = {
-                    IosGroupedTextCell(
+                    IosGroupedDropdownCell(
                         label = "LYMPH NODES",
-                        value = formData.lymphNodes,
-                        onValueChange = { onUpdateForm(formData.copy(lymphNodes = it)) },
-                        placeholder = "e.g. Non-palpable",
+                        selectedValue = formData.lymphNodes,
+                        options = listOf("Non-palpable", "Cervical Enlarged", "Axillary Enlarged", "Inguinal Enlarged", "Generalized"),
+                        onSelect = { onUpdateForm(formData.copy(lymphNodes = it)) },
                         testTag = "input_gpe_lymph",
-                        isDark = isDark,
-                        imeAction = ImeAction.Done
+                        isDark = isDark
                     )
                 }
             )
@@ -1419,7 +1427,7 @@ fun AnalysisOfSymptomsStep(
     var draftDefaultFreq by remember { mutableStateOf("Common") }
 
     val muted = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
-    val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
+    val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
 
     // Keep at least 1 manual Totality/Symptom card visible by default so doctors fill directly
     val displayItems = if (formData.symptomAnalysisList.isEmpty()) {
@@ -1684,7 +1692,7 @@ fun EvaluationOfSymptomsStep(
     val count1 = formData.symptomEvaluationList.count { it.grade == "+" }
 
     val muted = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
-    val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
+    val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Intensity Summary Strip (+++ | ++ | + only)

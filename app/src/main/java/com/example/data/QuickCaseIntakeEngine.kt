@@ -359,7 +359,7 @@ object QuickCaseIntakeEngine {
         }
 
         val rawMarital = obj.optString("maritalStatus", "").trim()
-        val normMarital = listOf("Single", "Married", "Widowed", "Divorced", "Child")
+        val normMarital = listOf("Single", "Married", "Widowed", "Divorced")
             .firstOrNull { it.equals(rawMarital, ignoreCase = true) }.orEmpty()
 
         val rawThermal = obj.optString("thermalState", "").trim()
@@ -525,7 +525,7 @@ object QuickCaseIntakeEngine {
             .ifBlank { Regex("""\b(Male|Female)\b""", RegexOption.IGNORE_CASE).find(raw)?.value.orEmpty() }
         val extractedSex = normalizeSex(rawSex)
 
-        val extractedMarital = listOf("Married", "Single", "Widowed", "Divorced", "Child")
+        val extractedMarital = listOf("Married", "Single", "Widowed", "Divorced")
             .firstOrNull { Regex("""\b$it\b""", RegexOption.IGNORE_CASE).containsMatchIn(lower) }.orEmpty()
         val extractedOccupation = Regex("""(?:occupation\s*[:=]\s*|\bworks\s+as\s+(?:a\s+)?|\bhe\s+is\s+a\s+|\bshe\s+is\s+a\s+|\b(student|teacher|engineer|farmer|housewife|homemaker|doctor|nurse|accountant|business|clerk|driver)\b)([^.,;\n]*)""", RegexOption.IGNORE_CASE)
             .find(normalized)?.let { m ->

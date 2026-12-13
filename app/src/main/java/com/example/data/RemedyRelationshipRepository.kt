@@ -388,6 +388,50 @@ object RemedyRelationshipRepository {
         }
     }
 
+    private val validKnownRemedies: Set<String> by lazy {
+        buildSet {
+            addAll(aliasMap.values)
+            addAll(classicalTable.keys)
+            classicalTable.values.forEach { s ->
+                addAll(s.complementary)
+                addAll(s.followsWell)
+                addAll(s.antidotes)
+                addAll(s.inimical)
+                addAll(s.compare)
+            }
+            addAll(chillyRemedies)
+            addAll(hotRemedies)
+            addAll(thirstyRemedies)
+            addAll(thirstlessRemedies)
+            addAll(leftSidedRemedies)
+            addAll(rightSidedRemedies)
+            addAll(
+                listOf(
+                    "ABIES-N", "ACET-AC", "ACT-SP", "AESC", "ALL-C", "ALL-S", "AM-M", "AMYL-NS",
+                    "ANT-C", "ANT-T", "ARG-M", "ARG-N", "BAPT", "BELL-P", "BERB", "BISM", "BOR",
+                    "BORX", "BROM", "BUFO", "CACT", "CALAD", "CALC-F", "CALC-S", "CALEND",
+                    "CANN-I", "CANN-S", "CANTH", "CARD-M", "CENCH", "CHEL", "CHIM", "CHIN-A",
+                    "CHIN-S", "CIMIC", "CINA", "CLEM", "COC-C", "COCC", "COLCH", "COLL", "COLOC",
+                    "CON", "COP", "COR-R", "CRAT-OX", "CROC", "CROT-H", "CROT-T", "CUPR", "CUR",
+                    "CYCL", "DIG", "DIOS", "DROS", "ELAPS", "EQUI", "EUP-PER", "EUP-PUR", "EUPHR",
+                    "FERR-P", "FLUOR-AC", "GAMB", "GLON", "GUAI", "HAM", "HEPATICA", "HYDR",
+                    "HYPER", "IRIS", "KALI-ARS", "KALI-BR", "KALI-CH", "KALI-P", "KALI-S", "KALM",
+                    "KREOS", "LAC-C", "LAC-D", "LAUR", "LED", "LIL-T", "LITH", "LOB", "LYSS",
+                    "MAG-M", "MANC", "MED", "MELI", "MEZ", "MILL", "MOSCH", "MUR-AC", "NAJA",
+                    "NAT-AR", "NAT-C", "NAT-P", "NAT-S", "NIT-AC", "NIT-SP-D", "NUX-M", "OLND",
+                    "OX-AC", "PALL", "PAREIR", "PARI", "PETR", "PHYT", "PIC-AC", "PLAT", "PLB",
+                    "PODO", "PRUN", "PTEL", "RAN-B", "RAN-S", "RAT", "RHEUM", "RHOD", "ROB",
+                    "RUMX", "RUTA", "SABAD", "SABAL", "SABIN", "SAMB", "SANG", "SANIC", "SARR",
+                    "SARS", "SCUT", "SEC", "SENEC", "SENEG", "SPIG", "SPONG", "SQUILL", "STANN",
+                    "STAPH", "STELL", "STICT", "STRONT-C", "STROPH", "SUL-AC", "SYMP", "SYPH",
+                    "TAB", "TARAX", "TARENT", "TELL", "TER", "THER", "THLASPI", "THUJ", "TRIL",
+                    "URAN", "URT-U", "UST", "VALER", "VERAT-A", "VERAT-V", "VESPA", "VIB",
+                    "VIOL-O", "VIOL-T", "XANTH", "YUC", "ZIZ"
+                )
+            )
+        }
+    }
+
     private fun extractRemedyTokens(segment: String, selfCanon: String): List<String> {
         if (segment.isBlank()) return emptyList()
         val cleaned = segment
@@ -400,7 +444,6 @@ object RemedyRelationshipRepository {
         for (rawPart in parts) {
             val trimmed = rawPart.trim()
             if (trimmed.isBlank()) continue
-            // Strip leading filler prepositions like "to ", "in ", "after "
             val words = trimmed.split("\\s+".toRegex())
                 .filter { it.isNotBlank() }
                 .dropWhile { it.uppercase() in nonRemedyNoiseWords }
@@ -410,16 +453,12 @@ object RemedyRelationshipRepository {
             val firstOneRaw = words[0].replace("[^a-zA-Z-]".toRegex(), "").trim()
             if (firstOneRaw.isBlank()) continue
             val firstOneLower = firstOneRaw.lowercase()
+            val candUpper = firstOneRaw.uppercase()
 
-            val resolved = aliasMap[firstTwo] ?: aliasMap[firstOneLower] ?: run {
-                val cand = firstOneRaw.uppercase()
-                if (words[0].firstOrNull()?.isUpperCase() == true &&
-                    cand.length in 2..10 &&
-                    cand !in nonRemedyNoiseWords &&
-                    !cand.endsWith("LY") &&
-                    !cand.endsWith("TION")
-                ) cand else null
-            }
+            val resolved = aliasMap[firstTwo]
+                ?: aliasMap[firstOneLower]
+                ?: if (candUpper in validKnownRemedies) candUpper else null
+
             if (resolved != null && resolved != selfCanon && resolved !in nonRemedyNoiseWords) {
                 out.add(resolved)
             }

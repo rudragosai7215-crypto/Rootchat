@@ -71,6 +71,12 @@ import com.example.data.RemedyNameEntity
 import com.example.data.RemedyRelationshipRepository
 import com.example.data.RemedyRelationshipSet
 import com.example.data.SelectedRubric
+import com.example.ui.screens.caseflow.IosGroupedBox
+import com.example.ui.screens.caseflow.IosHairlineDivider
+import com.example.ui.screens.caseflow.IosInfoIconButton
+import com.example.ui.screens.caseflow.IosSearchBar
+import com.example.ui.screens.caseflow.IosSectionHeader
+import com.example.ui.screens.caseflow.iosGroupedBorderColor
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvoryText
 import com.example.ui.theme.DarkBgBase
@@ -115,11 +121,13 @@ fun MateriaMedicaViewerDialog(
         }
     }
 
-    val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val tableBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val surfaceBg = if (isDark) DarkBgBase else LightBgBase
-    val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
+    val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1C1E)
+    val subtextColor = if (isDark) Color(0xFF98989D) else Color(0xFF6E6E73)
+    val surfaceBg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F7)
+    val barBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
+    val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
+    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
     var activeAbbrev by remember(remedyAbbreviation) { mutableStateOf(remedyAbbreviation) }
     var activeInitialFullName by remember(remedyAbbreviation, initialFullName) { mutableStateOf(initialFullName) }
@@ -134,6 +142,7 @@ fun MateriaMedicaViewerDialog(
     var selectedSectionFilter by remember { mutableStateOf<String?>(null) }
     var searchQuery by remember(remedyAbbreviation, initialSearchQuery) { mutableStateOf(initialSearchQuery) }
     var showOnlyCaseMatches by remember { mutableStateOf(false) }
+    var selectedRelBook by remember(activeAbbrev) { mutableStateOf("All") }
 
     // Case terms (exact phrases + related words) for auto-highlighting
     val caseTerms = remember(selectedRubrics, caseEntity) {
@@ -231,602 +240,442 @@ fun MateriaMedicaViewerDialog(
             modifier = Modifier
                 .fillMaxWidth(0.96f)
                 .fillMaxHeight(0.94f)
-                .clip(RoundedCornerShape(22.dp))
-                .border(1.dp, tableBorderColor, RoundedCornerShape(22.dp)),
+                .clip(RoundedCornerShape(20.dp)),
             color = surfaceBg
         ) {
-            Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(16.dp)
-            ) {
-                // Header Bar: Title, Source & Close Button
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
+            Column(modifier = Modifier.fillMaxSize()) {
+                // Clean iPhone Navigation Header Bar
+                Surface(color = barBg, modifier = Modifier.fillMaxWidth()) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        modifier = Modifier.weight(1f)
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 12.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        if (navHistory.isNotEmpty()) {
-                            IconButton(
-                                onClick = {
-                                    val prev = navHistory.last()
-                                    navHistory = navHistory.dropLast(1)
-                                    activeAbbrev = prev.first
-                                    activeInitialFullName = prev.second
-                                },
-                                modifier = Modifier.size(34.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                                    contentDescription = "Back to previous remedy",
-                                    tint = textColor,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                        } else {
-                            Surface(
-                                shape = RoundedCornerShape(10.dp),
-                                color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                modifier = Modifier.size(38.dp)
-                            ) {
-                                Box(contentAlignment = Alignment.Center) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            if (navHistory.isNotEmpty()) {
+                                IconButton(
+                                    onClick = {
+                                        val prev = navHistory.last()
+                                        navHistory = navHistory.dropLast(1)
+                                        activeAbbrev = prev.first
+                                        activeInitialFullName = prev.second
+                                    },
+                                    modifier = Modifier.size(32.dp)
+                                ) {
                                     Icon(
-                                        imageVector = Icons.Filled.AutoStories,
-                                        contentDescription = null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(20.dp)
+                                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                                        contentDescription = "Back",
+                                        tint = textColor,
+                                        modifier = Modifier.size(18.dp)
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = remedyDisplayName,
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 18.sp,
+                                        letterSpacing = (-0.25).sp,
+                                        color = textColor,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f, fill = false)
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(accentTerracotta.copy(alpha = 0.14f))
+                                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = activeAbbrev.uppercase(),
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = accentTerracotta,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                                if (remedyCommonName != null) {
+                                    Text(
+                                        text = remedyCommonName,
+                                        fontSize = 12.sp,
+                                        color = subtextColor,
+                                        maxLines = 1,
+                                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
                                     )
                                 }
                             }
                         }
-                        Column(modifier = Modifier.weight(1f)) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Text(
-                                    text = remedyDisplayName,
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 18.5.sp,
-                                    letterSpacing = (-0.25).sp,
-                                    color = textColor,
-                                    maxLines = 1,
-                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1f, fill = false)
-                                )
+
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            IosInfoIconButton(
+                                title = "Source Monograph",
+                                guidance = MateriaMedicaRepository.bookDisplayTitle(activeBook),
+                                isDark = isDark
+                            )
+                            Text(
+                                text = "Done",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 14.sp,
+                                color = accentTerracotta,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable(onClick = onDismiss)
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+                IosHairlineDivider(isDark = isDark)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    // Clean Book Switcher Pills
+                    if (availableBooks.isNotEmpty()) {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            items(availableBooks) { bk ->
+                                val isSel = activeBook.equals(bk, ignoreCase = true)
+                                val label = when (bk) {
+                                    MateriaMedicaRepository.BOOK_ALLEN -> "Allen's Keynotes"
+                                    MateriaMedicaRepository.BOOK_CLARKE -> "Clarke Dict."
+                                    MateriaMedicaRepository.BOOK_BOGER -> "Boger Synoptic"
+                                    MateriaMedicaRepository.BOOK_KENT -> "Kent Lectures"
+                                    else -> "Boericke"
+                                }
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(if (isDark) Color(0x33B5502F) else Color(0x18B5502F))
-                                        .border(0.8.dp, if (isDark) TerracottaLight else TerracottaPrimary, RoundedCornerShape(4.dp))
-                                        .padding(horizontal = 5.dp, vertical = 1.dp)
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (isSel) accentTerracotta else chipBg)
+                                        .clickable { activeBook = bk }
+                                        .padding(horizontal = 12.dp, vertical = 6.dp)
                                 ) {
                                     Text(
-                                        text = activeAbbrev.uppercase(),
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        color = if (isDark) TerracottaLight else TerracottaPrimary,
+                                        text = label,
+                                        fontSize = 12.sp,
+                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
+                                        color = if (isSel) Color.White else textColor,
                                         maxLines = 1
                                     )
                                 }
                             }
-                            if (remedyCommonName != null) {
-                                Text(
-                                    text = remedyCommonName,
-                                    fontSize = 12.sp,
-                                    color = subtextColor
-                                )
-                            }
                         }
                     }
 
-                    IconButton(onClick = onDismiss) {
-                        Icon(
-                            imageVector = Icons.Default.Close,
-                            contentDescription = "Close",
-                            tint = subtextColor
-                        )
-                    }
-                }
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                // Book Switcher Tabs (Boericke / Allen / Clarke / Boger / Kent)
-                if (availableBooks.isNotEmpty()) {
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(horizontal = 2.dp)
-                    ) {
-                        items(availableBooks) { bk ->
-                            val isSel = activeBook.equals(bk, ignoreCase = true)
-                            val label = when (bk) {
-                                MateriaMedicaRepository.BOOK_ALLEN -> "Allen's Keynotes"
-                                MateriaMedicaRepository.BOOK_CLARKE -> "Clarke Dict."
-                                MateriaMedicaRepository.BOOK_BOGER -> "Boger Synoptic"
-                                MateriaMedicaRepository.BOOK_KENT -> "Kent Lectures"
-                                else -> "Boericke"
-                            }
-                            Surface(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(8.dp))
-                                    .border(
-                                        0.8.dp,
-                                        if (isSel) (if (isDark) TerracottaLight else TerracottaPrimary) else tableBorderColor,
-                                        RoundedCornerShape(8.dp)
-                                    )
-                                    .clickable { activeBook = bk },
-                                color = if (isSel) (if (isDark) TerracottaLight else TerracottaPrimary) else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                            ) {
-                                Text(
-                                    text = label,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium,
-                                    color = if (isSel) Color.White else textColor,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                                    maxLines = 1
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(6.dp))
-                }
-
-                // Source Attribution Banner
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(0.8.dp, tableBorderColor, RoundedCornerShape(10.dp)),
-                    color = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.BookmarkBorder,
-                            contentDescription = null,
-                            tint = if (isDark) TerracottaLight else TerracottaPrimary,
-                            modifier = Modifier.size(13.dp)
-                        )
-                        Text(
-                            text = "Source: ${MateriaMedicaRepository.bookDisplayTitle(activeBook)}",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.Medium,
-                            color = subtextColor
-                        )
-                    }
-                }
-
-                // Case Auto-Highlighting Status Banner
-                if (caseTerms.exactPhrases.isNotEmpty() || caseTerms.relatedWords.isNotEmpty()) {
-                    Spacer(modifier = Modifier.height(6.dp))
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
-                            .border(
-                                1.dp,
-                                when {
-                                    totalExactMatchesCount > 0 -> if (isDark) Color(0xFFFF8F00) else Color(0xFFFF6F00)
-                                    totalMatchesCount > 0 -> if (isDark) Color(0xFFD69E2E) else Color(0xFFB7791F)
-                                    else -> tableBorderColor
-                                },
-                                RoundedCornerShape(8.dp)
-                            ),
-                        color = when {
-                            totalExactMatchesCount > 0 -> if (isDark) Color(0x33FF8F00) else Color(0x22FF6F00)
-                            totalMatchesCount > 0 -> if (isDark) Color(0x2BD69E2E) else Color(0x1FB7791F)
-                            else -> Color.Transparent
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 10.dp, vertical = 7.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
+                    // Compact Case Match Filter Bar (Zero yellow AI box)
+                    if (totalMatchesCount > 0) {
+                        IosGroupedBox(isDark = isDark) {
                             Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 9.dp),
                                 verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                modifier = Modifier.weight(1f)
+                                horizontalArrangement = Arrangement.SpaceBetween
                             ) {
-                                Icon(
-                                    imageVector = if (totalMatchesCount > 0) Icons.Outlined.CheckCircle else Icons.Outlined.Info,
-                                    contentDescription = null,
-                                    tint = when {
-                                        totalExactMatchesCount > 0 -> if (isDark) Color(0xFFFFE082) else Color(0xFFBF360C)
-                                        totalMatchesCount > 0 -> if (isDark) Color(0xFFFFD54F) else Color(0xFF975A16)
-                                        else -> subtextColor
-                                    },
-                                    modifier = Modifier.size(14.dp)
-                                )
                                 Text(
-                                    text = when {
-                                        totalExactMatchesCount > 0 && totalWordMatchesCount > 0 ->
-                                            "Auto-highlighting: $totalExactMatchesCount exact phrases (Highest priority) & $totalWordMatchesCount related words"
-                                        totalExactMatchesCount > 0 ->
-                                            "Auto-highlighting: $totalExactMatchesCount exact phrase matches (Highest priority)"
-                                        totalWordMatchesCount > 0 ->
-                                            "Auto-highlighting: $totalWordMatchesCount related word matches"
-                                        else ->
-                                            "No direct verbal matches with case totality terms"
-                                    },
-                                    fontSize = 11.sp,
-                                    fontWeight = if (totalMatchesCount > 0) FontWeight.SemiBold else FontWeight.Normal,
-                                    color = if (totalMatchesCount > 0) textColor else subtextColor
+                                    text = "$totalMatchesCount case match${if (totalMatchesCount == 1) "" else "es"} highlighted",
+                                    fontSize = 12.5.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = textColor,
+                                    modifier = Modifier.weight(1f)
                                 )
-                            }
-
-                            if (totalMatchesCount > 0) {
-                                Surface(
-                                    shape = RoundedCornerShape(8.dp),
-                                    color = if (showOnlyCaseMatches) (if (isDark) TerracottaLight else TerracottaPrimary) else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant),
-                                    modifier = Modifier.clickable {
-                                        showOnlyCaseMatches = !showOnlyCaseMatches
-                                    }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (showOnlyCaseMatches) accentTerracotta else chipBg)
+                                        .clickable { showOnlyCaseMatches = !showOnlyCaseMatches }
+                                        .padding(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
                                     Text(
                                         text = if (showOnlyCaseMatches) "Show All" else "Matches Only",
-                                        fontSize = 11.sp,
+                                        fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
-                                        color = if (showOnlyCaseMatches) Color.White else (if (isDark) TerracottaLight else TerracottaPrimary),
-                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                        color = if (showOnlyCaseMatches) Color.White else accentTerracotta
                                     )
                                 }
                             }
                         }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(10.dp))
+                    // Clean iOS Search Pill
+                    IosSearchBar(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        placeholder = "Filter sections",
+                        isDark = isDark
+                    )
 
-                // Search & Filter Bar
-                OutlinedTextField(
-                    value = searchQuery,
-                    onValueChange = { searchQuery = it },
-                    placeholder = {
-                        Text("Filter symptoms or sections...", fontSize = 12.sp, color = subtextColor)
-                    },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Default.Search,
-                            contentDescription = null,
-                            tint = subtextColor,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    trailingIcon = {
-                        if (searchQuery.isNotEmpty()) {
-                            IconButton(onClick = { searchQuery = "" }) {
-                                Icon(
-                                    imageVector = Icons.Default.Close,
-                                    contentDescription = "Clear",
-                                    tint = subtextColor,
-                                    modifier = Modifier.size(14.dp)
+                    // Section Quick Jump Pills
+                    if (availableSections.size > 1) {
+                        LazyRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            item {
+                                SectionChip(
+                                    label = "All (${sections.size})",
+                                    isSelected = selectedSectionFilter == null,
+                                    onClick = { selectedSectionFilter = null },
+                                    isDark = isDark
+                                )
+                            }
+                            items(availableSections) { secName ->
+                                val matchCount = sections.filter { it.section == secName }
+                                    .sumOf { sectionHighlightResults[it.id]?.totalCount ?: 0 }
+                                SectionChip(
+                                    label = if (matchCount > 0) "$secName ($matchCount)" else secName,
+                                    isSelected = selectedSectionFilter.equals(secName, ignoreCase = true),
+                                    hasMatches = matchCount > 0,
+                                    onClick = {
+                                        selectedSectionFilter = if (selectedSectionFilter.equals(secName, ignoreCase = true)) null else secName
+                                    },
+                                    isDark = isDark
                                 )
                             }
                         }
-                    },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(48.dp),
-                    shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = if (isDark) TerracottaLight else TerracottaPrimary,
-                        unfocusedBorderColor = tableBorderColor,
-                        focusedTextColor = textColor,
-                        unfocusedTextColor = textColor
-                    ),
-                    singleLine = true
-                )
-
-                // Section Quick Jump Chips
-                if (availableSections.size > 1) {
-                    Spacer(modifier = Modifier.height(8.dp))
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        contentPadding = PaddingValues(horizontal = 2.dp)
-                    ) {
-                        item {
-                            SectionChip(
-                                label = "All (${sections.size})",
-                                isSelected = selectedSectionFilter == null,
-                                onClick = { selectedSectionFilter = null },
-                                isDark = isDark
-                            )
-                        }
-                        items(availableSections) { secName ->
-                            val matchCount = sections.filter { it.section == secName }
-                                .sumOf { sectionHighlightResults[it.id]?.totalCount ?: 0 }
-                            SectionChip(
-                                label = if (matchCount > 0) "$secName ($matchCount)" else secName,
-                                isSelected = selectedSectionFilter.equals(secName, ignoreCase = true),
-                                hasMatches = matchCount > 0,
-                                onClick = {
-                                    selectedSectionFilter = if (selectedSectionFilter.equals(secName, ignoreCase = true)) null else secName
-                                },
-                                isDark = isDark
-                            )
-                        }
                     }
-                }
 
-                Spacer(modifier = Modifier.height(10.dp))
-
-                // Content View
-                if (isLoading) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                    // Content View
+                    if (isLoading) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
                         ) {
                             CircularProgressIndicator(
-                                color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                modifier = Modifier.size(32.dp)
+                                color = accentTerracotta,
+                                modifier = Modifier.size(28.dp),
+                                strokeWidth = 2.5.dp
                             )
+                        }
+                    } else if (sections.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            IosGroupedBox(isDark = isDark) {
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(24.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Text(
+                                        text = "No Entry Available",
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 16.sp,
+                                        color = textColor
+                                    )
+                                    Text(
+                                        text = "$remedyDisplayName is not listed in ${MateriaMedicaRepository.bookDisplayTitle(activeBook)}.",
+                                        fontSize = 12.5.sp,
+                                        color = subtextColor
+                                    )
+                                }
+                            }
+                        }
+                    } else if (filteredSections.isEmpty()) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
                             Text(
-                                text = "Loading ${MateriaMedicaRepository.bookDisplayTitle(activeBook)}...",
-                                fontSize = 12.sp,
+                                text = "No matching sections",
+                                fontSize = 13.sp,
                                 color = subtextColor
                             )
                         }
-                    }
-                } else if (sections.isEmpty()) {
-                    // Empty state: Dump not yet imported or remedy not found
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f)
-                            .clip(RoundedCornerShape(14.dp))
-                            .background(if (isDark) Color(0x18000000) else Color(0x06000000))
-                            .border(1.dp, tableBorderColor, RoundedCornerShape(14.dp))
-                            .padding(20.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                    } else {
+                        // Display Relationships & Sections in LazyColumn
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                            contentPadding = PaddingValues(bottom = 16.dp)
                         ) {
-                            Icon(
-                                imageVector = Icons.Outlined.MenuBook,
-                                contentDescription = null,
-                                tint = if (isDark) TerracottaLight else TerracottaPrimary,
-                                modifier = Modifier.size(44.dp)
-                            )
-                            Text(
-                                text = "No Materia Medica Entry Available",
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 17.sp,
-                                letterSpacing = (-0.2).sp,
-                                color = textColor
-                            )
-                            Text(
-                                text = "\"$remedyDisplayName\" ($remedyAbbreviation) is not present in ${MateriaMedicaRepository.bookDisplayTitle(activeBook)}.",
-                                fontSize = 12.sp,
-                                color = subtextColor,
-                                lineHeight = 17.sp,
-                                modifier = Modifier.fillMaxWidth(0.85f)
-                            )
-                        }
-                    }
-                } else if (filteredSections.isEmpty()) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = "No sections match your search criteria.",
-                            fontSize = 13.sp,
-                            color = subtextColor
-                        )
-                    }
-                } else {
-                    // Display sections in LazyColumn
-                    LazyColumn(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .weight(1f),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        val activeRels = relationships
-                        if (activeRels != null && !activeRels.isEmpty && selectedSectionFilter == null && searchQuery.isBlank()) {
-                            item {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(12.dp))
-                                        .border(0.8.dp, tableBorderColor, RoundedCornerShape(12.dp)),
-                                    color = cardBg
-                                ) {
-                                    Column(
-                                        modifier = Modifier.padding(14.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.fillMaxWidth(),
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            Column(modifier = Modifier.weight(1f)) {
-                                                Text(
-                                                    text = "Clinical relationships",
-                                                    fontFamily = InterFontFamily,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    fontSize = 13.5.sp,
-                                                    color = if (isDark) TerracottaLight else TerracottaPrimary
-                                                )
-                                                if (activeRels.sourceLabel.isNotBlank()) {
-                                                    Text(
-                                                        text = "Sources: ${activeRels.sourceLabel}",
-                                                        fontSize = 11.sp,
-                                                        color = subtextColor,
-                                                        maxLines = 2
-                                                    )
-                                                }
-                                            }
-                                            Text(
-                                                text = "Tap remedy",
-                                                fontSize = 11.sp,
-                                                color = subtextColor
-                                            )
-                                        }
+                            val activeRels = relationships
+                            if (activeRels != null && !activeRels.isEmpty && selectedSectionFilter == null && searchQuery.isBlank()) {
+                                item {
+                                    val bookSources = remember(activeRels) {
+                                        listOf("All") + activeRels.bySource.map { it.bookSource }.distinct()
+                                    }
+                                    val selectedSourceEntry = remember(activeRels, selectedRelBook) {
+                                        if (selectedRelBook == "All") null
+                                        else activeRels.bySource.firstOrNull { it.bookSource.equals(selectedRelBook, ignoreCase = true) }
+                                    }
+                                    val displayComp = selectedSourceEntry?.complementary ?: activeRels.complementary
+                                    val displayFollows = selectedSourceEntry?.followsWell ?: activeRels.followsWell
+                                    val displayAnt = selectedSourceEntry?.antidotes ?: activeRels.antidotes
+                                    val displayInim = selectedSourceEntry?.inimical ?: activeRels.inimical
+                                    val displayCmp = selectedSourceEntry?.compare ?: activeRels.compare
 
-                                        if (activeRels.durationInfo != null) {
-                                            Surface(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .border(
-                                                        0.8.dp,
-                                                        (if (isDark) SageGreenLight else SageGreenPrimary).copy(alpha = 0.45f),
-                                                        RoundedCornerShape(8.dp)
-                                                    ),
-                                                color = (if (isDark) SageGreenLight else SageGreenPrimary).copy(alpha = 0.1f),
-                                                shape = RoundedCornerShape(8.dp)
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    fun openRelated(targetAbbr: String) {
+                                        navHistory = navHistory + (activeAbbrev to remedyDisplayName)
+                                        activeAbbrev = targetAbbr
+                                        activeInitialFullName = null
+                                    }
+
+                                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        IosSectionHeader(
+                                            title = "Clinical Relationships",
+                                            trailingText = "Tap remedy",
+                                            isDark = isDark
+                                        )
+                                        IosGroupedBox(isDark = isDark) {
+                                            // Source Filter Strip inside Relationships Card
+                                            if (bookSources.size > 2) {
+                                                LazyRow(
+                                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+                                                ) {
+                                                    items(bookSources) { srcName ->
+                                                        val isSelSrc = selectedRelBook.equals(srcName, ignoreCase = true)
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .clip(RoundedCornerShape(8.dp))
+                                                                .background(if (isSelSrc) accentTerracotta else chipBg)
+                                                                .clickable { selectedRelBook = srcName }
+                                                                .padding(horizontal = 10.dp, vertical = 5.dp)
+                                                        ) {
+                                                            Text(
+                                                                text = srcName,
+                                                                fontSize = 11.5.sp,
+                                                                fontWeight = if (isSelSrc) FontWeight.SemiBold else FontWeight.Medium,
+                                                                color = if (isSelSrc) Color.White else textColor,
+                                                                maxLines = 1
+                                                            )
+                                                        }
+                                                    }
+                                                }
+                                                IosHairlineDivider(isDark)
+                                            }
+
+                                            if (activeRels.durationInfo != null) {
+                                                Row(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                                    verticalAlignment = Alignment.CenterVertically
                                                 ) {
                                                     Text(
-                                                        text = "Duration of Action (Gibson-Miller / Boger)",
-                                                        fontSize = 11.sp,
+                                                        text = "Duration of Action",
+                                                        fontSize = 11.5.sp,
                                                         fontWeight = FontWeight.SemiBold,
-                                                        color = if (isDark) SageGreenLight else SageGreenPrimary
+                                                        color = subtextColor
                                                     )
                                                     Text(
                                                         text = "${activeRels.durationInfo.durationLabel} · ${activeRels.durationInfo.actionCategory}",
                                                         fontSize = 12.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = textColor
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = accentSage
                                                     )
                                                 }
+                                                IosHairlineDivider(isDark)
                                             }
-                                        }
 
-                                        fun openRelated(targetAbbr: String) {
-                                            navHistory = navHistory + (activeAbbrev to remedyDisplayName)
-                                            activeAbbrev = targetAbbr
-                                            activeInitialFullName = null
-                                        }
-
-                                        if (activeRels.complementary.isNotEmpty()) {
-                                            RelationshipPillGroup(
-                                                title = "Complementary",
-                                                remedies = activeRels.complementary,
-                                                tintColor = if (isDark) SageGreenLight else SageGreenPrimary,
-                                                onTapRemedy = ::openRelated
-                                            )
-                                        }
-                                        if (activeRels.followsWell.isNotEmpty()) {
-                                            RelationshipPillGroup(
-                                                title = "Follows well",
-                                                remedies = activeRels.followsWell,
-                                                tintColor = if (isDark) TerracottaLight else TerracottaPrimary,
-                                                onTapRemedy = ::openRelated
-                                            )
-                                        }
-                                        if (activeRels.antidotes.isNotEmpty()) {
-                                            RelationshipPillGroup(
-                                                title = "Antidotes",
-                                                remedies = activeRels.antidotes,
-                                                tintColor = if (isDark) Color(0xFFFFB74D) else Color(0xFFB76E00),
-                                                onTapRemedy = ::openRelated
-                                            )
-                                        }
-                                        if (activeRels.inimical.isNotEmpty()) {
-                                            RelationshipPillGroup(
-                                                title = "Inimical (Avoid sequence)",
-                                                remedies = activeRels.inimical,
-                                                tintColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828),
-                                                onTapRemedy = ::openRelated
-                                            )
-                                        }
-                                        if (activeRels.compare.isNotEmpty()) {
-                                            RelationshipPillGroup(
-                                                title = "Compare / Similar",
-                                                remedies = activeRels.compare,
-                                                tintColor = subtextColor,
-                                                onTapRemedy = ::openRelated
-                                            )
-                                        }
-                                        if (activeRels.bySource.size > 1) {
-                                            val breakdownLine = activeRels.bySource.joinToString(" | ") { b ->
-                                                val parts = buildList {
-                                                    if (b.complementary.isNotEmpty()) add("Comp: ${b.complementary.take(3).joinToString(",")}")
-                                                    if (b.followsWell.isNotEmpty()) add("Follows: ${b.followsWell.take(3).joinToString(",")}")
-                                                    if (b.antidotes.isNotEmpty()) add("Ant: ${b.antidotes.take(3).joinToString(",")}")
-                                                    if (b.inimical.isNotEmpty()) add("Inim: ${b.inimical.take(3).joinToString(",")}")
-                                                    if (b.compare.isNotEmpty()) add("Cmp: ${b.compare.take(3).joinToString(",")}")
-                                                }.joinToString(" · ")
-                                                "${b.bookSource}: $parts"
+                                            var needsDivider = false
+                                            if (displayComp.isNotEmpty()) {
+                                                RelationshipPillGroup(
+                                                    title = "Complementary",
+                                                    remedies = displayComp,
+                                                    tintColor = accentSage,
+                                                    chipBg = chipBg,
+                                                    onTapRemedy = ::openRelated
+                                                )
+                                                needsDivider = true
                                             }
-                                            Text(
-                                                text = breakdownLine,
-                                                fontSize = 10.5.sp,
-                                                lineHeight = 14.sp,
-                                                color = subtextColor
-                                            )
+                                            if (displayFollows.isNotEmpty()) {
+                                                if (needsDivider) IosHairlineDivider(isDark)
+                                                RelationshipPillGroup(
+                                                    title = "Follows Well",
+                                                    remedies = displayFollows,
+                                                    tintColor = accentTerracotta,
+                                                    chipBg = chipBg,
+                                                    onTapRemedy = ::openRelated
+                                                )
+                                                needsDivider = true
+                                            }
+                                            if (displayAnt.isNotEmpty()) {
+                                                if (needsDivider) IosHairlineDivider(isDark)
+                                                RelationshipPillGroup(
+                                                    title = "Antidotes",
+                                                    remedies = displayAnt,
+                                                    tintColor = if (isDark) Color(0xFFFFB74D) else Color(0xFFB76E00),
+                                                    chipBg = chipBg,
+                                                    onTapRemedy = ::openRelated
+                                                )
+                                                needsDivider = true
+                                            }
+                                            if (displayInim.isNotEmpty()) {
+                                                if (needsDivider) IosHairlineDivider(isDark)
+                                                RelationshipPillGroup(
+                                                    title = "Inimical (Avoid Sequence)",
+                                                    remedies = displayInim,
+                                                    tintColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828),
+                                                    chipBg = chipBg,
+                                                    onTapRemedy = ::openRelated
+                                                )
+                                                needsDivider = true
+                                            }
+                                            if (displayCmp.isNotEmpty()) {
+                                                if (needsDivider) IosHairlineDivider(isDark)
+                                                RelationshipPillGroup(
+                                                    title = "Compare / Similar",
+                                                    remedies = displayCmp,
+                                                    tintColor = subtextColor,
+                                                    chipBg = chipBg,
+                                                    onTapRemedy = ::openRelated
+                                                )
+                                            }
                                         }
                                     }
                                 }
                             }
-                        }
 
-                        items(filteredSections, key = { it.id }) { sec ->
-                            val highlightRes = sectionHighlightResults[sec.id] ?: MateriaMedicaHighlightUtils.highlightMatches(
-                                text = sec.symptomText,
-                                terms = caseTerms,
-                                isDark = isDark,
-                                userQuery = searchQuery
-                            )
-                            val annotatedText = highlightRes.annotatedText
-                            val exactMatchCount = highlightRes.exactMatchCount
-                            val wordMatchCount = highlightRes.wordMatchCount
-                            val matchCount = highlightRes.totalCount
+                            items(filteredSections, key = { it.id }) { sec ->
+                                val highlightRes = sectionHighlightResults[sec.id] ?: MateriaMedicaHighlightUtils.highlightMatches(
+                                    text = sec.symptomText,
+                                    terms = caseTerms,
+                                    isDark = isDark,
+                                    userQuery = searchQuery
+                                )
+                                val annotatedText = highlightRes.annotatedText
+                                val matchCount = highlightRes.totalCount
 
-                            val sectionBorder = when {
-                                exactMatchCount > 0 -> if (isDark) Color(0xFFFF8F00) else Color(0xFFFF6F00)
-                                wordMatchCount > 0 -> if (isDark) Color(0x66FFB300) else Color(0x55FFA000)
-                                else -> tableBorderColor
-                            }
-
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(12.dp))
-                                    .border(
-                                        1.dp,
-                                        sectionBorder,
-                                        RoundedCornerShape(12.dp)
-                                    ),
-                                color = cardBg
-                            ) {
-                                Column(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(14.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
+                                IosGroupedBox(isDark = isDark) {
                                     Row(
-                                        modifier = Modifier.fillMaxWidth(),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 14.dp, vertical = 10.dp),
                                         horizontalArrangement = Arrangement.SpaceBetween,
                                         verticalAlignment = Alignment.CenterVertically
                                     ) {
@@ -835,51 +684,32 @@ fun MateriaMedicaViewerDialog(
                                             fontFamily = InterFontFamily,
                                             fontWeight = FontWeight.SemiBold,
                                             fontSize = 13.5.sp,
-                                            color = if (isDark) TerracottaLight else TerracottaPrimary
+                                            color = accentTerracotta
                                         )
 
-                                        Row(
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                            verticalAlignment = Alignment.CenterVertically
-                                        ) {
-                                            if (exactMatchCount > 0) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(4.dp))
-                                                        .background(if (isDark) Color(0x66FF8F00) else Color(0x4DFF6F00))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "$exactMatchCount exact match${if (exactMatchCount > 1) "es" else ""}",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = if (isDark) Color(0xFFFFE082) else Color(0xFFBF360C)
-                                                    )
-                                                }
-                                            }
-                                            if (wordMatchCount > 0) {
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(4.dp))
-                                                        .background(if (isDark) Color(0x44FFB300) else Color(0x33FFA000))
-                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
-                                                ) {
-                                                    Text(
-                                                        text = "$wordMatchCount word match${if (wordMatchCount > 1) "es" else ""}",
-                                                        fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Medium,
-                                                        color = if (isDark) Color(0xFFFFD54F) else Color(0xFF8A4700)
-                                                    )
-                                                }
+                                        if (matchCount > 0) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(accentTerracotta.copy(alpha = 0.14f))
+                                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(
+                                                    text = "$matchCount match${if (matchCount > 1) "es" else ""}",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = accentTerracotta
+                                                )
                                             }
                                         }
                                     }
-
+                                    IosHairlineDivider(isDark)
                                     Text(
                                         text = annotatedText,
                                         fontSize = 14.sp,
-                                        lineHeight = 20.sp,
-                                        color = textColor
+                                        lineHeight = 20.5.sp,
+                                        color = textColor,
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
                                     )
                                 }
                             }
@@ -899,39 +729,28 @@ private fun SectionChip(
     onClick: () -> Unit,
     isDark: Boolean
 ) {
-    val activeBg = if (isDark) TerracottaLight else TerracottaPrimary
-    val inactiveBg = if (hasMatches) {
-        if (isDark) Color(0x33FFB300) else Color(0x22FFA000)
-    } else {
-        if (isDark) Color(0x1FFFFFFF) else Color(0x0C000000)
-    }
-    val activeBorder = if (isDark) TerracottaLight else TerracottaPrimary
-    val inactiveBorder = if (hasMatches) {
-        if (isDark) Color(0xFFFFB300) else Color(0xFFFFA000)
-    } else {
-        if (isDark) DarkGlassBorder else LightGlassBorder
-    }
-    val contentColor = if (isSelected) {
-        Color.White
-    } else if (hasMatches) {
-        if (isDark) Color(0xFFFFD54F) else Color(0xFF8A4700)
-    } else {
-        if (isDark) CreamIvoryText else DarkBrownText
+    val accent = if (isDark) TerracottaLight else TerracottaPrimary
+    val activeBg = accent
+    val inactiveBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+    val contentColor = when {
+        isSelected -> Color.White
+        hasMatches -> accent
+        else -> if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1C1E)
     }
 
-    Surface(
+    Box(
         modifier = Modifier
-            .clip(RoundedCornerShape(16.dp))
-            .border(1.dp, if (isSelected) activeBorder else inactiveBorder, RoundedCornerShape(16.dp))
-            .clickable(onClick = onClick),
-        color = if (isSelected) activeBg else inactiveBg
+            .clip(RoundedCornerShape(999.dp))
+            .background(if (isSelected) activeBg else inactiveBg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 5.dp)
     ) {
         Text(
             text = label,
-            fontSize = 11.sp,
-            fontWeight = if (isSelected || hasMatches) FontWeight.Bold else FontWeight.Normal,
+            fontSize = 11.5.sp,
+            fontWeight = if (isSelected || hasMatches) FontWeight.SemiBold else FontWeight.Medium,
             color = contentColor,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+            maxLines = 1
         )
     }
 }
@@ -942,9 +761,15 @@ private fun RelationshipPillGroup(
     title: String,
     remedies: List<String>,
     tintColor: Color,
+    chipBg: Color,
     onTapRemedy: (String) -> Unit
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
         Text(
             text = title,
             fontSize = 11.sp,
@@ -956,20 +781,18 @@ private fun RelationshipPillGroup(
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             remedies.forEach { abbr ->
-                Surface(
+                Box(
                     modifier = Modifier
                         .clip(RoundedCornerShape(8.dp))
-                        .border(0.8.dp, tintColor.copy(alpha = 0.45f), RoundedCornerShape(8.dp))
-                        .clickable { onTapRemedy(abbr) },
-                    color = tintColor.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(8.dp)
+                        .background(chipBg)
+                        .clickable { onTapRemedy(abbr) }
+                        .padding(horizontal = 10.dp, vertical = 5.dp)
                 ) {
                     Text(
                         text = abbr.uppercase(),
                         fontSize = 11.5.sp,
                         fontWeight = FontWeight.SemiBold,
                         color = tintColor,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
                         maxLines = 1
                     )
                 }

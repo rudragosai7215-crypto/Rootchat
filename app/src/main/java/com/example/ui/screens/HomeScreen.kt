@@ -545,12 +545,22 @@ private fun HomeCaseRow(
         if (isDark) SageGreenLight else Color(0xFF395C47)
     }
 
-    val initials = remember(caseEntity.patientName) {
-        val parts = caseEntity.patientName.trim().split(" ").filter { it.isNotBlank() }
+    val typeBadgeLetter = if (isAcute) "A" else "C"
+
+    val diagnosisSummary = remember(caseEntity.clinicalDiagnosis) {
+        val raw = caseEntity.clinicalDiagnosis.trim()
         when {
-            parts.size >= 2 -> "${parts[0].first().uppercaseChar()}${parts[1].first().uppercaseChar()}"
-            parts.size == 1 -> parts[0].take(2).uppercase()
-            else -> "PT"
+            raw.contains("Final:") -> {
+                raw.split("|")
+                    .find { it.contains("Final:") }
+                    ?.replace("Final:", "")
+                    ?.trim()
+                    .orEmpty()
+            }
+            raw.contains("Provisional:") -> {
+                raw.replace("Provisional:", "").trim()
+            }
+            else -> raw
         }
     }
 
@@ -582,10 +592,10 @@ private fun HomeCaseRow(
             contentAlignment = Alignment.Center
         ) {
             Text(
-                text = initials,
+                text = typeBadgeLetter,
                 fontFamily = InterFontFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 13.sp,
+                fontSize = 15.sp,
                 color = avatarFg
             )
         }
@@ -601,15 +611,8 @@ private fun HomeCaseRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            val secondaryLine = complaintSummary.ifBlank {
-                buildString {
-                    if (caseEntity.patientAge.isNotBlank()) append("${caseEntity.patientAge}y")
-                    if (caseEntity.patientGender.isNotBlank()) {
-                        if (isNotEmpty()) append(" • ")
-                        append(caseEntity.patientGender)
-                    }
-                    if (isEmpty()) append(if (isAcute) "Acute consultation" else "Chronic consultation")
-                }
+            val secondaryLine = diagnosisSummary.ifBlank {
+                complaintSummary.ifBlank { "No diagnosis recorded" }
             }
             Text(
                 text = secondaryLine,

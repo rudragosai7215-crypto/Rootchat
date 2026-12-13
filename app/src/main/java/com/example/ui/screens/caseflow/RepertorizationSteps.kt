@@ -366,9 +366,21 @@ fun AiSuggestedRubricsSectionA(
     var symptomGroups by remember { mutableStateOf<List<SymptomRubricGroup>?>(null) }
     var isLoading by remember { mutableStateOf(false) }
     var refreshTrigger by remember { mutableIntStateOf(0) }
+    var suggestedSearchQuery by remember { mutableStateOf("") }
+    var suggestedDbResults by remember { mutableStateOf<List<RubricEntity>>(emptyList()) }
     var clarificationInputs by remember { mutableStateOf<Map<Int, String>>(emptyMap()) }
     var reanalysingIndices by remember { mutableStateOf<Set<Int>>(emptySet()) }
     val coroutineScope = rememberCoroutineScope()
+
+    LaunchedEffect(suggestedSearchQuery, repertoryType) {
+        val q = suggestedSearchQuery.trim()
+        if (q.length < 2) {
+            suggestedDbResults = emptyList()
+        } else {
+            delay(200)
+            suggestedDbResults = repertoryRepository.searchRubrics(q, repertoryType = repertoryType).take(10)
+        }
+    }
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
@@ -408,8 +420,8 @@ fun AiSuggestedRubricsSectionA(
 
     val iosText = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
     val iosMuted = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
-    val iosChipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
-    val iosHeaderBg = if (isDark) Color(0xFF242426) else Color(0xFFF7F4EE)
+    val iosChipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
+    val iosHeaderBg = if (isDark) Color(0xFF242426) else Color(0xFFF7F7FA)
 
     Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         // Clean iOS Section Header Row
@@ -505,6 +517,131 @@ fun AiSuggestedRubricsSectionA(
 
         AnimatedVisibility(visible = isSectionExpanded) {
             Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                IosSearchBar(
+                    query = suggestedSearchQuery,
+                    onQueryChange = { suggestedSearchQuery = it },
+                    placeholder = "Search suggested rubrics",
+                    isDark = isDark,
+                    testTag = "input_search_ai_suggested"
+                )
+
+                val sq = suggestedSearchQuery.trim().lowercase()
+                val visibleGroups = remember(symptomGroups, sq) {
+                    val base = symptomGroups.orEmpty()
+                    if (sq.isBlank()) base
+                    else base.mapNotNull { g ->
+                        val symptomMatches = g.symptomText.lowercase().contains(sq)
+                        if (symptomMatches) {
+                            g
+                        } else {
+                            val matchingCands = g.candidates.filter {
+                                it.rubric.rubricText.lowercase().contains(sq) ||
+                                    it.rubric.chapter.lowercase().contains(sq)
+                            }
+                            if (matchingCands.isNotEmpty()) g.copy(candidates = matchingCands) else null
+                        }
+                    }
+                }
+
+                if (sq.isNotBlank() && suggestedDbResults.isNotEmpty()) {
+                    IosGroupedBox(isDark = isDark) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(iosHeaderBg)
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = "Repertory Matches",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = iosMuted
+                            )
+                            Text(
+                                text = "${suggestedDbResults.size}",
+                                fontSize = 11.sp,
+                                color = iosMuted
+                            )
+                        }
+                        IosHairlineDivider(isDark)
+                        suggestedDbResults.forEachIndexed { dIdx, rub ->
+                            val isSel = selectedRubrics.any { it.id == rub.id }
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .background(if (isSel) accentColor.copy(alpha = 0.06f) else Color.Transparent)
+                                    .clickable { onPreviewRubric(rub) }
+                                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                                    Text(
+                                        text = rub.chapter.uppercase(),
+                                        fontSize = 10.5.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = accentColor
+                                    )
+                                    HighlightedRubricText(
+                                        text = rub.rubricText,
+                                        query = suggestedSearchQuery,
+                                        baseColor = iosText,
+                                        highlightColor = accentColor,
+                                        fontSize = 13.5.sp,
+                                        fontWeight = if (isSel) FontWeight.SemiBold else FontWeight.Medium
+                                    )
+                                }
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .background(if (isSel) accentColor else iosChipBg)
+                                        .border(
+                                            0.7.dp,
+                                            if (isSel) accentColor else iosGroupedBorderColor(isDark),
+                                            RoundedCornerShape(999.dp)
+                                        )
+                                        .clickable {
+                                            if (isSel) {
+                                                onRemoveRubric(rub.id)
+                                            } else {
+                                                val remMap = RepertoryRepository.parseRubricRemedies(rub.remediesJson)
+                                                val (mGrade, mType) = KentHierarchyHelper.matchEvaluationForRubric(
+                                                    rub.chapter,
+                                                    rub.rubricText,
+                                                    formData?.symptomEvaluationList.orEmpty(),
+                                                    formData?.symptomAnalysisList.orEmpty()
+                                                )
+                                                onAddRubric(
+                                                    SelectedRubric(
+                                                        id = rub.id,
+                                                        chapter = rub.chapter,
+                                                        rubricText = rub.rubricText,
+                                                        remedies = remMap,
+                                                        evaluationGrade = mGrade,
+                                                        symptomType = mType
+                                                    )
+                                                )
+                                            }
+                                        }
+                                        .padding(horizontal = 11.dp, vertical = 6.dp)
+                                ) {
+                                    Text(
+                                        text = if (isSel) "Added" else "+ Add",
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = if (isSel) Color.White else iosText
+                                    )
+                                }
+                            }
+                            if (dIdx < suggestedDbResults.lastIndex) {
+                                IosHairlineDivider(isDark)
+                            }
+                        }
+                    }
+                }
+
                 if (isLoading) {
                     IosGroupedBox(isDark = isDark) {
                         Row(
@@ -527,16 +664,27 @@ fun AiSuggestedRubricsSectionA(
                         }
                     }
                 } else if (symptomGroups == null || symptomGroups!!.isEmpty()) {
+                    if (sq.isBlank()) {
+                        IosGroupedBox(isDark = isDark) {
+                            Text(
+                                text = "Add symptoms in Totality (${if (isAcute) "Step 16" else "Step 22"}) to see rubric matches.",
+                                fontSize = 12.5.sp,
+                                color = iosMuted,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                            )
+                        }
+                    }
+                } else if (visibleGroups.isEmpty() && suggestedDbResults.isEmpty()) {
                     IosGroupedBox(isDark = isDark) {
                         Text(
-                            text = "Add symptoms in Totality (${if (isAcute) "Step 16" else "Step 22"}) to see rubric matches.",
+                            text = "No matching suggested rubrics",
                             fontSize = 12.5.sp,
                             color = iosMuted,
                             modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
                         )
                     }
                 } else {
-                    symptomGroups!!.forEach { group ->
+                    visibleGroups.forEach { group ->
                         IosGroupedBox(isDark = isDark) {
                             // Symptom header strip
                             Row(

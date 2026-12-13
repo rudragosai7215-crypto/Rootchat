@@ -252,7 +252,7 @@ fun CaseFlowScreen(
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
     val barBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
-    val canvasBg = if (isDark) Color(0xFF0A0B0D) else Color(0xFFF2EFE9)
+    val canvasBg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F7)
     val dividerColor = if (isDark) EditorialDividerDark else EditorialDividerLight
 
     // Helper to persist current form state and rubrics state into caseData
@@ -934,6 +934,11 @@ private fun isProformaStepPopulated(
     "Selection of Acute Similimum", "Selection of Constitutional Similimum" -> formData.prescribedRemedy.isNotBlank()
     "Management (Advices)" -> formData.managementAdvices.isNotBlank()
     "Follow-up & Prognosis" ->
-        formData.followUpVisits.isNotEmpty() || formData.followUpCurrentSymptoms.isNotBlank() || formData.followUpNextPrescription.isNotBlank()
+        formData.followUpApplicable && (
+            formData.followUpVisits.isNotEmpty() ||
+                formData.followUpCurrentSymptoms.isNotBlank() ||
+                formData.followUpNextPrescription.isNotBlank() ||
+                formData.followUpDate.isNotBlank()
+            )
     else -> false
 }

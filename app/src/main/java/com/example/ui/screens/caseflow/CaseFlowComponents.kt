@@ -406,7 +406,7 @@ fun IosGroupedTextCell(
     val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
     val labelColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
     val accent = if (isDark) TerracottaLight else TerracottaPrimary
-    val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
+    val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
     val border = iosGroupedBorderColor(isDark)
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -664,7 +664,7 @@ fun IosGroupedChipsCell(
 ) {
     val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
     val labelColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
-    val inactiveBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
+    val inactiveBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
     val border = iosGroupedBorderColor(isDark)
 
     Column(
@@ -870,7 +870,7 @@ fun IosSegmentedControl(
     testTags: List<String> = emptyList(),
     accentSelectedText: Boolean = false
 ) {
-    val trackBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE7E2D8)
+    val trackBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
     val activeBg = if (isDark) Color(0xFF3A3A3C) else Color.White
     val activeText = if (accentSelectedText) {
         if (isDark) TerracottaLight else TerracottaPrimary
@@ -925,7 +925,7 @@ fun IosSearchBar(
     modifier: Modifier = Modifier,
     testTag: String = ""
 ) {
-    val pillBg = if (isDark) Color(0xFF242426) else Color(0xFFEDE9E0)
+    val pillBg = if (isDark) Color(0xFF242426) else Color(0xFFE5E5EA)
     val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
     val hintColor = if (isDark) Color(0xFF8E8E93) else Color(0xFF8A827A)
     val accent = if (isDark) TerracottaLight else TerracottaPrimary
@@ -1593,12 +1593,12 @@ fun RepertoryBrowseDialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
-        val iosBg = if (isDark) Color(0xFF0A0B0D) else Color(0xFFF2EFE9)
+        val iosBg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F7)
         val iosBar = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
-        val iosText = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
-        val iosMuted = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+        val iosText = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1C1E)
+        val iosMuted = if (isDark) Color(0xFF98989D) else Color(0xFF6E6E73)
         val iosAccent = if (isDark) TerracottaLight else TerracottaPrimary
-        val iosChipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
+        val iosChipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
 
         Surface(
             modifier = Modifier
@@ -2117,13 +2117,13 @@ fun ClassicalIndexDialog(
     onDismiss: () -> Unit,
     isDark: Boolean
 ) {
-    val iosBg = if (isDark) Color(0xFF0A0B0D) else Color(0xFFF2EFE9)
+    val iosBg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F7)
     val iosCard = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
     val iosAccent = if (isDark) TerracottaLight else TerracottaPrimary
     val iosSage = if (isDark) SageGreenLight else SageGreenPrimary
-    val iosText = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
-    val iosMuted = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
-    val iosChipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
+    val iosText = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1C1E)
+    val iosMuted = if (isDark) Color(0xFF98989D) else Color(0xFF6E6E73)
+    val iosChipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
 
     Dialog(
         onDismissRequest = onDismiss,

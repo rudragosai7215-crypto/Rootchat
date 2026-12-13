@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.RectF
 import android.graphics.Typeface
 import android.graphics.pdf.PdfDocument
 import android.net.Uri
@@ -44,110 +45,192 @@ object PdfExporter {
                 isAntiAlias = true
             }
 
-            var y = 45f
-            val leftMargin = 40f
-            val rightMargin = 555f
+            var y = 36f
+            val leftMargin = 38f
+            val rightMargin = 557f
             val contentWidth = rightMargin - leftMargin
+            val isAcuteCase = case.caseType.equals("ACUTE", ignoreCase = true)
+            val accentColor = if (isAcuteCase) 0xFFC96442.toInt() else 0xFF3B6E52.toInt()
+            val doctorRaw = case.clinicianName.trim()
+            val doctorDisplay = when {
+                doctorRaw.isBlank() -> "Dr. Clinician"
+                doctorRaw.startsWith("Dr.", ignoreCase = true) || doctorRaw.startsWith("Dr ", ignoreCase = true) -> doctorRaw
+                else -> "Dr. $doctorRaw"
+            }
+
+            fun drawPageFooter() {
+                val footerY = pageHeight - 22f
+                val prevColor = paint.color
+                val prevStroke = paint.strokeWidth
+                val prevSize = paint.textSize
+                val prevAlign = paint.textAlign
+                val prevTypeface = paint.typeface
+
+                paint.color = 0xFFE0E0E6.toInt()
+                paint.strokeWidth = 0.7f
+                canvas.drawLine(leftMargin, footerY - 12f, rightMargin, footerY - 12f, paint)
+
+                paint.color = 0xFF6E6E73.toInt()
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                paint.textSize = 8f
+                paint.textAlign = Paint.Align.LEFT
+                canvas.drawText("Attending Physician: $doctorDisplay", leftMargin, footerY, paint)
+
+                paint.textAlign = Paint.Align.RIGHT
+                canvas.drawText("RootChart Clinical Record  •  Page $pageNumber", rightMargin, footerY, paint)
+
+                paint.color = prevColor
+                paint.strokeWidth = prevStroke
+                paint.textSize = prevSize
+                paint.textAlign = prevAlign
+                paint.typeface = prevTypeface
+            }
 
             fun checkPageBreak(neededHeight: Float) {
-                if (y + neededHeight > pageHeight - 40f) {
+                if (y + neededHeight > pageHeight - 46f) {
+                    drawPageFooter()
                     doc.finishPage(page)
                     pageNumber++
                     pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, pageNumber).create()
                     page = doc.startPage(pageInfo)
                     canvas = page.canvas
-                    y = 45f
+                    y = 38f
                 }
             }
 
-        fun drawSectionHeader(title: String, accentColor: Int = 0xFFB5502F.toInt()) {
-            checkPageBreak(32f)
-            paint.color = accentColor
-            paint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-            paint.textSize = 12f
-            canvas.drawText(title.uppercase(Locale.getDefault()), leftMargin, y, paint)
-            y += 4f
-            paint.strokeWidth = 1f
-            canvas.drawLine(leftMargin, y, rightMargin, y, paint)
-            y += 14f
-        }
+            fun drawSectionHeader(title: String, secAccent: Int = accentColor) {
+                checkPageBreak(34f)
+                y += 4f
+                val boxTop = y - 12f
+                val boxBottom = y + 6f
+                paint.style = Paint.Style.FILL
+                paint.color = 0xFFF2F2F7.toInt()
+                canvas.drawRoundRect(RectF(leftMargin, boxTop, rightMargin, boxBottom), 4f, 4f, paint)
+                paint.color = secAccent
+                canvas.drawRoundRect(RectF(leftMargin, boxTop, leftMargin + 3.5f, boxBottom), 2f, 2f, paint)
 
-        fun drawField(label: String, value: String) {
-            if (value.isBlank()) return
-            checkPageBreak(20f)
-            paint.color = Color.DKGRAY
+                paint.color = 0xFF1C1C1E.toInt()
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                paint.textSize = 10f
+                canvas.drawText(title.uppercase(Locale.getDefault()), leftMargin + 10f, y, paint)
+                y = boxBottom + 13f
+            }
+
+            fun drawField(label: String, value: String) {
+                if (value.isBlank()) return
+                checkPageBreak(20f)
+                paint.style = Paint.Style.FILL
+                paint.color = 0xFF55555C.toInt()
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                paint.textSize = 9.2f
+                val labelStr = "$label: "
+                canvas.drawText(labelStr, leftMargin + 4f, y, paint)
+                val labelWidth = paint.measureText(labelStr)
+
+                paint.color = 0xFF1C1C1E.toInt()
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+
+                val paragraphs = value.replace("\r\n", "\n").replace('\r', '\n').split('\n')
+                var isFirstLine = true
+
+                for (rawParagraph in paragraphs) {
+                    val paragraph = rawParagraph.trim()
+                    if (paragraph.isEmpty()) {
+                        y += 6f
+                        checkPageBreak(12f)
+                        continue
+                    }
+                    val words = paragraph.split("\\s+".toRegex()).filter { it.isNotEmpty() }
+                    var line = ""
+                    var currentX = if (isFirstLine) leftMargin + 4f + labelWidth else leftMargin + 14f
+
+                    for (word in words) {
+                        val testLine = if (line.isEmpty()) word else "$line $word"
+                        if (currentX + paint.measureText(testLine) > rightMargin - 4f) {
+                            if (line.isNotEmpty()) {
+                                canvas.drawText(line, currentX, y, paint)
+                                y += 13.5f
+                                checkPageBreak(16f)
+                            }
+                            currentX = leftMargin + 14f
+                            line = word
+                        } else {
+                            line = testLine
+                        }
+                    }
+                    if (line.isNotEmpty()) {
+                        canvas.drawText(line, currentX, y, paint)
+                        y += 13.5f
+                        checkPageBreak(16f)
+                    }
+                    isFirstLine = false
+                }
+                y += 3.5f
+            }
+
+            // --- Premium Clinical Document Header Card ---
+            val headerTop = y
+            val headerBottom = headerTop + 68f
+            paint.style = Paint.Style.FILL
+            paint.color = 0xFFF5F5FA.toInt()
+            canvas.drawRoundRect(RectF(leftMargin, headerTop, rightMargin, headerBottom), 8f, 8f, paint)
+            paint.color = accentColor
+            canvas.drawRoundRect(RectF(leftMargin, headerTop, rightMargin, headerTop + 4f), 4f, 4f, paint)
+
+            // Wordmark & Protocol Badge
+            paint.color = 0xFF1C1C1E.toInt()
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            paint.textSize = 16.5f
+            canvas.drawText("ROOTCHART", leftMargin + 14f, headerTop + 26f, paint)
+
+            paint.color = 0xFF6E6E73.toInt()
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            paint.textSize = 9f
+            canvas.drawText("Clinical Homeopathic Case Dossier", leftMargin + 14f, headerTop + 39f, paint)
+
+            // Protocol Pill on Right
+            val badgeText = if (isAcuteCase) "ACUTE CASE" else "CHRONIC CASE"
+            paint.textSize = 8.5f
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            val badgeW = paint.measureText(badgeText) + 18f
+            paint.color = accentColor
+            canvas.drawRoundRect(RectF(rightMargin - badgeW - 12f, headerTop + 13f, rightMargin - 12f, headerTop + 29f), 8f, 8f, paint)
+            paint.color = Color.WHITE
+            paint.textAlign = Paint.Align.CENTER
+            canvas.drawText(badgeText, rightMargin - 12f - badgeW / 2f, headerTop + 24f, paint)
+
+            // Doctor Name Right Aligned under Badge
+            paint.textAlign = Paint.Align.RIGHT
+            paint.color = 0xFF1C1C1E.toInt()
             paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             paint.textSize = 9.5f
-            val labelStr = "$label: "
-            canvas.drawText(labelStr, leftMargin, y, paint)
-            val labelWidth = paint.measureText(labelStr)
+            canvas.drawText(doctorDisplay, rightMargin - 12f, headerTop + 41f, paint)
+            paint.textAlign = Paint.Align.LEFT
 
-            paint.color = Color.BLACK
-            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            // Hairline inside header + Meta summary strip
+            paint.color = 0xFFE2E2EA.toInt()
+            paint.strokeWidth = 0.8f
+            canvas.drawLine(leftMargin + 14f, headerTop + 48f, rightMargin - 14f, headerTop + 48f, paint)
 
-            // Clean paragraph & multiline wrapping with newline support
-            val paragraphs = value.replace("\r\n", "\n").replace('\r', '\n').split('\n')
-            var isFirstLine = true
-
-            for (rawParagraph in paragraphs) {
-                val paragraph = rawParagraph.trim()
-                if (paragraph.isEmpty()) {
-                    y += 6f
-                    checkPageBreak(12f)
-                    continue
-                }
-                val words = paragraph.split("\\s+".toRegex()).filter { it.isNotEmpty() }
-                var line = ""
-                var currentX = if (isFirstLine) leftMargin + labelWidth else leftMargin + 10f
-
-                for (word in words) {
-                    val testLine = if (line.isEmpty()) word else "$line $word"
-                    if (currentX + paint.measureText(testLine) > rightMargin) {
-                        if (line.isNotEmpty()) {
-                            canvas.drawText(line, currentX, y, paint)
-                            y += 13f
-                            checkPageBreak(16f)
-                        }
-                        currentX = leftMargin + 10f
-                        line = word
-                    } else {
-                        line = testLine
-                    }
-                }
-                if (line.isNotEmpty()) {
-                    canvas.drawText(line, currentX, y, paint)
-                    y += 13f
-                    checkPageBreak(16f)
-                }
-                isFirstLine = false
+            val form = ClinicalFormData.fromCaseEntity(case)
+            val patName = form.name.ifBlank { case.patientName }.ifBlank { "Unnamed Patient" }
+            val caseDateDisplay = form.date.ifBlank { case.caseDate }.ifBlank {
+                SimpleDateFormat("dd MMM yyyy", Locale.getDefault()).format(Date(case.dateCreated))
             }
-            y += 3f
-        }
+            paint.color = 0xFF48484E.toInt()
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            paint.textSize = 8.8f
+            val metaLine = buildString {
+                append("Patient: $patName")
+                if (form.opdCaseNo.isNotBlank()) append("   •   OPD: ${form.opdCaseNo}")
+                append("   •   Date: $caseDateDisplay")
+            }
+            canvas.drawText(metaLine.take(86), leftMargin + 14f, headerTop + 61f, paint)
 
-        // --- Document Header ---
-        paint.color = 0xFFB5502F.toInt()
-        paint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
-        paint.textSize = 18f
-        canvas.drawText("ROOTCHART", leftMargin, y, paint)
-        y += 16f
-
-        paint.color = Color.GRAY
-        paint.typeface = Typeface.create(Typeface.SERIF, Typeface.ITALIC)
-        paint.textSize = 9.5f
-        canvas.drawText("Clinical Repertorization Studio • Classical Wisdom. Modern Practice.", leftMargin, y, paint)
-        y += 12f
-
-        paint.color = Color.LTGRAY
-        paint.strokeWidth = 1.5f
-        canvas.drawLine(leftMargin, y, rightMargin, y, paint)
-        y += 18f
-
-        val accentColor = if (case.caseType.uppercase() == "ACUTE") 0xFFB5502F.toInt() else 0xFF5B7E68.toInt()
-        val form = ClinicalFormData.fromCaseEntity(case)
+            y = headerBottom + 16f
 
         // 1. CASE IDENTIFICATION
         drawSectionHeader("1. Case Identification (${case.caseType})", accentColor)
-        val patName = form.name.ifBlank { case.patientName }.ifBlank { "Unnamed Patient" }
         drawField("Patient Name", patName)
         val patAge = form.age.ifBlank { case.patientAge }
         val patGender = form.sex.ifBlank { case.patientGender }
@@ -168,7 +251,7 @@ object PdfExporter {
         drawField("Qualification", form.qualification)
         drawField("Religion", form.religion)
         drawField("Address / Contact", form.address.ifBlank { case.patientContact })
-        drawField("Attending Clinician", case.clinicianName.ifBlank { "Homoeopath" })
+        drawField("Attending Doctor", doctorDisplay)
 
         // 2. CHIEF COMPLAINTS & PARTICULAR SYMPTOMS (LSMC)
         drawSectionHeader("2. Chief Complaints", accentColor)
@@ -465,32 +548,40 @@ object PdfExporter {
             accentColor
         )
         if (repertorizationResults.isNotEmpty()) {
-            checkPageBreak(22f)
-            paint.color = 0xFF443329.toInt()
+            checkPageBreak(26f)
+            paint.style = Paint.Style.FILL
+            paint.color = 0xFFEFEFF4.toInt()
+            canvas.drawRoundRect(RectF(leftMargin, y - 10f, rightMargin, y + 6f), 4f, 4f, paint)
+
+            paint.color = 0xFF1C1C1E.toInt()
             paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            paint.textSize = 9f
-            canvas.drawText("Rank", leftMargin, y, paint)
-            canvas.drawText("Remedy", leftMargin + 35f, y, paint)
-            canvas.drawText("Full Botanical / Chemical Name", leftMargin + 100f, y, paint)
-            canvas.drawText("Score", rightMargin - 70f, y, paint)
-            canvas.drawText("Coverage", rightMargin - 25f, y, paint)
-            y += 5f
-            paint.strokeWidth = 0.6f
-            canvas.drawLine(leftMargin, y, rightMargin, y, paint)
-            y += 12f
+            paint.textSize = 8.8f
+            canvas.drawText("RANK", leftMargin + 6f, y, paint)
+            canvas.drawText("REMEDY", leftMargin + 44f, y, paint)
+            canvas.drawText("BOTANICAL / CHEMICAL NAME", leftMargin + 108f, y, paint)
+            canvas.drawText("SCORE", rightMargin - 76f, y, paint)
+            canvas.drawText("COV.", rightMargin - 30f, y, paint)
+            y += 18f
 
             paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
-            paint.textSize = 8.5f
+            paint.textSize = 8.6f
 
             for ((idx, rem) in repertorizationResults.take(15).withIndex()) {
-                checkPageBreak(15f)
-                paint.color = if (idx < 3) accentColor else Color.DKGRAY
-                canvas.drawText("#${idx + 1}", leftMargin, y, paint)
-                canvas.drawText(rem.abbreviation.uppercase(Locale.getDefault()), leftMargin + 35f, y, paint)
-                canvas.drawText(rem.fullName.take(35), leftMargin + 100f, y, paint)
-                canvas.drawText("${rem.score}", rightMargin - 65f, y, paint)
-                canvas.drawText("${rem.coverage}/${selectedRubrics.size}", rightMargin - 25f, y, paint)
-                y += 13f
+                checkPageBreak(17f)
+                if (idx % 2 == 1) {
+                    paint.color = 0xFFF9F9FC.toInt()
+                    canvas.drawRect(leftMargin, y - 10f, rightMargin, y + 4f, paint)
+                }
+                paint.color = if (idx < 3) accentColor else 0xFF3A3A3C.toInt()
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, if (idx < 3) Typeface.BOLD else Typeface.NORMAL)
+                canvas.drawText("#${idx + 1}", leftMargin + 6f, y, paint)
+                canvas.drawText(rem.abbreviation.uppercase(Locale.getDefault()), leftMargin + 44f, y, paint)
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+                paint.color = 0xFF1C1C1E.toInt()
+                canvas.drawText(rem.fullName.take(36), leftMargin + 108f, y, paint)
+                canvas.drawText("${rem.score}", rightMargin - 70f, y, paint)
+                canvas.drawText("${rem.coverage}/${selectedRubrics.size}", rightMargin - 30f, y, paint)
+                y += 14.5f
             }
             y += 8f
         }
@@ -543,7 +634,8 @@ object PdfExporter {
             }
         }
 
-        // Finish last page
+        // Finish last page with footer
+        drawPageFooter()
         doc.finishPage(page)
 
         FileOutputStream(file).use { out ->

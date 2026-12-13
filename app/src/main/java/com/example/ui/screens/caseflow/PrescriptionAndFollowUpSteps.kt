@@ -538,6 +538,20 @@ fun FollowUpStep(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        IosSectionHeader(title = "Follow-Up Status", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedToggleRow(
+                title = "Follow-up visit (if applicable)",
+                subtitle = if (formData.followUpApplicable) "Active / Recorded" else "Disabled / Not recorded yet",
+                checked = formData.followUpApplicable,
+                onCheckedChange = { onUpdateForm(formData.copy(followUpApplicable = it)) },
+                isDark = isDark,
+                switchTestTag = "switch_follow_up_applicable"
+            )
+        }
+
+        AnimatedVisibility(visible = formData.followUpApplicable) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 1. Add Follow-Up Visit + Kent's 12 Observations Card
         IosSectionHeader(
             title = "Follow-Up Visit & Kent's 12 Observations",
@@ -950,11 +964,13 @@ fun FollowUpStep(
                 label = "NEXT PRESCRIPTION (PLACEBO / REPEAT / COMPLEMENTARY)",
                 value = formData.followUpNextPrescription,
                 onValueChange = { onUpdateForm(formData.copy(followUpNextPrescription = it)) },
-                placeholder = "e.g. Sac Lac / Wait and watch; or repeat potency when improvement ceases.",
+                placeholder = "Sac Lac / Wait & watch / Repeat...",
                 minLines = 2,
                 testTag = "input_follow_up_next_rx",
                 isDark = isDark
             )
+        }
+            }
         }
     }
 }

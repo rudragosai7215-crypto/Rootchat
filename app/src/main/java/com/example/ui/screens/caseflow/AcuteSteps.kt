@@ -94,36 +94,30 @@ fun AcuteLsmcStep(
                     }
                 }
                 IosGroupedBox(isDark = isDark) {
-                    IosGroupedTwoColRow(
-                        isDark = isDark,
-                        leftContent = {
-                            IosGroupedTextCell(
-                                label = "Location",
-                                value = row.location,
-                                onValueChange = { newVal ->
-                                    val updated = formData.lsmcRows.toMutableList()
-                                    updated[index] = row.copy(location = newVal)
-                                    onUpdateForm(formData.copy(lsmcRows = updated))
-                                },
-                                placeholder = "Anatomical site",
-                                isDark = isDark,
-                                testTag = "input_lsmc_loc_$index"
-                            )
+                    IosGroupedTextCell(
+                        label = "Location",
+                        value = row.location,
+                        onValueChange = { newVal ->
+                            val updated = formData.lsmcRows.toMutableList()
+                            updated[index] = row.copy(location = newVal)
+                            onUpdateForm(formData.copy(lsmcRows = updated))
                         },
-                        rightContent = {
-                            IosGroupedTextCell(
-                                label = "Sensation",
-                                value = row.sensation,
-                                onValueChange = { newVal ->
-                                    val updated = formData.lsmcRows.toMutableList()
-                                    updated[index] = row.copy(sensation = newVal)
-                                    onUpdateForm(formData.copy(lsmcRows = updated))
-                                },
-                                placeholder = "Burning / Throbbing",
-                                isDark = isDark,
-                                testTag = "input_lsmc_sens_$index"
-                            )
-                        }
+                        placeholder = "Anatomical site",
+                        isDark = isDark,
+                        testTag = "input_lsmc_loc_$index"
+                    )
+                    IosHairlineDivider(isDark = isDark)
+                    IosGroupedTextCell(
+                        label = "Sensation",
+                        value = row.sensation,
+                        onValueChange = { newVal ->
+                            val updated = formData.lsmcRows.toMutableList()
+                            updated[index] = row.copy(sensation = newVal)
+                            onUpdateForm(formData.copy(lsmcRows = updated))
+                        },
+                        placeholder = "Burning / Throbbing",
+                        isDark = isDark,
+                        testTag = "input_lsmc_sens_$index"
                     )
                     IosHairlineDivider(isDark = isDark)
                     IosGroupedTextCell(

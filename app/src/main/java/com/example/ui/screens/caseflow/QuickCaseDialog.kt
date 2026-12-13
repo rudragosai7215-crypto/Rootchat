@@ -92,11 +92,11 @@ fun QuickCaseFullScreenDialog(
     val scrollState = rememberScrollState()
     val previewScrollState = rememberScrollState()
 
-    val canvasBg = if (isDark) Color(0xFF0A0B0D) else Color(0xFFF2EFE9)
+    val canvasBg = if (isDark) Color(0xFF000000) else Color(0xFFF2F2F7)
     val barBg = iosGroupedSurfaceColor(isDark)
-    val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
-    val mutedColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
-    val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
+    val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1C1E)
+    val mutedColor = if (isDark) Color(0xFF98989D) else Color(0xFF6E6E73)
+    val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF2F2F7)
     val borderColor = iosGroupedBorderColor(isDark)
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
     val accentColor = if (isAcute) {

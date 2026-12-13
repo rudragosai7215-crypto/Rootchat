@@ -2,46 +2,46 @@ package com.example.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-// Primary Terracotta Palette (Acute & Editorial Accent)
-val TerracottaPrimary = Color(0xFFB5502F)
-val TerracottaDark = Color(0xFF8B361B)
-val TerracottaLight = Color(0xFFDF724E)
-val TerracottaContainer = Color(0x1EB5502F)
-val TerracottaGlow = Color(0x33B5502F)
+// Primary Terracotta Palette (Claude & Acute Clinical Accent)
+val TerracottaPrimary = Color(0xFFC96442)
+val TerracottaDark = Color(0xFF9E472A)
+val TerracottaLight = Color(0xFFDF7B57)
+val TerracottaContainer = Color(0x1EC96442)
+val TerracottaGlow = Color(0x33C96442)
 
 // Secondary Sage Green Palette (Chronic & Constitutional Accent)
-val SageGreenPrimary = Color(0xFF4E745D)
-val SageGreenDark = Color(0xFF365341)
-val SageGreenLight = Color(0xFF7AA88C)
-val SageGreenContainer = Color(0x1E4E745D)
+val SageGreenPrimary = Color(0xFF3B6E52)
+val SageGreenDark = Color(0xFF284D39)
+val SageGreenLight = Color(0xFF73B28C)
+val SageGreenContainer = Color(0x1E3B6E52)
 
-// Warm Editorial Dark Mode Palette (Charcoal, zero muddy brown)
-val DarkBgBase = Color(0xFF111214)
-val DarkGlassSurface = Color(0xFF191B1F)
-val DarkGlassSurfaceVariant = Color(0xFF24272D)
-val DarkGlassBorder = Color(0x1CFFFFFF)
-val DarkGlassBorderHighlight = Color(0x2EFFFFFF)
-val CreamIvoryText = Color(0xFFF3F2EE)
-val CreamIvoryMuted = Color(0xFFA3A098)
-val CreamIvorySubtle = Color(0xFF6E6C66)
+// iPhone / Claude Clean Dark Mode Palette
+val DarkBgBase = Color(0xFF000000)
+val DarkGlassSurface = Color(0xFF1C1C1E)
+val DarkGlassSurfaceVariant = Color(0xFF2C2C2E)
+val DarkGlassBorder = Color(0x1FFFFFFF)
+val DarkGlassBorderHighlight = Color(0x33FFFFFF)
+val CreamIvoryText = Color(0xFFF5F5F7)
+val CreamIvoryMuted = Color(0xFF98989D)
+val CreamIvorySubtle = Color(0xFF636366)
 
-// Warm Editorial Light Mode Palette (Warm Paper + Crisp White Cards)
-val LightBgBase = Color(0xFFFAF9F6)
+// iPhone / Claude Clean Light Mode Palette (Zero Cream — Crisp Neutral Gray & Pure White)
+val LightBgBase = Color(0xFFF2F2F7)
 val LightGlassSurface = Color(0xFFFFFFFF)
-val LightGlassSurfaceVariant = Color(0xFFF2EFE9)
-val LightGlassBorder = Color(0x1418181B)
-val LightGlassBorderHighlight = Color(0x2418181B)
-val DarkBrownText = Color(0xFF18181B)
-val DarkBrownMuted = Color(0xFF64625D)
-val DarkBrownSubtle = Color(0xFF9A968E)
+val LightGlassSurfaceVariant = Color(0xFFE5E5EA)
+val LightGlassBorder = Color(0x14000000)
+val LightGlassBorderHighlight = Color(0x22000000)
+val DarkBrownText = Color(0xFF1C1C1E)
+val DarkBrownMuted = Color(0xFF6E6E73)
+val DarkBrownSubtle = Color(0xFF8E8E93)
 
-// Semantic Editorial Surface Helpers
-val EditorialPillLight = Color(0xFFF2EFE9)
-val EditorialPillDark = Color(0xFF24272D)
-val EditorialDividerLight = Color(0x1218181B)
-val EditorialDividerDark = Color(0x17FFFFFF)
+// Semantic Surface Helpers
+val EditorialPillLight = Color(0xFFEFEFF4)
+val EditorialPillDark = Color(0xFF2C2C2E)
+val EditorialDividerLight = Color(0x14000000)
+val EditorialDividerDark = Color(0x1FFFFFFF)
 
 // Grade Colors (Kent Repertory Grades 1, 2, 3)
-val Grade1Color = Color(0xFF7A9482) // Ordinary / lowest grade
+val Grade1Color = Color(0xFF3B6E52) // Ordinary / lowest grade
 val Grade2Color = Color(0xFFD97724) // Italics / medium grade
-val Grade3Color = Color(0xFFB5502F) // Bold / highest grade
+val Grade3Color = Color(0xFFC96442) // Bold / highest grade

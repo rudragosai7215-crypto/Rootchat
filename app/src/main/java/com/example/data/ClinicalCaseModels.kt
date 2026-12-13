@@ -224,6 +224,7 @@ data class ClinicalFormData(
 
     // Management & Follow up
     val managementAdvices: String = "",
+    val followUpApplicable: Boolean = false,
     val followUpDate: String = "",
     val followUpCurrentSymptoms: String = "",
     val followUpImprovementStatus: String = "",
@@ -382,6 +383,7 @@ data class ClinicalFormData(
         }
 
         val followUpJson = JSONObject().apply {
+            put("fuApp", followUpApplicable)
             put("date", followUpDate)
             put("symptoms", followUpCurrentSymptoms)
             put("status", followUpImprovementStatus)
@@ -781,6 +783,7 @@ data class ClinicalFormData(
             }
 
             // Follow-up
+            var followUpApplicableExplicit = false
             var followUpCurrentSymptoms = ""
             var followUpImprovementStatus = ""
             var followUpNextPrescription = ""
@@ -789,6 +792,7 @@ data class ClinicalFormData(
             if (caseEntity.followUpNotes.startsWith("{")) {
                 try {
                     val obj = JSONObject(caseEntity.followUpNotes)
+                    followUpApplicableExplicit = obj.optBoolean("fuApp", false)
                     followUpCurrentSymptoms = obj.optString("symptoms", "")
                     followUpImprovementStatus = obj.optString("status", "")
                     followUpNextPrescription = obj.optString("nextRx", "")
@@ -911,6 +915,7 @@ data class ClinicalFormData(
                 repetition = caseEntity.repetition,
                 instructions = caseEntity.instructions,
                 managementAdvices = managementAdvices,
+                followUpApplicable = followUpApplicableExplicit || followUpVisits.isNotEmpty() || caseEntity.followUpDate.isNotBlank() || followUpCurrentSymptoms.isNotBlank() || followUpNextPrescription.isNotBlank(),
                 followUpDate = caseEntity.followUpDate,
                 followUpCurrentSymptoms = followUpCurrentSymptoms,
                 followUpImprovementStatus = followUpImprovementStatus,
