@@ -12,6 +12,7 @@ import com.example.data.ClinicalFormData
 import com.example.data.ClinicianWorkspaceEntity
 import com.example.data.ImportProgress
 import com.example.data.KentHierarchyHelper
+import com.example.data.KentObservationsCatalog
 import com.example.data.MateriaMedicaRepository
 import com.example.data.RepertoryJsonImporter
 import com.example.data.RepertoryRepository
