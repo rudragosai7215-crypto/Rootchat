@@ -28,7 +28,7 @@ class RepertoryRepository(
     suspend fun getRubricCountForType(repertoryType: String = REPERTORY_ORIGINAL_KENT): Int = withContext(Dispatchers.IO) {
         val src = sourceForRepertoryType(repertoryType)
         when {
-            repertoryType == REPERTORY_ORIGINAL_KENT -> rubricDao.getRubricCountInChapters(ORIGINAL_KENT_CHAPTERS)
+            repertoryType == REPERTORY_ORIGINAL_KENT -> rubricDao.getRubricCountInChaptersAndSource(ORIGINAL_KENT_CHAPTERS, "Kent")
             src != null -> rubricDao.getRubricCountBySource(src)
             else -> rubricDao.getRubricCountSync()
         }
