@@ -1200,5 +1200,55 @@ class RootChartComprehensiveQATest {
             }
         )
     }
+
+    @Test
+    fun testQuickCaseIntakeEngine_OfflineHinglishNegationAndFillEmptyOnly() = runBlocking {
+        // 1. Acute Hinglish + Negation extraction (no thirst -> Thirstless, fever, LSMC, Mental, Analysis/Eval/Totality)
+        val acuteNote = "Ramesh Patel, 34 yrs Male. Sir me dard throbbing worse from dhoop, better pressure since 2 days. Temp 101.4 F, BP 120/80, pulse 96. Pyas nahi hai, chilly patient, anxiety and fear of death, insomnia."
+        val acuteRes = QuickCaseIntakeEngine.parseAndFill(
+            rawNarrative = acuteNote,
+            isAcute = true,
+            existingForm = ClinicalFormData(name = "Existing Patient", srNo = "101"),
+            fillEmptyOnly = true
+        )
+        assertEquals("Existing Patient", acuteRes.updatedForm.name) // fillEmptyOnly preserved existing non-empty name
+        assertEquals("101", acuteRes.updatedForm.srNo)
+        assertEquals("34 yrs", acuteRes.updatedForm.age)
+        assertEquals("Male", acuteRes.updatedForm.sex)
+        assertEquals("Thirstless", acuteRes.updatedForm.thirst)
+        assertEquals("Chilly", acuteRes.updatedForm.thermalState)
+        assertTrue(acuteRes.updatedForm.temperature.contains("101.4"))
+        assertTrue(acuteRes.updatedForm.bp.contains("120/80"))
+        assertTrue(acuteRes.updatedForm.lsmcRows.any { it.sensation.contains("Throbbing", ignoreCase = true) })
+        assertTrue(acuteRes.updatedForm.symptomAnalysisList.isNotEmpty())
+        assertTrue(acuteRes.updatedForm.symptomEvaluationList.any { it.grade == "+++" })
+        assertTrue(acuteRes.updatedForm.totalityNotes.isNotBlank())
+        assertTrue(acuteRes.filledStepTitles.contains("Personal History"))
+        assertTrue(acuteRes.filledStepTitles.contains("Vital Examination"))
+        assertTrue("Missing gaps should be empty when thirst, thermal, mental, and sleep are all present",
+            acuteRes.missingClinicalGaps.isEmpty()
+        )
+
+        // 2. Chronic extraction + Overwrite when fillEmptyOnly = false + Missing clinical gaps reporting
+        val chronicNote = "Anita Sharma, 42 yrs Female. Burning aching headache since 3 years. Desires sweets, aversion to milk, hard stool. Past history: Typhoid. Family history: Father diabetes."
+        val chronicRes = QuickCaseIntakeEngine.parseAndFill(
+            rawNarrative = chronicNote,
+            isAcute = false,
+            existingForm = ClinicalFormData(name = "Old Name"),
+            fillEmptyOnly = false
+        )
+        assertEquals("Anita Sharma", chronicRes.updatedForm.name)
+        assertEquals("42 yrs", chronicRes.updatedForm.age)
+        assertEquals("Female", chronicRes.updatedForm.sex)
+        assertEquals("3 years", chronicRes.updatedForm.duration)
+        assertTrue(chronicRes.updatedForm.desire.contains("sweets", ignoreCase = true))
+        assertTrue(chronicRes.updatedForm.aversion.contains("milk", ignoreCase = true))
+        assertTrue(chronicRes.updatedForm.bowel.contains("Constipation", ignoreCase = true))
+        assertTrue(chronicRes.updatedForm.pastHistoryRows.any { it.disease.contains("Typhoid", ignoreCase = true) })
+        assertTrue(chronicRes.updatedForm.familyHistoryRows.any { it.healthIllness.contains("diabetes", ignoreCase = true) })
+        assertTrue("Missing gaps should flag unmentioned Thirst / Thermal state / Mental state / Sleep",
+            chronicRes.missingClinicalGaps.containsAll(listOf("Thirst", "Thermal state", "Mental state", "Sleep"))
+        )
+    }
 }
 

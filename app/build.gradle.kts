@@ -17,10 +17,9 @@ android {
     applicationId = "com.aistudio.rootchart.oeslyu"
     minSdk = 24
     targetSdk = 36
-    versionCode = 36
-    versionName = "1.1.2"
-
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    versionCode = 37
+    versionName = "1.1.3"
   }
 
   signingConfigs {

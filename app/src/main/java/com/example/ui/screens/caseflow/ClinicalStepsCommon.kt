@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarToday
@@ -38,8 +39,6 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -54,6 +53,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ClinicalFormData
@@ -88,10 +88,18 @@ import com.example.ui.theme.TerracottaPrimary
 fun CaseIdentificationStep(
     formData: ClinicalFormData,
     onUpdateForm: (ClinicalFormData) -> Unit,
-    isDark: Boolean
+    isDark: Boolean,
+    onOpenQuickCase: () -> Unit = {},
+    onOpenStepsPicker: () -> Unit = {},
+    filledStepCount: Int = 0,
+    missingClinicalGaps: List<String> = emptyList()
 ) {
     val context = LocalContext.current
     val maritalOptions = listOf("Single", "Married", "Widowed", "Divorced", "Child")
+    val accent = if (isDark) TerracottaLight else TerracottaPrimary
+    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
+    val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
+    val subtextColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
 
     LaunchedEffect(formData.date) {
         if (formData.date.isBlank()) {
@@ -134,131 +142,246 @@ fun CaseIdentificationStep(
         ).show()
     }
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "SR. NO.",
-                    value = formData.srNo,
-                    onValueChange = { onUpdateForm(formData.copy(srNo = it)) },
-                    placeholder = "e.g. 101",
-                    testTag = "input_sr_no",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        // Pure iPhone minimal Quick Case entry row (NO outer mic, NO emoji, NO subtitle clutter)
+        IosGroupedBox(isDark = isDark) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .defaultMinSize(minHeight = 52.dp)
+                    .clickable(onClick = onOpenQuickCase)
+                    .testTag("btn_open_quick_case")
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Quick Case",
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = textColor,
+                    fontFamily = InterFontFamily
                 )
-                ClinicalTextField(
-                    label = "O.P.D. CASE NO.",
-                    value = formData.opdCaseNo,
-                    onValueChange = { onUpdateForm(formData.copy(opdCaseNo = it)) },
-                    placeholder = "e.g. OPD-2026/045",
-                    testTag = "input_opd_no",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1.3f)
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "PATIENT NAME *",
-                    value = formData.name,
-                    onValueChange = { onUpdateForm(formData.copy(name = it)) },
-                    placeholder = "Full Name",
-                    testTag = "input_patient_name",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1.8f)
-                )
-                ClinicalTextField(
-                    label = "DATE (DD/MM/YYYY)",
-                    value = formData.date,
-                    onValueChange = { onUpdateForm(formData.copy(date = it)) },
-                    placeholder = "dd/MM/yyyy",
-                    testTag = "input_case_date",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1.35f),
-                    trailingIcon = {
-                        IconButton(onClick = ::openDatePicker) {
-                            Icon(
-                                imageVector = Icons.Default.CalendarToday,
-                                contentDescription = "Pick date",
-                                tint = if (isDark) TerracottaLight else TerracottaPrimary,
-                                modifier = Modifier.size(16.dp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    if (filledStepCount > 0) {
+                        Surface(
+                            color = accentSage.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(999.dp)
+                        ) {
+                            Text(
+                                text = "$filledStepCount filled",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentSage,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
                             )
                         }
                     }
-                )
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = "Open Quick Case",
+                        tint = subtextColor,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
             }
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "AGE",
-                    value = formData.age,
-                    onValueChange = { onUpdateForm(formData.copy(age = it)) },
-                    placeholder = "e.g. 34 yrs",
-                    testTag = "input_patient_age",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "SEX",
-                    value = formData.sex,
-                    onValueChange = { onUpdateForm(formData.copy(sex = it)) },
-                    placeholder = "Male / Female / Other",
-                    testTag = "input_patient_gender",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1.2f)
-                )
+        if (filledStepCount > 0 || missingClinicalGaps.isNotEmpty()) {
+            IosGroupedBox(isDark = isDark) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = if (filledStepCount > 0) "$filledStepCount Proforma steps filled" else "Intake check",
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentSage
+                        )
+                        if (filledStepCount > 0) {
+                            Text(
+                                text = "View steps",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accent,
+                                modifier = Modifier.clickable(onClick = onOpenStepsPicker)
+                            )
+                        }
+                    }
+                    if (missingClinicalGaps.isNotEmpty()) {
+                        Text(
+                            text = "Not mentioned: ${missingClinicalGaps.joinToString(", ")}",
+                            fontSize = 11.5.sp,
+                            lineHeight = 16.sp,
+                            color = subtextColor
+                        )
+                    }
+                }
             }
+        }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "QUALIFICATION",
-                    value = formData.qualification,
-                    onValueChange = { onUpdateForm(formData.copy(qualification = it)) },
-                    placeholder = "e.g. Graduate, M.Sc.",
-                    testTag = "input_qualification",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "RELIGION",
-                    value = formData.religion,
-                    onValueChange = { onUpdateForm(formData.copy(religion = it)) },
-                    placeholder = "e.g. Hindu / Christian / Muslim",
-                    testTag = "input_religion",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+        IosSectionHeader(title = "Case Identification", isDark = isDark)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "OCCUPATION",
-                    value = formData.occupation,
-                    onValueChange = { onUpdateForm(formData.copy(occupation = it)) },
-                    placeholder = "e.g. Software Engineer, Farmer",
-                    testTag = "input_patient_occupation",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1.2f)
-                )
-                ClinicalDropdown(
-                    label = "MARITAL STATUS",
-                    selectedValue = formData.maritalStatus,
-                    options = maritalOptions,
-                    onSelect = { onUpdateForm(formData.copy(maritalStatus = it)) },
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f),
-                    testTag = "dropdown_marital_status"
-                )
-            }
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "SR. NO.",
+                        value = formData.srNo,
+                        onValueChange = { onUpdateForm(formData.copy(srNo = it)) },
+                        placeholder = "e.g. 101",
+                        testTag = "input_sr_no",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "O.P.D. CASE NO.",
+                        value = formData.opdCaseNo,
+                        onValueChange = { onUpdateForm(formData.copy(opdCaseNo = it)) },
+                        placeholder = "e.g. OPD-2026/045",
+                        testTag = "input_opd_no",
+                        isDark = isDark
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
 
-            ClinicalTextField(
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "PATIENT NAME",
+                        value = formData.name,
+                        onValueChange = { onUpdateForm(formData.copy(name = it)) },
+                        placeholder = "Full Name",
+                        testTag = "input_patient_name",
+                        isRequired = true,
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "DATE (DD/MM/YYYY)",
+                        value = formData.date,
+                        onValueChange = { onUpdateForm(formData.copy(date = it)) },
+                        placeholder = "dd/MM/yyyy",
+                        testTag = "input_case_date",
+                        isDark = isDark,
+                        trailingIcon = {
+                            IconButton(
+                                onClick = ::openDatePicker,
+                                modifier = Modifier.size(30.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.CalendarToday,
+                                    contentDescription = "Pick date",
+                                    tint = accent,
+                                    modifier = Modifier.size(16.dp)
+                                )
+                            }
+                        }
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
+
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "AGE",
+                        value = formData.age,
+                        onValueChange = { onUpdateForm(formData.copy(age = it)) },
+                        placeholder = "e.g. 34 yrs",
+                        testTag = "input_patient_age",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "SEX",
+                        value = formData.sex,
+                        onValueChange = { onUpdateForm(formData.copy(sex = it)) },
+                        placeholder = "Male / Female",
+                        testTag = "input_patient_gender",
+                        isDark = isDark
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
+
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "QUALIFICATION",
+                        value = formData.qualification,
+                        onValueChange = { onUpdateForm(formData.copy(qualification = it)) },
+                        placeholder = "e.g. Graduate",
+                        testTag = "input_qualification",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "RELIGION",
+                        value = formData.religion,
+                        onValueChange = { onUpdateForm(formData.copy(religion = it)) },
+                        placeholder = "e.g. Hindu / Christian",
+                        testTag = "input_religion",
+                        isDark = isDark
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
+
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "OCCUPATION",
+                        value = formData.occupation,
+                        onValueChange = { onUpdateForm(formData.copy(occupation = it)) },
+                        placeholder = "e.g. Software Engineer",
+                        testTag = "input_patient_occupation",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedDropdownCell(
+                        label = "MARITAL STATUS",
+                        selectedValue = formData.maritalStatus,
+                        options = maritalOptions,
+                        onSelect = { onUpdateForm(formData.copy(maritalStatus = it)) },
+                        isDark = isDark,
+                        testTag = "dropdown_marital_status"
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
+
+            IosGroupedTextCell(
                 label = "RESIDENTIAL ADDRESS",
                 value = formData.address,
                 onValueChange = { onUpdateForm(formData.copy(address = it)) },
                 placeholder = "Full Address & Contact details",
                 testTag = "input_patient_contact",
                 isDark = isDark,
-                minLines = 2
+                minLines = 2,
+                imeAction = ImeAction.Done
             )
         }
     }
@@ -273,16 +396,19 @@ fun AssociatedComplaintsStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val subtextColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = "Record any co-existing secondary complaints, side effects, or minor symptoms that accompany the primary disorder.",
-                fontSize = 12.sp,
-                color = subtextColor
-            )
-            ClinicalTextField(
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Associated Complaints", isDark = isDark)
+        Text(
+            text = "Record any co-existing secondary complaints, side effects, or minor symptoms that accompany the primary disorder.",
+            fontSize = 12.sp,
+            lineHeight = 16.5.sp,
+            color = subtextColor,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTextCell(
                 label = "ASSOCIATED COMPLAINTS (IF ANY)",
                 value = formData.associatedComplaints,
                 onValueChange = { onUpdateForm(formData.copy(associatedComplaints = it)) },
@@ -306,87 +432,86 @@ fun PersonalHistoryStep(
     isDark: Boolean
 ) {
     val thermals = listOf("Chilly", "Hot", "Ambithermal")
-    val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = "Personal characteristics & generals",
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = if (isDark) TerracottaLight else TerracottaPrimary
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Personal Characteristics & Generals", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "APPETITE",
+                        value = formData.appetite,
+                        onValueChange = { onUpdateForm(formData.copy(appetite = it)) },
+                        placeholder = "e.g. Ravenous, easy satiety",
+                        testTag = "input_ph_appetite",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "THIRST",
+                        value = formData.thirst,
+                        onValueChange = { onUpdateForm(formData.copy(thirst = it)) },
+                        placeholder = "e.g. Thirstless, sips often",
+                        testTag = "input_ph_thirst",
+                        isDark = isDark
+                    )
+                }
             )
+            IosHairlineDivider(isDark)
 
-            // Appetite & Thirst
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "APPETITE",
-                    value = formData.appetite,
-                    onValueChange = { onUpdateForm(formData.copy(appetite = it)) },
-                    placeholder = "e.g. Ravenous, easy satiety, loss of appetite",
-                    testTag = "input_ph_appetite",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "THIRST",
-                    value = formData.thirst,
-                    onValueChange = { onUpdateForm(formData.copy(thirst = it)) },
-                    placeholder = "e.g. Thirstless, sips often, large cold drinks",
-                    testTag = "input_ph_thirst",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "DESIRE (CRAVINGS)",
+                        value = formData.desire,
+                        onValueChange = { onUpdateForm(formData.copy(desire = it)) },
+                        placeholder = "e.g. Sweets, salt, spicy",
+                        testTag = "input_ph_desire",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "AVERSION",
+                        value = formData.aversion,
+                        onValueChange = { onUpdateForm(formData.copy(aversion = it)) },
+                        placeholder = "e.g. Milk, fat/meat, bread",
+                        testTag = "input_ph_aversion",
+                        isDark = isDark
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
 
-            // Desire & Aversion
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "DESIRE (CRAVINGS)",
-                    value = formData.desire,
-                    onValueChange = { onUpdateForm(formData.copy(desire = it)) },
-                    placeholder = "e.g. Sweets, salt, pungent, spicy, eggs",
-                    testTag = "input_ph_desire",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "AVERSION",
-                    value = formData.aversion,
-                    onValueChange = { onUpdateForm(formData.copy(aversion = it)) },
-                    placeholder = "e.g. Milk, fat/meat, bread, warm food",
-                    testTag = "input_ph_aversion",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "URINE",
+                        value = formData.urine,
+                        onValueChange = { onUpdateForm(formData.copy(urine = it)) },
+                        placeholder = "e.g. Clear, burning, nocturnal",
+                        testTag = "input_ph_urine",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "BOWEL (STOOL)",
+                        value = formData.bowel,
+                        onValueChange = { onUpdateForm(formData.copy(bowel = it)) },
+                        placeholder = "e.g. Constipated hard dry",
+                        testTag = "input_ph_bowel",
+                        isDark = isDark
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
 
-            // Urine & Bowel
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "URINE",
-                    value = formData.urine,
-                    onValueChange = { onUpdateForm(formData.copy(urine = it)) },
-                    placeholder = "e.g. Clear, offensive, burning, nocturnal frequency",
-                    testTag = "input_ph_urine",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "BOWEL (STOOL)",
-                    value = formData.bowel,
-                    onValueChange = { onUpdateForm(formData.copy(bowel = it)) },
-                    placeholder = "e.g. Constipated hard dry, ineffectual urging",
-                    testTag = "input_ph_bowel",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Perspiration
-            ClinicalTextField(
+            IosGroupedTextCell(
                 label = "PERSPIRATION",
                 value = formData.perspiration,
                 onValueChange = { onUpdateForm(formData.copy(perspiration = it)) },
@@ -394,69 +519,43 @@ fun PersonalHistoryStep(
                 testTag = "input_ph_perspiration",
                 isDark = isDark
             )
+            IosHairlineDivider(isDark)
 
-            // Sleep & Dream
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "SLEEP",
-                    value = formData.sleep,
-                    onValueChange = { onUpdateForm(formData.copy(sleep = it)) },
-                    placeholder = "e.g. Insomnia 2-4 AM, restless, starts on falling asleep",
-                    testTag = "input_ph_sleep",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "DREAM",
-                    value = formData.dream,
-                    onValueChange = { onUpdateForm(formData.copy(dream = it)) },
-                    placeholder = "e.g. Falling, snakes, anxious business, ghosts",
-                    testTag = "input_ph_dream",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            // Thermal State (with Quick Selector Chips)
-            Column {
-                Text(
-                    text = "Thermal state",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isDark) TerracottaLight else TerracottaPrimary,
-                    fontFamily = InterFontFamily
-                )
-                Spacer(modifier = Modifier.height(6.dp))
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    thermals.forEach { state ->
-                        val isSelected = formData.thermalState.equals(state, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
-                                .clickable { onUpdateForm(formData.copy(thermalState = state)) }
-                                .padding(vertical = 8.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                text = state,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1,
-                                softWrap = false,
-                                color = if (isSelected) Color.White else textColor
-                            )
-                        }
-                    }
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "SLEEP",
+                        value = formData.sleep,
+                        onValueChange = { onUpdateForm(formData.copy(sleep = it)) },
+                        placeholder = "e.g. Insomnia 2-4 AM, restless",
+                        testTag = "input_ph_sleep",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "DREAM",
+                        value = formData.dream,
+                        onValueChange = { onUpdateForm(formData.copy(dream = it)) },
+                        placeholder = "e.g. Falling, anxious business",
+                        testTag = "input_ph_dream",
+                        isDark = isDark
+                    )
                 }
-            }
+            )
+            IosHairlineDivider(isDark)
 
-            // Tendency to
-            ClinicalTextField(
+            IosGroupedChipsCell(
+                label = "THERMAL STATE",
+                options = thermals,
+                selectedValue = formData.thermalState,
+                onSelect = { onUpdateForm(formData.copy(thermalState = it)) },
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
+
+            IosGroupedTextCell(
                 label = "TENDENCY TO",
                 value = formData.tendencyTo,
                 onValueChange = { onUpdateForm(formData.copy(tendencyTo = it)) },
@@ -464,50 +563,57 @@ fun PersonalHistoryStep(
                 testTag = "input_ph_tendency",
                 isDark = isDark
             )
+            IosHairlineDivider(isDark)
 
-            // Addiction & Allergy
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "ADDICTION",
-                    value = formData.addiction,
-                    onValueChange = { onUpdateForm(formData.copy(addiction = it)) },
-                    placeholder = "e.g. Tobacco, alcohol, tea, none",
-                    testTag = "input_ph_addiction",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "ALLERGY",
-                    value = formData.allergy,
-                    onValueChange = { onUpdateForm(formData.copy(allergy = it)) },
-                    placeholder = "e.g. Dust, pollen, NSAIDs, sulfur",
-                    testTag = "input_ph_allergy",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "ADDICTION",
+                        value = formData.addiction,
+                        onValueChange = { onUpdateForm(formData.copy(addiction = it)) },
+                        placeholder = "e.g. Tobacco, alcohol, none",
+                        testTag = "input_ph_addiction",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "ALLERGY",
+                        value = formData.allergy,
+                        onValueChange = { onUpdateForm(formData.copy(allergy = it)) },
+                        placeholder = "e.g. Dust, pollen, NSAIDs",
+                        testTag = "input_ph_allergy",
+                        isDark = isDark
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
 
-            // Milestones & Vaccinations
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "MILESTONES",
-                    value = formData.milestones,
-                    onValueChange = { onUpdateForm(formData.copy(milestones = it)) },
-                    placeholder = "e.g. Normal walking/dentition / Delayed",
-                    testTag = "input_ph_milestones",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "VACCINATIONS",
-                    value = formData.vaccinations,
-                    onValueChange = { onUpdateForm(formData.copy(vaccinations = it)) },
-                    placeholder = "e.g. Fully vaccinated, bad effects of vaccination",
-                    testTag = "input_ph_vaccinations",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "MILESTONES",
+                        value = formData.milestones,
+                        onValueChange = { onUpdateForm(formData.copy(milestones = it)) },
+                        placeholder = "e.g. Normal / Delayed",
+                        testTag = "input_ph_milestones",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "VACCINATIONS",
+                        value = formData.vaccinations,
+                        onValueChange = { onUpdateForm(formData.copy(vaccinations = it)) },
+                        placeholder = "e.g. Up to date / Adverse effect",
+                        testTag = "input_ph_vaccinations",
+                        isDark = isDark,
+                        imeAction = ImeAction.Done
+                    )
+                }
+            )
         }
     }
 }
@@ -521,57 +627,58 @@ fun VitalExaminationStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = "Clinical vital signs",
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = if (isDark) TerracottaLight else TerracottaPrimary
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Clinical Vital Signs", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "TEMPERATURE",
+                        value = formData.temperature,
+                        onValueChange = { onUpdateForm(formData.copy(temperature = it)) },
+                        placeholder = "e.g. 98.6 °F",
+                        testTag = "input_vital_temp",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "PULSE",
+                        value = formData.pulse,
+                        onValueChange = { onUpdateForm(formData.copy(pulse = it)) },
+                        placeholder = "e.g. 78 bpm, full / thready",
+                        testTag = "input_vital_pulse",
+                        isDark = isDark
+                    )
+                }
             )
+            IosHairlineDivider(isDark)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "TEMPERATURE",
-                    value = formData.temperature,
-                    onValueChange = { onUpdateForm(formData.copy(temperature = it)) },
-                    placeholder = "e.g. 98.6 °F",
-                    testTag = "input_vital_temp",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "PULSE",
-                    value = formData.pulse,
-                    onValueChange = { onUpdateForm(formData.copy(pulse = it)) },
-                    placeholder = "e.g. 78 bpm, full / thready",
-                    testTag = "input_vital_pulse",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                ClinicalTextField(
-                    label = "R.R. (RESPIRATORY RATE)",
-                    value = formData.rr,
-                    onValueChange = { onUpdateForm(formData.copy(rr = it)) },
-                    placeholder = "e.g. 18 /min",
-                    testTag = "input_vital_rr",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "B.P. (BLOOD PRESSURE)",
-                    value = formData.bp,
-                    onValueChange = { onUpdateForm(formData.copy(bp = it)) },
-                    placeholder = "e.g. 120/80 mmHg",
-                    testTag = "input_vital_bp",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "R.R. (RESPIRATORY RATE)",
+                        value = formData.rr,
+                        onValueChange = { onUpdateForm(formData.copy(rr = it)) },
+                        placeholder = "e.g. 18 /min",
+                        testTag = "input_vital_rr",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "B.P. (BLOOD PRESSURE)",
+                        value = formData.bp,
+                        onValueChange = { onUpdateForm(formData.copy(bp = it)) },
+                        placeholder = "e.g. 120/80 mmHg",
+                        testTag = "input_vital_bp",
+                        isDark = isDark,
+                        imeAction = ImeAction.Done
+                    )
+                }
+            )
         }
     }
 }
@@ -586,196 +693,143 @@ fun MenstrualHistoryStep(
     isDark: Boolean
 ) {
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val tableBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val tableBorderColor = iosGroupedBorderColor(isDark)
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            // Header with toggle
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Menstrual history (if applicable)",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        color = if (isDark) TerracottaLight else TerracottaPrimary
-                    )
-                    Text(
-                        text = if (formData.menstrualApplicable) "Active / Completed" else "Skipped / Not applicable for this patient",
-                        fontSize = 11.sp,
-                        color = subtextColor
-                    )
-                }
-
-                Switch(
-                    checked = formData.menstrualApplicable,
-                    onCheckedChange = { onUpdateForm(formData.copy(menstrualApplicable = it)) },
-                    colors = SwitchDefaults.colors(checkedTrackColor = TerracottaPrimary),
-                    modifier = Modifier.testTag("switch_menstrual_applicable")
-                )
-            }
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        IosSectionHeader(title = "Menstrual History", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedToggleRow(
+                title = "Menstrual history (if applicable)",
+                subtitle = if (formData.menstrualApplicable) "Active / Completed" else "Skipped / Not applicable for this patient",
+                checked = formData.menstrualApplicable,
+                onCheckedChange = { onUpdateForm(formData.copy(menstrualApplicable = it)) },
+                isDark = isDark,
+                switchTestTag = "switch_menstrual_applicable"
+            )
 
             AnimatedVisibility(visible = formData.menstrualApplicable) {
-                Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ClinicalTextField(
-                            label = "MENARCHE",
-                            value = formData.menarche,
-                            onValueChange = { onUpdateForm(formData.copy(menarche = it)) },
-                            placeholder = "e.g. At 13 years",
-                            testTag = "input_menarche",
-                            isDark = isDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ClinicalTextField(
-                            label = "L.M.P. (LAST MENSTRUAL PERIOD)",
-                            value = formData.lmp,
-                            onValueChange = { onUpdateForm(formData.copy(lmp = it)) },
-                            placeholder = "e.g. 15th of last month",
-                            testTag = "input_lmp",
-                            isDark = isDark,
-                            modifier = Modifier.weight(1.3f)
-                        )
-                    }
-
-                    // Cycle Toggle (Regular / Irregular) & Duration
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = "Cycle regularity",
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                fontFamily = InterFontFamily
+                Column {
+                    IosHairlineDivider(isDark)
+                    IosGroupedTwoColRow(
+                        isDark = isDark,
+                        leftContent = {
+                            IosGroupedTextCell(
+                                label = "MENARCHE",
+                                value = formData.menarche,
+                                onValueChange = { onUpdateForm(formData.copy(menarche = it)) },
+                                placeholder = "e.g. At 13 years",
+                                testTag = "input_menarche",
+                                isDark = isDark
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (formData.cycleRegular) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
-                                        .clickable { onUpdateForm(formData.copy(cycleRegular = true)) }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = "Regular",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        color = if (formData.cycleRegular) Color.White else textColor
-                                    )
-                                }
-                                Box(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (!formData.cycleRegular) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
-                                        .clickable { onUpdateForm(formData.copy(cycleRegular = false)) }
-                                        .padding(horizontal = 12.dp, vertical = 6.dp)
-                                ) {
-                                    Text(
-                                        text = "Irregular",
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        softWrap = false,
-                                        color = if (!formData.cycleRegular) Color.White else textColor
-                                    )
-                                }
-                            }
+                        },
+                        rightContent = {
+                            IosGroupedTextCell(
+                                label = "L.M.P.",
+                                value = formData.lmp,
+                                onValueChange = { onUpdateForm(formData.copy(lmp = it)) },
+                                placeholder = "e.g. 15th last month",
+                                testTag = "input_lmp",
+                                isDark = isDark
+                            )
                         }
-
-                        ClinicalTextField(
-                            label = "DURATION",
-                            value = formData.menstrualDuration,
-                            onValueChange = { onUpdateForm(formData.copy(menstrualDuration = it)) },
-                            placeholder = "e.g. 4-5 days / 28 days cycle",
-                            testTag = "input_menstrual_duration",
-                            isDark = isDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    // Character, Flow & Quantity
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ClinicalTextField(
-                            label = "CHARACTER OF MENSES",
-                            value = formData.characterOfMenses,
-                            onValueChange = { onUpdateForm(formData.copy(characterOfMenses = it)) },
-                            placeholder = "e.g. Clotted, stringy, acrid, dark",
-                            testTag = "input_menstrual_character",
-                            isDark = isDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ClinicalTextField(
-                            label = "FLOW & QUANTITY",
-                            value = formData.flowAndQuantity,
-                            onValueChange = { onUpdateForm(formData.copy(flowAndQuantity = it)) },
-                            placeholder = "e.g. Scanty, profuse, night only",
-                            testTag = "input_menstrual_flow",
-                            isDark = isDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    // Colour & Odour
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        ClinicalTextField(
-                            label = "COLOUR",
-                            value = formData.menstrualColour,
-                            onValueChange = { onUpdateForm(formData.copy(menstrualColour = it)) },
-                            placeholder = "e.g. Bright red, pitch black, pale",
-                            testTag = "input_menstrual_colour",
-                            isDark = isDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ClinicalTextField(
-                            label = "ODOUR",
-                            value = formData.menstrualOdour,
-                            onValueChange = { onUpdateForm(formData.copy(menstrualOdour = it)) },
-                            placeholder = "e.g. Offensive, pungent, odorless",
-                            testTag = "input_menstrual_odour",
-                            isDark = isDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
-
-                    Spacer(modifier = Modifier.height(4.dp))
-
-                    // Concomitants Table: Before, Beginning, During, After menses
-                    Text(
-                        text = "Concomitants table (Before, Beginning, During, After)",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDark) TerracottaLight else TerracottaPrimary,
-                        fontFamily = InterFontFamily
                     )
+                    IosHairlineDivider(isDark)
 
-                    val scroll = rememberScrollState()
+                    IosGroupedTwoColRow(
+                        isDark = isDark,
+                        leftContent = {
+                            IosGroupedChipsCell(
+                                label = "CYCLE REGULARITY",
+                                options = listOf("Regular", "Irregular"),
+                                selectedValue = if (formData.cycleRegular) "Regular" else "Irregular",
+                                onSelect = { onUpdateForm(formData.copy(cycleRegular = it == "Regular")) },
+                                isDark = isDark
+                            )
+                        },
+                        rightContent = {
+                            IosGroupedTextCell(
+                                label = "DURATION",
+                                value = formData.menstrualDuration,
+                                onValueChange = { onUpdateForm(formData.copy(menstrualDuration = it)) },
+                                placeholder = "e.g. 4-5 / 28 days",
+                                testTag = "input_menstrual_duration",
+                                isDark = isDark
+                            )
+                        }
+                    )
+                    IosHairlineDivider(isDark)
+
+                    IosGroupedTwoColRow(
+                        isDark = isDark,
+                        leftContent = {
+                            IosGroupedTextCell(
+                                label = "CHARACTER OF MENSES",
+                                value = formData.characterOfMenses,
+                                onValueChange = { onUpdateForm(formData.copy(characterOfMenses = it)) },
+                                placeholder = "e.g. Clotted, acrid",
+                                testTag = "input_menstrual_character",
+                                isDark = isDark
+                            )
+                        },
+                        rightContent = {
+                            IosGroupedTextCell(
+                                label = "FLOW & QUANTITY",
+                                value = formData.flowAndQuantity,
+                                onValueChange = { onUpdateForm(formData.copy(flowAndQuantity = it)) },
+                                placeholder = "e.g. Scanty, profuse",
+                                testTag = "input_menstrual_flow",
+                                isDark = isDark
+                            )
+                        }
+                    )
+                    IosHairlineDivider(isDark)
+
+                    IosGroupedTwoColRow(
+                        isDark = isDark,
+                        leftContent = {
+                            IosGroupedTextCell(
+                                label = "COLOUR",
+                                value = formData.menstrualColour,
+                                onValueChange = { onUpdateForm(formData.copy(menstrualColour = it)) },
+                                placeholder = "e.g. Bright red, dark",
+                                testTag = "input_menstrual_colour",
+                                isDark = isDark
+                            )
+                        },
+                        rightContent = {
+                            IosGroupedTextCell(
+                                label = "ODOUR",
+                                value = formData.menstrualOdour,
+                                onValueChange = { onUpdateForm(formData.copy(menstrualOdour = it)) },
+                                placeholder = "e.g. Offensive, odorless",
+                                testTag = "input_menstrual_odour",
+                                isDark = isDark
+                            )
+                        }
+                    )
+                }
+            }
+        }
+
+        AnimatedVisibility(visible = formData.menstrualApplicable) {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                IosSectionHeader(title = "Concomitants (Before · Beginning · During · After)", isDark = isDark)
+                val scroll = rememberScrollState()
+                IosGroupedBox(isDark = isDark) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
                             .horizontalScroll(scroll)
-                            .clip(RoundedCornerShape(10.dp))
-                            .border(1.dp, tableBorderColor, RoundedCornerShape(10.dp))
                     ) {
                         Row(
                             modifier = Modifier
-                                .background(if (isDark) Color(0x33B5502F) else Color(0x20B5502F))
-                                .padding(horizontal = 8.dp, vertical = 8.dp)
+                                .background(if (isDark) Color(0x28B5502F) else Color(0x16B5502F))
+                                .padding(horizontal = 10.dp, vertical = 8.dp)
                         ) {
-                            Text("BEFORE MENSES", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textColor, modifier = Modifier.width(170.dp))
-                            Text("BEGINNING OF MENSES", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textColor, modifier = Modifier.width(170.dp))
-                            Text("DURING MENSES", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textColor, modifier = Modifier.width(170.dp))
-                            Text("AFTER MENSES", fontSize = 11.sp, fontWeight = FontWeight.Bold, color = textColor, modifier = Modifier.width(170.dp))
+                            Text("BEFORE MENSES", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColor, modifier = Modifier.width(170.dp))
+                            Text("BEGINNING OF MENSES", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColor, modifier = Modifier.width(170.dp))
+                            Text("DURING MENSES", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColor, modifier = Modifier.width(170.dp))
+                            Text("AFTER MENSES", fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = textColor, modifier = Modifier.width(170.dp))
                         }
                         Row(modifier = Modifier.padding(horizontal = 8.dp, vertical = 8.dp)) {
                             TableInputCell(
@@ -815,44 +869,43 @@ fun MenstrualHistoryStep(
                             )
                         }
                     }
+                }
 
-                    // Leucorrhoea
-                    Text(
-                        text = "Leucorrhoea details",
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = if (isDark) TerracottaLight else TerracottaPrimary,
-                        fontFamily = InterFontFamily
+                IosSectionHeader(title = "Leucorrhoea Details", isDark = isDark)
+                IosGroupedBox(isDark = isDark) {
+                    IosGroupedTwoColRow(
+                        isDark = isDark,
+                        leftContent = {
+                            IosGroupedTextCell(
+                                label = "CHARACTER",
+                                value = formData.leucorrhoeaCharacter,
+                                onValueChange = { onUpdateForm(formData.copy(leucorrhoeaCharacter = it)) },
+                                placeholder = "e.g. Bland, acrid",
+                                testTag = "input_leuco_char",
+                                isDark = isDark
+                            )
+                        },
+                        rightContent = {
+                            IosGroupedTextCell(
+                                label = "OCCURRENCE",
+                                value = formData.leucorrhoeaOccurrence,
+                                onValueChange = { onUpdateForm(formData.copy(leucorrhoeaOccurrence = it)) },
+                                placeholder = "e.g. Mid-cycle, before",
+                                testTag = "input_leuco_occ",
+                                isDark = isDark
+                            )
+                        }
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                        ClinicalTextField(
-                            label = "CHARACTER",
-                            value = formData.leucorrhoeaCharacter,
-                            onValueChange = { onUpdateForm(formData.copy(leucorrhoeaCharacter = it)) },
-                            placeholder = "e.g. Bland, acrid, albuminous",
-                            testTag = "input_leuco_char",
-                            isDark = isDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ClinicalTextField(
-                            label = "OCCURRENCE",
-                            value = formData.leucorrhoeaOccurrence,
-                            onValueChange = { onUpdateForm(formData.copy(leucorrhoeaOccurrence = it)) },
-                            placeholder = "e.g. Mid-cycle, before menses",
-                            testTag = "input_leuco_occ",
-                            isDark = isDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                        ClinicalTextField(
-                            label = "PAIN",
-                            value = formData.leucorrhoeaPain,
-                            onValueChange = { onUpdateForm(formData.copy(leucorrhoeaPain = it)) },
-                            placeholder = "e.g. Sacral aching",
-                            testTag = "input_leuco_pain",
-                            isDark = isDark,
-                            modifier = Modifier.weight(1f)
-                        )
-                    }
+                    IosHairlineDivider(isDark)
+                    IosGroupedTextCell(
+                        label = "PAIN",
+                        value = formData.leucorrhoeaPain,
+                        onValueChange = { onUpdateForm(formData.copy(leucorrhoeaPain = it)) },
+                        placeholder = "e.g. Sacral aching, lower abdominal dragging",
+                        testTag = "input_leuco_pain",
+                        isDark = isDark,
+                        imeAction = ImeAction.Done
+                    )
                 }
             }
         }
@@ -868,41 +921,21 @@ fun ObstetricHistoryStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "Obstetric history (if applicable)",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 12.sp,
-                        color = if (isDark) TerracottaLight else TerracottaPrimary
-                    )
-                    Text(
-                        text = if (formData.obstetricApplicable) "Active / Recorded" else "Skipped / Not applicable for this patient",
-                        fontSize = 11.sp,
-                        color = subtextColor
-                    )
-                }
-
-                Switch(
-                    checked = formData.obstetricApplicable,
-                    onCheckedChange = { onUpdateForm(formData.copy(obstetricApplicable = it)) },
-                    colors = SwitchDefaults.colors(checkedTrackColor = TerracottaPrimary),
-                    modifier = Modifier.testTag("switch_obstetric_applicable")
-                )
-            }
-
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Obstetric History", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedToggleRow(
+                title = "Obstetric history (if applicable)",
+                subtitle = if (formData.obstetricApplicable) "Active / Recorded" else "Skipped / Not applicable for this patient",
+                checked = formData.obstetricApplicable,
+                onCheckedChange = { onUpdateForm(formData.copy(obstetricApplicable = it)) },
+                isDark = isDark,
+                switchTestTag = "switch_obstetric_applicable"
+            )
             AnimatedVisibility(visible = formData.obstetricApplicable) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ClinicalTextField(
+                Column {
+                    IosHairlineDivider(isDark)
+                    IosGroupedTextCell(
                         label = "G P A L (GRAVIDA, PARA, ABORTIONS, LIVING)",
                         value = formData.gpal,
                         onValueChange = { onUpdateForm(formData.copy(gpal = it)) },
@@ -926,120 +959,133 @@ fun GeneralPhysicalExamStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "General physical examination (G.P.E.)",
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = if (isDark) TerracottaLight else TerracottaPrimary
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "General Physical Examination (G.P.E.)", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "CONSCIOUSNESS",
+                        value = formData.consciousness,
+                        onValueChange = { onUpdateForm(formData.copy(consciousness = it)) },
+                        placeholder = "e.g. Alert, oriented",
+                        testTag = "input_gpe_consciousness",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "BUILT",
+                        value = formData.built,
+                        onValueChange = { onUpdateForm(formData.copy(built = it)) },
+                        placeholder = "e.g. Moderate, emaciated",
+                        testTag = "input_gpe_built",
+                        isDark = isDark
+                    )
+                }
             )
+            IosHairlineDivider(isDark)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ClinicalTextField(
-                    label = "CONSCIOUSNESS",
-                    value = formData.consciousness,
-                    onValueChange = { onUpdateForm(formData.copy(consciousness = it)) },
-                    placeholder = "e.g. Alert, oriented, drowsy",
-                    testTag = "input_gpe_consciousness",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "BUILT",
-                    value = formData.built,
-                    onValueChange = { onUpdateForm(formData.copy(built = it)) },
-                    placeholder = "e.g. Moderate, emaciated, obese",
-                    testTag = "input_gpe_built",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "HEIGHT",
+                        value = formData.height,
+                        onValueChange = { onUpdateForm(formData.copy(height = it)) },
+                        placeholder = "e.g. 172 cm",
+                        testTag = "input_gpe_height",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "WEIGHT",
+                        value = formData.weight,
+                        onValueChange = { onUpdateForm(formData.copy(weight = it)) },
+                        placeholder = "e.g. 68 kg",
+                        testTag = "input_gpe_weight",
+                        isDark = isDark
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ClinicalTextField(
-                    label = "HEIGHT",
-                    value = formData.height,
-                    onValueChange = { onUpdateForm(formData.copy(height = it)) },
-                    placeholder = "e.g. 172 cm",
-                    testTag = "input_gpe_height",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "WEIGHT",
-                    value = formData.weight,
-                    onValueChange = { onUpdateForm(formData.copy(weight = it)) },
-                    placeholder = "e.g. 68 kg",
-                    testTag = "input_gpe_weight",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "SKIN",
+                        value = formData.skin,
+                        onValueChange = { onUpdateForm(formData.copy(skin = it)) },
+                        placeholder = "e.g. Dry, moist, pale",
+                        testTag = "input_gpe_skin",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "CONJUNCTIVA",
+                        value = formData.conjunctiva,
+                        onValueChange = { onUpdateForm(formData.copy(conjunctiva = it)) },
+                        placeholder = "e.g. Pink, pallor, icteric",
+                        testTag = "input_gpe_conjunctiva",
+                        isDark = isDark
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ClinicalTextField(
-                    label = "SKIN",
-                    value = formData.skin,
-                    onValueChange = { onUpdateForm(formData.copy(skin = it)) },
-                    placeholder = "e.g. Dry, moist, pale, eruptions",
-                    testTag = "input_gpe_skin",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "CONJUNCTIVA",
-                    value = formData.conjunctiva,
-                    onValueChange = { onUpdateForm(formData.copy(conjunctiva = it)) },
-                    placeholder = "e.g. Pink, pale (pallor), icteric",
-                    testTag = "input_gpe_conjunctiva",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "NAILS",
+                        value = formData.nails,
+                        onValueChange = { onUpdateForm(formData.copy(nails = it)) },
+                        placeholder = "e.g. Clubbing, brittle",
+                        testTag = "input_gpe_nails",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "TONGUE",
+                        value = formData.tongue,
+                        onValueChange = { onUpdateForm(formData.copy(tongue = it)) },
+                        placeholder = "e.g. White coated, mapped",
+                        testTag = "input_gpe_tongue",
+                        isDark = isDark
+                    )
+                }
+            )
+            IosHairlineDivider(isDark)
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ClinicalTextField(
-                    label = "NAILS",
-                    value = formData.nails,
-                    onValueChange = { onUpdateForm(formData.copy(nails = it)) },
-                    placeholder = "e.g. Clubbing, koilonychia, brittle",
-                    testTag = "input_gpe_nails",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "TONGUE",
-                    value = formData.tongue,
-                    onValueChange = { onUpdateForm(formData.copy(tongue = it)) },
-                    placeholder = "e.g. White coated, mapped, strawberry, dry red",
-                    testTag = "input_gpe_tongue",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                ClinicalTextField(
-                    label = "TEETH",
-                    value = formData.teeth,
-                    onValueChange = { onUpdateForm(formData.copy(teeth = it)) },
-                    placeholder = "e.g. Intact, caries, sordes, bleeding gums",
-                    testTag = "input_gpe_teeth",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-                ClinicalTextField(
-                    label = "LYMPH NODES",
-                    value = formData.lymphNodes,
-                    onValueChange = { onUpdateForm(formData.copy(lymphNodes = it)) },
-                    placeholder = "e.g. Non-palpable / Cervical enlarged",
-                    testTag = "input_gpe_lymph",
-                    isDark = isDark,
-                    modifier = Modifier.weight(1f)
-                )
-            }
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "TEETH",
+                        value = formData.teeth,
+                        onValueChange = { onUpdateForm(formData.copy(teeth = it)) },
+                        placeholder = "e.g. Intact, caries",
+                        testTag = "input_gpe_teeth",
+                        isDark = isDark
+                    )
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "LYMPH NODES",
+                        value = formData.lymphNodes,
+                        onValueChange = { onUpdateForm(formData.copy(lymphNodes = it)) },
+                        placeholder = "e.g. Non-palpable",
+                        testTag = "input_gpe_lymph",
+                        isDark = isDark,
+                        imeAction = ImeAction.Done
+                    )
+                }
+            )
         }
     }
 }
@@ -1053,17 +1099,10 @@ fun SystemicExamStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(
-                text = "Systemic examination",
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = if (isDark) TerracottaLight else TerracottaPrimary
-            )
-
-            ClinicalTextField(
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Systemic Examination", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTextCell(
                 label = "RESPIRATORY SYSTEM (R.S.)",
                 value = formData.respiratorySystem,
                 onValueChange = { onUpdateForm(formData.copy(respiratorySystem = it)) },
@@ -1072,8 +1111,8 @@ fun SystemicExamStep(
                 testTag = "input_sys_rs",
                 isDark = isDark
             )
-
-            ClinicalTextField(
+            IosHairlineDivider(isDark)
+            IosGroupedTextCell(
                 label = "CARDIO VASCULAR SYSTEM (C.V.S.)",
                 value = formData.cardiovascularSystem,
                 onValueChange = { onUpdateForm(formData.copy(cardiovascularSystem = it)) },
@@ -1082,8 +1121,8 @@ fun SystemicExamStep(
                 testTag = "input_sys_cvs",
                 isDark = isDark
             )
-
-            ClinicalTextField(
+            IosHairlineDivider(isDark)
+            IosGroupedTextCell(
                 label = "GASTRO INTESTINAL SYSTEM (G.I.S.)",
                 value = formData.gastrointestinalSystem,
                 onValueChange = { onUpdateForm(formData.copy(gastrointestinalSystem = it)) },
@@ -1092,8 +1131,8 @@ fun SystemicExamStep(
                 testTag = "input_sys_gis",
                 isDark = isDark
             )
-
-            ClinicalTextField(
+            IosHairlineDivider(isDark)
+            IosGroupedTextCell(
                 label = "CENTRAL NERVOUS SYSTEM (C.N.S.)",
                 value = formData.centralNervousSystem,
                 onValueChange = { onUpdateForm(formData.copy(centralNervousSystem = it)) },
@@ -1115,17 +1154,10 @@ fun InvestigationStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = "Clinical investigations & laboratory findings",
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = if (isDark) TerracottaLight else TerracottaPrimary
-            )
-
-            ClinicalTextField(
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Clinical Investigations & Laboratory Findings", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTextCell(
                 label = "BLOOD INVESTIGATIONS",
                 value = formData.investigationBlood,
                 onValueChange = { onUpdateForm(formData.copy(investigationBlood = it)) },
@@ -1134,8 +1166,8 @@ fun InvestigationStep(
                 testTag = "input_inv_blood",
                 isDark = isDark
             )
-
-            ClinicalTextField(
+            IosHairlineDivider(isDark)
+            IosGroupedTextCell(
                 label = "URINE INVESTIGATIONS",
                 value = formData.investigationUrine,
                 onValueChange = { onUpdateForm(formData.copy(investigationUrine = it)) },
@@ -1144,8 +1176,8 @@ fun InvestigationStep(
                 testTag = "input_inv_urine",
                 isDark = isDark
             )
-
-            ClinicalTextField(
+            IosHairlineDivider(isDark)
+            IosGroupedTextCell(
                 label = "RADIOLOGY (X-RAY / USG / CT / MRI)",
                 value = formData.investigationRadiology,
                 onValueChange = { onUpdateForm(formData.copy(investigationRadiology = it)) },
@@ -1154,8 +1186,8 @@ fun InvestigationStep(
                 testTag = "input_inv_radiology",
                 isDark = isDark
             )
-
-            ClinicalTextField(
+            IosHairlineDivider(isDark)
+            IosGroupedTextCell(
                 label = "OTHER INVESTIGATIONS (ECG, BIOPSY, ALLERGY TESTS)",
                 value = formData.investigationOther,
                 onValueChange = { onUpdateForm(formData.copy(investigationOther = it)) },
@@ -1177,14 +1209,16 @@ fun ProvisionalDiagnosisStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ClinicalTextField(
-                label = "PROVISIONAL CLINICAL DIAGNOSIS *",
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Provisional Diagnosis", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTextCell(
+                label = "PROVISIONAL CLINICAL DIAGNOSIS",
                 value = formData.provisionalDiagnosis,
                 onValueChange = { onUpdateForm(formData.copy(provisionalDiagnosis = it)) },
                 placeholder = "e.g. Acute Allergic Rhinitis / Acute Bronchitis / Enteric Fever...",
                 minLines = 4,
+                isRequired = true,
                 testTag = "input_provisional_diagnosis",
                 isDark = isDark
             )
@@ -1198,14 +1232,16 @@ fun FinalDiagnosisStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ClinicalTextField(
-                label = "FINAL CLINICAL DIAGNOSIS (WITH NOSOLOGICAL CODE) *",
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Final Diagnosis", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTextCell(
+                label = "FINAL CLINICAL DIAGNOSIS (WITH NOSOLOGICAL CODE)",
                 value = formData.finalDiagnosis,
                 onValueChange = { onUpdateForm(formData.copy(finalDiagnosis = it)) },
                 placeholder = "e.g. Chronic Bronchial Asthma / Rheumatoid Arthritis...",
                 minLines = 4,
+                isRequired = true,
                 testTag = "input_final_diagnosis",
                 isDark = isDark
             )
@@ -1222,22 +1258,25 @@ fun ObservationStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val subtextColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = "Record the clinician's own objective observations of the patient's demeanor, body language, facial micro-expressions, posture, speech tempo, tone, emotional expression, and manner of relating during the consultation (distinct from what the patient verbally reports).",
-                fontSize = 12.sp,
-                color = subtextColor
-            )
-
-            ClinicalTextField(
-                label = "CLINICIAN'S CLINICAL OBSERVATION *",
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Clinician Observation", isDark = isDark)
+        Text(
+            text = "Record objective observations of demeanor, body language, facial micro-expressions, posture, speech tempo, and emotional manner (distinct from patient's own words).",
+            fontSize = 12.sp,
+            lineHeight = 16.5.sp,
+            color = subtextColor,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTextCell(
+                label = "CLINICIAN'S CLINICAL OBSERVATION",
                 value = formData.clinicianObservation,
                 onValueChange = { onUpdateForm(formData.copy(clinicianObservation = it)) },
-                placeholder = "e.g. Patient sits on the very edge of the chair, biting nails nervously. Rapid anxious speech, avoids eye contact when discussing family. Extremely orderly clothing with neat pocket handkerchief...",
+                placeholder = "e.g. Patient sits on the edge of the chair, biting nails nervously. Rapid anxious speech, avoids eye contact when discussing family...",
                 minLines = 8,
+                isRequired = true,
                 testTag = "input_clinician_observation",
                 isDark = isDark
             )
@@ -1255,26 +1294,32 @@ fun MentalLifeSpanStep(
     isDark: Boolean,
     isAcute: Boolean
 ) {
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val subtextColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = if (isAcute) {
-                    "Patient's own account of their acute mental state, fears, anxieties, mood alterations, and psychological reactions during this illness."
-                } else {
-                    "Comprehensive account of patient's mental disposition, childhood environment, grief, mortification, life milestones, personality temperament, and interpersonal relationships."
-                },
-                fontSize = 12.sp,
-                color = subtextColor
-            )
-
-            ClinicalTextField(
-                label = if (isAcute) "ACUTE MENTAL STATE & PERSONALITY *" else "MENTAL & LIFE SPAN NARRATIVE *",
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(
+            title = if (isAcute) "Acute Mental State" else "Mental & Life Span",
+            isDark = isDark
+        )
+        Text(
+            text = if (isAcute) {
+                "Patient's own account of acute mental state, fears, anxieties, mood alterations, and psychological reactions during this illness."
+            } else {
+                "Comprehensive account of mental disposition, childhood environment, grief, mortification, life milestones, temperament, and relationships."
+            },
+            fontSize = 12.sp,
+            lineHeight = 16.5.sp,
+            color = subtextColor,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTextCell(
+                label = if (isAcute) "ACUTE MENTAL STATE & PERSONALITY" else "MENTAL & LIFE SPAN NARRATIVE",
                 value = formData.mentalLifeSpan,
                 onValueChange = { onUpdateForm(formData.copy(mentalLifeSpan = it)) },
                 placeholder = "Enter patient's subjective psychological state in their own words...",
                 minLines = 9,
+                isRequired = true,
                 testTag = "input_mental_life_span",
                 isDark = isDark
             )
@@ -1293,9 +1338,10 @@ fun MiasmaticEvaluationStep(
 ) {
     val miasms = listOf("Psoric", "Sycotic", "Syphilitic", "Tubercular", "Mixed")
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ClinicalDropdown(
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Miasmatic Evaluation", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedDropdownCell(
                 label = "PREDOMINANT MIASM *",
                 selectedValue = formData.predominantMiasm,
                 options = miasms,
@@ -1303,8 +1349,8 @@ fun MiasmaticEvaluationStep(
                 isDark = isDark,
                 testTag = "dropdown_predominant_miasm"
             )
-
-            ClinicalTextField(
+            IosHairlineDivider(isDark)
+            IosGroupedTextCell(
                 label = "MIASMATIC REASONING & CLINICAL ANALYSIS NOTES",
                 value = formData.miasmaticNotes,
                 onValueChange = { onUpdateForm(formData.copy(miasmaticNotes = it)) },

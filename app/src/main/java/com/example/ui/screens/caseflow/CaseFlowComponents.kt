@@ -5,15 +5,21 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -28,6 +34,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
@@ -38,8 +46,16 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.input.ImeAction
@@ -47,6 +63,7 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -57,6 +74,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.TabRowDefaults
@@ -258,6 +277,452 @@ fun ClinicalDropdown(
                 }
             }
         }
+    }
+}
+
+// =================================================================================================
+// iPhone-Inspired Classic Inset Grouped Form Components (Hairline Grid + Soft Focus Tint)
+// =================================================================================================
+
+fun iosGroupedSurfaceColor(isDark: Boolean): Color =
+    if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
+
+fun iosGroupedBorderColor(isDark: Boolean): Color =
+    if (isDark) Color(0xFF34353A) else Color(0xFFE3DCD1)
+
+fun iosHairlineColor(isDark: Boolean): Color =
+    if (isDark) Color(0x1AFFFFFF) else Color(0x17221A14)
+
+@Composable
+fun IosSectionHeader(
+    title: String,
+    isDark: Boolean,
+    trailingText: String? = null,
+    trailingColor: Color? = null,
+    modifier: Modifier = Modifier
+) {
+    val labelColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 6.dp, vertical = 2.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            text = title.uppercase(),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 0.45.sp,
+            color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        if (!trailingText.isNullOrBlank()) {
+            Text(
+                text = trailingText,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = trailingColor ?: labelColor,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+fun IosGroupedBox(
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .border(0.8.dp, iosGroupedBorderColor(isDark), RoundedCornerShape(14.dp)),
+        color = iosGroupedSurfaceColor(isDark),
+        shape = RoundedCornerShape(14.dp),
+        shadowElevation = 0.dp
+    ) {
+        Column(modifier = Modifier.fillMaxWidth(), content = content)
+    }
+}
+
+@Composable
+fun IosHairlineDivider(isDark: Boolean, modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(0.6.dp)
+            .background(iosHairlineColor(isDark))
+    )
+}
+
+@Composable
+fun IosGroupedTwoColRow(
+    isDark: Boolean,
+    leftContent: @Composable () -> Unit,
+    rightContent: @Composable () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(IntrinsicSize.Min)
+    ) {
+        Box(modifier = Modifier.weight(1f)) { leftContent() }
+        Box(
+            modifier = Modifier
+                .width(0.6.dp)
+                .fillMaxHeight()
+                .background(iosHairlineColor(isDark))
+        )
+        Box(modifier = Modifier.weight(1f)) { rightContent() }
+    }
+}
+
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@Composable
+fun IosGroupedTextCell(
+    label: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    placeholder: String,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    testTag: String = "",
+    minLines: Int = 1,
+    isRequired: Boolean = false,
+    imeAction: ImeAction = if (minLines > 1) ImeAction.Default else ImeAction.Next,
+    trailingIcon: (@Composable () -> Unit)? = null
+) {
+    val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
+    val labelColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+    val accent = if (isDark) TerracottaLight else TerracottaPrimary
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    val bringIntoViewRequester = remember { BringIntoViewRequester() }
+    val scope = rememberCoroutineScope()
+    var isFocused by remember { mutableStateOf(false) }
+
+    val focusTint = if (isFocused) accent.copy(alpha = 0.045f) else Color.Transparent
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = if (minLines > 1) 74.dp else 56.dp)
+            .background(focusTint)
+            .bringIntoViewRequester(bringIntoViewRequester)
+            .clickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                focusRequester.requestFocus()
+            }
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 13.dp, vertical = 9.dp)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text(
+                    text = label.toClinicalTitle(),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = if (isFocused) accent else labelColor,
+                    fontFamily = InterFontFamily,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                if (isRequired && value.isBlank()) {
+                    Text(
+                        text = "Required",
+                        fontSize = 9.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accent
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(3.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Box(modifier = Modifier.weight(1f)) {
+                    if (value.isEmpty()) {
+                        Text(
+                            text = placeholder,
+                            fontSize = 13.sp,
+                            color = labelColor.copy(alpha = 0.52f),
+                            maxLines = if (minLines == 1) 1 else minLines,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    BasicTextField(
+                        value = value,
+                        onValueChange = onValueChange,
+                        singleLine = minLines == 1,
+                        minLines = minLines,
+                        textStyle = TextStyle(
+                            color = textColor,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            lineHeight = 18.5.sp,
+                            fontFamily = InterFontFamily
+                        ),
+                        cursorBrush = SolidColor(accent),
+                        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+                        keyboardActions = KeyboardActions(
+                            onNext = { focusManager.moveFocus(FocusDirection.Next) },
+                            onDone = { focusManager.clearFocus() }
+                        ),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .focusRequester(focusRequester)
+                            .onFocusChanged { f ->
+                                isFocused = f.isFocused
+                                if (f.isFocused) {
+                                    scope.launch { bringIntoViewRequester.bringIntoView() }
+                                }
+                            }
+                            .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
+                    )
+                }
+                if (trailingIcon != null) {
+                    trailingIcon()
+                }
+            }
+        }
+        if (isFocused) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .height(1.5.dp)
+                    .background(accent.copy(alpha = 0.75f))
+            )
+        }
+    }
+}
+
+@Composable
+fun IosGroupedDropdownCell(
+    label: String,
+    selectedValue: String,
+    options: List<String>,
+    onSelect: (String) -> Unit,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    testTag: String = ""
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
+    val labelColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 56.dp)
+            .clickable { expanded = true }
+            .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 13.dp, vertical = 9.dp)
+        ) {
+            Text(
+                text = label.toClinicalTitle(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = labelColor,
+                fontFamily = InterFontFamily,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Spacer(modifier = Modifier.height(3.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = selectedValue.ifBlank { "Select" },
+                    fontSize = 13.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = if (selectedValue.isBlank()) labelColor.copy(alpha = 0.55f) else textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Icon(
+                    imageVector = Icons.Default.KeyboardArrowDown,
+                    contentDescription = null,
+                    tint = labelColor,
+                    modifier = Modifier.size(16.dp)
+                )
+            }
+        }
+        DropdownMenu(
+            expanded = expanded,
+            onDismissRequest = { expanded = false }
+        ) {
+            options.forEach { option ->
+                DropdownMenuItem(
+                    text = { Text(option, fontSize = 13.sp) },
+                    onClick = {
+                        onSelect(option)
+                        expanded = false
+                    }
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun IosGroupedChipsCell(
+    label: String,
+    options: List<String>,
+    selectedValue: String,
+    onSelect: (String) -> Unit,
+    isDark: Boolean,
+    accentColor: Color = if (isDark) TerracottaLight else TerracottaPrimary,
+    modifier: Modifier = Modifier
+) {
+    val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
+    val labelColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+    val inactiveBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
+    val border = iosGroupedBorderColor(isDark)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 13.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
+    ) {
+        Text(
+            text = label.toClinicalTitle(),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = labelColor,
+            fontFamily = InterFontFamily
+        )
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(7.dp),
+            verticalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            options.forEach { opt ->
+                val selected = selectedValue.equals(opt, ignoreCase = true)
+                Surface(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .border(0.8.dp, if (selected) accentColor else border, RoundedCornerShape(8.dp))
+                        .clickable { onSelect(opt) },
+                    color = if (selected) accentColor else inactiveBg,
+                    shape = RoundedCornerShape(8.dp)
+                ) {
+                    Text(
+                        text = opt,
+                        fontSize = 12.sp,
+                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                        color = if (selected) Color.White else textColor,
+                        maxLines = 1,
+                        softWrap = false,
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun IosGroupedToggleRow(
+    title: String,
+    subtitle: String? = null,
+    checked: Boolean,
+    onCheckedChange: (Boolean) -> Unit,
+    isDark: Boolean,
+    accentColor: Color = if (isDark) TerracottaLight else TerracottaPrimary,
+    switchTestTag: String = ""
+) {
+    val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
+    val labelColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 54.dp)
+            .clickable { onCheckedChange(!checked) }
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        horizontalArrangement = Arrangement.SpaceBetween,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+            Text(
+                text = title,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = textColor,
+                fontFamily = InterFontFamily
+            )
+            if (!subtitle.isNullOrBlank()) {
+                Text(
+                    text = subtitle,
+                    fontSize = 11.sp,
+                    color = labelColor
+                )
+            }
+        }
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(checkedTrackColor = accentColor),
+            modifier = if (switchTestTag.isNotBlank()) Modifier.testTag(switchTestTag) else Modifier
+        )
+    }
+}
+
+@Composable
+fun IosActionFooterRow(
+    label: String,
+    isDark: Boolean,
+    accentColor: Color = if (isDark) TerracottaLight else TerracottaPrimary,
+    testTag: String = "",
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .defaultMinSize(minHeight = 48.dp)
+            .clickable(onClick = onClick)
+            .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = Icons.Default.Add,
+            contentDescription = null,
+            tint = accentColor,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            fontWeight = FontWeight.SemiBold,
+            color = accentColor,
+            fontFamily = InterFontFamily
+        )
     }
 }
 

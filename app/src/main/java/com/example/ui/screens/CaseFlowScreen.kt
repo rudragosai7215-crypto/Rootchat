@@ -22,6 +22,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -83,6 +84,7 @@ import com.example.ui.screens.caseflow.GeneralPhysicalExamStep
 import com.example.ui.screens.caseflow.InvestigationStep
 import com.example.ui.screens.caseflow.ManagementStep
 import com.example.ui.screens.caseflow.MenstrualHistoryStep
+import com.example.ui.screens.caseflow.QuickCaseFullScreenDialog
 import com.example.ui.screens.caseflow.MentalLifeSpanStep
 import com.example.ui.screens.caseflow.MiasmaticEvaluationStep
 import com.example.ui.screens.caseflow.ObservationStep
@@ -137,6 +139,9 @@ fun CaseFlowScreen(
     var caseData by remember(initialCase.id) { mutableStateOf(initialCase) }
     var formData by remember(initialCase.id) { mutableStateOf(ClinicalFormData.fromCaseEntity(initialCase)) }
     var showStepListDialog by remember { mutableStateOf(false) }
+    var showQuickCaseModal by remember { mutableStateOf(false) }
+    var filledStepsFromQuickCase by remember(initialCase.id) { mutableStateOf<Set<String>>(emptySet()) }
+    var missingGapsFromQuickCase by remember(initialCase.id) { mutableStateOf<List<String>>(emptyList()) }
     val scrollState = rememberScrollState()
 
     LaunchedEffect(currentStep) {
@@ -240,7 +245,8 @@ fun CaseFlowScreen(
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val barBg = if (isDark) Color(0xFF15161A) else Color(0xFFFFFFFF)
+    val barBg = if (isDark) Color(0xFF1C1C1E) else Color(0xFFFFFFFF)
+    val canvasBg = if (isDark) Color(0xFF0A0B0D) else Color(0xFFF2EFE9)
     val dividerColor = if (isDark) EditorialDividerDark else EditorialDividerLight
 
     // Helper to persist current form state and rubrics state into caseData
@@ -294,6 +300,7 @@ fun CaseFlowScreen(
         Column(
             modifier = modifier
                 .fillMaxSize()
+                .background(canvasBg)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
             // Editorial Top Header Bar
@@ -413,12 +420,13 @@ fun CaseFlowScreen(
                 trackColor = dividerColor
             )
 
-            // Step Content Area (Scrollable)
+            // Step Content Area (Scrollable + Keyboard-safe)
             Column(
                 modifier = Modifier
                     .weight(1f)
+                    .imePadding()
                     .verticalScroll(scrollState)
-                    .padding(horizontal = 20.dp, vertical = 16.dp)
+                    .padding(horizontal = 16.dp, vertical = 14.dp)
             ) {
                 // Step Title & Indicator
                 Row(
@@ -474,6 +482,10 @@ fun CaseFlowScreen(
                         rubricCount = rubricCount,
                         remedyCount = remedyCount,
                         onNavigateNext = { if (currentStep < totalSteps - 1) currentStep++ },
+                        onOpenQuickCase = { showQuickCaseModal = true },
+                        onOpenStepsPicker = { showStepListDialog = true },
+                        filledStepCount = filledStepsFromQuickCase.size,
+                        missingClinicalGaps = missingGapsFromQuickCase,
                         isDark = isDark
                     )
                 } else {
@@ -494,6 +506,10 @@ fun CaseFlowScreen(
                         rubricCount = rubricCount,
                         remedyCount = remedyCount,
                         onNavigateNext = { if (currentStep < totalSteps - 1) currentStep++ },
+                        onOpenQuickCase = { showQuickCaseModal = true },
+                        onOpenStepsPicker = { showStepListDialog = true },
+                        filledStepCount = filledStepsFromQuickCase.size,
+                        missingClinicalGaps = missingGapsFromQuickCase,
                         isDark = isDark
                     )
                 }
@@ -635,6 +651,7 @@ fun CaseFlowScreen(
                                         .padding(horizontal = 12.dp, vertical = 9.dp),
                                     color = Color.Transparent
                                 ) {
+                                    val stepPopulated = title in filledStepsFromQuickCase || (title == "Homeopathic Repertorization" && selectedRubrics.isNotEmpty())
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -652,6 +669,20 @@ fun CaseFlowScreen(
                                             color = if (isCurrent) accentColor else textColor,
                                             modifier = Modifier.weight(1f)
                                         )
+                                        if (stepPopulated) {
+                                            Surface(
+                                                color = (if (isDark) SageGreenLight else SageGreenPrimary).copy(alpha = 0.14f),
+                                                shape = RoundedCornerShape(6.dp)
+                                            ) {
+                                                Text(
+                                                    text = if (title == "Homeopathic Repertorization" && selectedRubrics.isNotEmpty()) "${selectedRubrics.size} rubrics" else "Filled",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = if (isDark) SageGreenLight else SageGreenPrimary,
+                                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                                )
+                                            }
+                                        }
                                         if (isCurrent) {
                                             Icon(
                                                 imageVector = Icons.Default.Check,
@@ -669,6 +700,33 @@ fun CaseFlowScreen(
                         TextButton(onClick = { showStepListDialog = false }) {
                             Text("Done", color = accentColor, fontWeight = FontWeight.SemiBold)
                         }
+                    }
+                )
+            }
+
+            if (showQuickCaseModal) {
+                QuickCaseFullScreenDialog(
+                    isAcute = isAcute,
+                    existingForm = formData,
+                    isDark = isDark,
+                    onDismiss = { showQuickCaseModal = false },
+                    onApplyParsed = { parsed ->
+                        formData = parsed.updatedForm
+                        currentStep = 0
+                        val updated = parsed.updatedForm.toCaseEntity(caseData).copy(
+                            currentStep = 0,
+                            selectedRubricsJson = RepertoryRepository.serializeSelectedRubrics(selectedRubrics)
+                        )
+                        caseData = updated
+                        onSaveCase(updated)
+                        filledStepsFromQuickCase = parsed.filledStepTitles
+                        missingGapsFromQuickCase = parsed.missingClinicalGaps
+                        showQuickCaseModal = false
+                        Toast.makeText(
+                            context,
+                            "Filled ${parsed.filledStepTitles.size} Proforma steps — review from Step 1",
+                            Toast.LENGTH_SHORT
+                        ).show()
                     }
                 )
             }
@@ -714,10 +772,22 @@ private fun RenderAcuteStep(
     rubricCount: Int,
     remedyCount: Int,
     onNavigateNext: () -> Unit,
+    onOpenQuickCase: () -> Unit = {},
+    onOpenStepsPicker: () -> Unit = {},
+    filledStepCount: Int = 0,
+    missingClinicalGaps: List<String> = emptyList(),
     isDark: Boolean
 ) {
     when (step) {
-        0 -> CaseIdentificationStep(formData, onUpdateForm, isDark)
+        0 -> CaseIdentificationStep(
+            formData = formData,
+            onUpdateForm = onUpdateForm,
+            isDark = isDark,
+            onOpenQuickCase = onOpenQuickCase,
+            onOpenStepsPicker = onOpenStepsPicker,
+            filledStepCount = filledStepCount,
+            missingClinicalGaps = missingClinicalGaps
+        )
         1 -> AcuteLsmcStep(formData, onUpdateForm, isDark)
         2 -> AssociatedComplaintsStep(formData, onUpdateForm, isDark)
         3 -> PersonalHistoryStep(formData, onUpdateForm, isDark)
@@ -762,10 +832,22 @@ private fun RenderChronicStep(
     rubricCount: Int,
     remedyCount: Int,
     onNavigateNext: () -> Unit,
+    onOpenQuickCase: () -> Unit = {},
+    onOpenStepsPicker: () -> Unit = {},
+    filledStepCount: Int = 0,
+    missingClinicalGaps: List<String> = emptyList(),
     isDark: Boolean
 ) {
     when (step) {
-        0 -> CaseIdentificationStep(formData, onUpdateForm, isDark)
+        0 -> CaseIdentificationStep(
+            formData = formData,
+            onUpdateForm = onUpdateForm,
+            isDark = isDark,
+            onOpenQuickCase = onOpenQuickCase,
+            onOpenStepsPicker = onOpenStepsPicker,
+            filledStepCount = filledStepCount,
+            missingClinicalGaps = missingClinicalGaps
+        )
         1 -> ChronicChiefComplaintStep(formData, onUpdateForm, isDark)
         2 -> ChronicOdpStep(formData, onUpdateForm, isDark)
         3 -> ChronicHpcStep(formData, onUpdateForm, isDark)

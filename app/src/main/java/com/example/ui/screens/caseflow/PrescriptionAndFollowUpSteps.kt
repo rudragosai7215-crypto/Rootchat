@@ -86,6 +86,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -223,22 +224,23 @@ fun PrescriptionStep(
             }
         }
 
-        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                Text(
-                    text = if (isAcute) "Selection of acute similimum" else "Selection of constitutional similimum",
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.5.sp,
-                    color = accentTerracotta
-                )
-
-                // Top-3 quick-select chips
-                if (top3.isNotEmpty()) {
+        IosSectionHeader(
+            title = if (isAcute) "Acute Similimum Prescription" else "Constitutional Similimum Prescription",
+            isDark = isDark
+        )
+        IosGroupedBox(isDark = isDark) {
+            // Top-3 quick-select chips
+            if (top3.isNotEmpty()) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 13.dp, vertical = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
                     Text(
                         text = "Top repertorized candidates (tap to select)",
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.Medium,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
                         color = subtextColor,
                         fontFamily = InterFontFamily
                     )
@@ -266,7 +268,7 @@ fun PrescriptionStep(
                                 shape = RoundedCornerShape(10.dp)
                             ) {
                                 Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(6.dp)
                                 ) {
@@ -286,129 +288,99 @@ fun PrescriptionStep(
                         }
                     }
                 }
+                IosHairlineDivider(isDark)
+            }
 
-                ClinicalTextField(
-                    label = "Prescribed remedy (Abbreviation) *",
-                    value = formData.prescribedRemedy,
-                    onValueChange = { onUpdateForm(formData.copy(prescribedRemedy = it)) },
-                    placeholder = "e.g. Acon, Bell, Ars, Puls, Nux-v",
-                    testTag = "input_prescribed_remedy",
-                    isDark = isDark
-                )
+            IosGroupedTextCell(
+                label = "PRESCRIBED REMEDY (ABBREVIATION)",
+                value = formData.prescribedRemedy,
+                onValueChange = { onUpdateForm(formData.copy(prescribedRemedy = it)) },
+                placeholder = "e.g. Acon, Bell, Ars, Puls, Nux-v",
+                isRequired = true,
+                testTag = "input_prescribed_remedy",
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
 
-                ClinicalTextField(
-                    label = "Remedy full scientific name",
-                    value = formData.prescribedRemedyFullName,
-                    onValueChange = { onUpdateForm(formData.copy(prescribedRemedyFullName = it)) },
-                    placeholder = "e.g. Aconitum Napellus",
-                    testTag = "input_prescribed_remedy_fullname",
-                    isDark = isDark
-                )
+            IosGroupedTextCell(
+                label = "REMEDY FULL SCIENTIFIC NAME",
+                value = formData.prescribedRemedyFullName,
+                onValueChange = { onUpdateForm(formData.copy(prescribedRemedyFullName = it)) },
+                placeholder = "e.g. Aconitum Napellus",
+                testTag = "input_prescribed_remedy_fullname",
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
 
-                // Potency Quick Chips
-                Text(
-                    text = "Potency quick select",
-                    fontSize = 11.5.sp,
-                    fontWeight = FontWeight.Medium,
-                    color = subtextColor,
-                    fontFamily = InterFontFamily
-                )
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    potencies.forEach { p ->
-                        val isPotencySelected = formData.potency.equals(p, ignoreCase = true)
-                        Box(
-                            modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
-                                .background(if (isPotencySelected) accentTerracotta else pillBg)
-                                .clickable { onUpdateForm(formData.copy(potency = p)) }
-                                .padding(horizontal = 10.dp, vertical = 6.dp)
-                        ) {
-                            Text(
-                                text = p,
-                                fontSize = 11.5.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isPotencySelected) Color.White else textColor
-                            )
-                        }
-                    }
-                }
+            IosGroupedChipsCell(
+                label = "POTENCY QUICK SELECT",
+                options = potencies,
+                selectedValue = formData.potency,
+                onSelect = { onUpdateForm(formData.copy(potency = it)) },
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
 
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ClinicalTextField(
-                        label = "Potency",
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "POTENCY",
                         value = formData.potency,
                         onValueChange = { onUpdateForm(formData.copy(potency = it)) },
                         placeholder = "e.g. 200C / 1M / LM 1",
                         testTag = "input_potency",
-                        isDark = isDark,
-                        modifier = Modifier.weight(1f)
+                        isDark = isDark
                     )
-                    ClinicalTextField(
-                        label = "Dose",
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "DOSE",
                         value = formData.dose,
                         onValueChange = { onUpdateForm(formData.copy(dose = it)) },
-                        placeholder = "e.g. 4 pills / 2 drops in water",
+                        placeholder = "e.g. 4 pills / 2 drops",
                         testTag = "input_dose",
-                        isDark = isDark,
-                        modifier = Modifier.weight(1f)
+                        isDark = isDark
                     )
                 }
+            )
+            IosHairlineDivider(isDark)
 
-                ClinicalTextField(
-                    label = "Repetition",
-                    value = formData.repetition,
-                    onValueChange = { onUpdateForm(formData.copy(repetition = it)) },
-                    placeholder = "e.g. Stat single dose / Every 4 hours / Weekly once",
-                    testTag = "input_repetition",
-                    isDark = isDark
-                )
+            IosGroupedTextCell(
+                label = "REPETITION",
+                value = formData.repetition,
+                onValueChange = { onUpdateForm(formData.copy(repetition = it)) },
+                placeholder = "e.g. Stat single dose / Every 4 hours / Weekly once",
+                testTag = "input_repetition",
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
 
-                ClinicalTextField(
-                    label = "Clinical instructions & dietary regimen",
-                    value = formData.instructions,
-                    onValueChange = { onUpdateForm(formData.copy(instructions = it)) },
-                    placeholder = "Avoid strong coffee, camphor, raw onion; clean mouth before dose; report any aggravation.",
-                    minLines = 3,
-                    testTag = "input_instructions",
-                    isDark = isDark
-                )
-            }
+            IosGroupedTextCell(
+                label = "CLINICAL INSTRUCTIONS & DIETARY REGIMEN",
+                value = formData.instructions,
+                onValueChange = { onUpdateForm(formData.copy(instructions = it)) },
+                placeholder = "Avoid strong coffee, camphor, raw onion; clean mouth before dose; report any aggravation.",
+                minLines = 3,
+                testTag = "input_instructions",
+                isDark = isDark,
+                imeAction = ImeAction.Done
+            )
         }
 
         // Clinical Remedy Relationships Card (Complementary, Follows Well, Antidotes, Inimical)
         val activeRels = relSet
         if (activeRels != null && !activeRels.isEmpty) {
-            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+            IosSectionHeader(
+                title = "Remedy Relationships (${activeRels.remedyAbbreviation})",
+                trailingText = if (materiaMedicaRepository != null) "Tap to read MM" else null,
+                isDark = isDark
+            )
+            IosGroupedBox(isDark = isDark) {
                 Column(
-                    modifier = Modifier.padding(16.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = "Remedy relationships (${activeRels.remedyAbbreviation})",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.5.sp,
-                            color = accentTerracotta,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (materiaMedicaRepository != null) {
-                            Text(
-                                text = "Tap to read MM",
-                                fontSize = 11.sp,
-                                color = subtextColor
-                            )
-                        }
-                    }
-
                     val durInfo = activeRels.durationInfo
                     if (durInfo != null) {
                         Surface(
@@ -500,14 +472,16 @@ fun ManagementStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            ClinicalTextField(
-                label = "Management (Advices, diet & auxiliary measures) *",
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        IosSectionHeader(title = "Management & Advices", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTextCell(
+                label = "MANAGEMENT (ADVICES, DIET & AUXILIARY MEASURES)",
                 value = formData.managementAdvices,
                 onValueChange = { onUpdateForm(formData.copy(managementAdvices = it)) },
                 placeholder = "Dietary guidelines, posture, rest, hydration, avoidance of allergens/cold drafts, exercise regimen, and auxiliary supportive care...",
                 minLines = 7,
+                isRequired = true,
                 testTag = "input_management_advices",
                 isDark = isDark
             )
@@ -565,29 +539,23 @@ fun FollowUpStep(
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // 1. Add Follow-Up Visit + Kent's 12 Observations Card
-        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text(
-                        text = "Follow-up visit & Kent's 12 observations",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        color = accentTerracotta,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Text(
-                        text = "${formData.followUpVisits.size} visit(s)",
-                        fontSize = 11.5.sp,
-                        color = subtextColor
-                    )
-                }
-
-                // Quick date chips
+        IosSectionHeader(
+            title = "Follow-Up Visit & Kent's 12 Observations",
+            trailingText = "${formData.followUpVisits.size} visit(s)",
+            isDark = isDark
+        )
+        IosGroupedBox(isDark = isDark) {
+            Column(
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Quick visit date",
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = subtextColor,
+                    fontFamily = InterFontFamily
+                )
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
@@ -614,25 +582,34 @@ fun FollowUpStep(
                         }
                     }
                 }
+            }
+            IosHairlineDivider(isDark)
 
-                ClinicalTextField(
-                    label = "Visit date",
-                    value = draftVisitDate,
-                    onValueChange = { draftVisitDate = it },
-                    placeholder = "e.g. 12 Dec 2026",
-                    testTag = "input_followup_visit_date",
-                    isDark = isDark
-                )
+            IosGroupedTextCell(
+                label = "VISIT DATE",
+                value = draftVisitDate,
+                onValueChange = { draftVisitDate = it },
+                placeholder = "e.g. 12 Dec 2026",
+                testTag = "input_followup_visit_date",
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
 
-                ClinicalTextField(
-                    label = "Symptom reaction since last prescription",
-                    value = draftVisitSymptoms,
-                    onValueChange = { draftVisitSymptoms = it },
-                    placeholder = "e.g. Joint pain worsened briefly on day 1, now 70% better and sleeping deeply.",
-                    minLines = 2,
-                    testTag = "input_followup_visit_symptoms",
-                    isDark = isDark
-                )
+            IosGroupedTextCell(
+                label = "SYMPTOM REACTION SINCE LAST PRESCRIPTION",
+                value = draftVisitSymptoms,
+                onValueChange = { draftVisitSymptoms = it },
+                placeholder = "e.g. Joint pain worsened briefly on day 1, now 70% better and sleeping deeply.",
+                minLines = 2,
+                testTag = "input_followup_visit_symptoms",
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
+
+            Column(
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
 
                 // Kent's 12 Observations Picker Toggle
                 Surface(
@@ -764,28 +741,38 @@ fun FollowUpStep(
                         }
                     }
                 }
+            }
+            IosHairlineDivider(isDark)
 
-                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    ClinicalTextField(
-                        label = "Second Rx / Action",
+            IosGroupedTwoColRow(
+                isDark = isDark,
+                leftContent = {
+                    IosGroupedTextCell(
+                        label = "SECOND RX / ACTION",
                         value = draftAction,
                         onValueChange = { draftAction = it },
                         placeholder = "Sac Lac / Repeat / Remedy",
                         testTag = "input_followup_visit_action",
-                        isDark = isDark,
-                        modifier = Modifier.weight(1.3f)
+                        isDark = isDark
                     )
-                    ClinicalTextField(
-                        label = "Remedy (if changed)",
+                },
+                rightContent = {
+                    IosGroupedTextCell(
+                        label = "REMEDY (IF CHANGED)",
                         value = draftRemedy,
                         onValueChange = { draftRemedy = it },
                         placeholder = "e.g. Calc / Sac Lac",
                         testTag = "input_followup_visit_remedy",
                         isDark = isDark,
-                        modifier = Modifier.weight(1f)
+                        imeAction = ImeAction.Done
                     )
                 }
+            )
 
+            Column(
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
                 if (draftInimicalAlert != null) {
                     val warnColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
                     Surface(
@@ -857,16 +844,14 @@ fun FollowUpStep(
 
         // 2. Chronological Visit Timeline
         if (formData.followUpVisits.isNotEmpty()) {
-            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        text = "Follow-up visit timeline",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.5.sp,
-                        color = accentSage
-                    )
-
+            IosSectionHeader(
+                title = "Follow-Up Visit Timeline",
+                trailingText = "${formData.followUpVisits.size} recorded",
+                trailingColor = accentSage,
+                isDark = isDark
+            )
+            IosGroupedBox(isDark = isDark) {
+                Column(modifier = Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     formData.followUpVisits.forEachIndexed { idx, visit ->
                         val obs = KentObservationsCatalog.getById(visit.kentObservationId)
                         Surface(
@@ -927,55 +912,49 @@ fun FollowUpStep(
         }
 
         // 3. Summary Notes Card (Preserves compatibility with direct proforma notes)
-        GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-            Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(
-                    text = "Overall follow-up summary",
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 12.5.sp,
-                    color = subtextColor
-                )
+        IosSectionHeader(title = "Overall Follow-Up Summary", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTextCell(
+                label = "SCHEDULED FOLLOW-UP DATE",
+                value = formData.followUpDate,
+                onValueChange = { onUpdateForm(formData.copy(followUpDate = it)) },
+                placeholder = "e.g. In 7 days / In 14 days / In 1 month",
+                testTag = "input_follow_up_date",
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
 
-                ClinicalTextField(
-                    label = "Scheduled follow-up date",
-                    value = formData.followUpDate,
-                    onValueChange = { onUpdateForm(formData.copy(followUpDate = it)) },
-                    placeholder = "e.g. In 7 days / In 14 days / In 1 month",
-                    testTag = "input_follow_up_date",
-                    isDark = isDark
-                )
+            IosGroupedTextCell(
+                label = "CURRENT SYMPTOMS AT FOLLOW-UP",
+                value = formData.followUpCurrentSymptoms,
+                onValueChange = { onUpdateForm(formData.copy(followUpCurrentSymptoms = it)) },
+                placeholder = "Record status of presenting symptoms, new complaints, or sensations...",
+                minLines = 3,
+                testTag = "input_follow_up_symptoms",
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
 
-                ClinicalTextField(
-                    label = "Current symptoms at follow-up",
-                    value = formData.followUpCurrentSymptoms,
-                    onValueChange = { onUpdateForm(formData.copy(followUpCurrentSymptoms = it)) },
-                    placeholder = "Record status of presenting symptoms, new complaints, or sensations...",
-                    minLines = 3,
-                    testTag = "input_follow_up_symptoms",
-                    isDark = isDark
-                )
+            IosGroupedTextCell(
+                label = "IMPROVEMENT STATUS (HERING'S LAW)",
+                value = formData.followUpImprovementStatus,
+                onValueChange = { onUpdateForm(formData.copy(followUpImprovementStatus = it)) },
+                placeholder = "General well-being, energy, sleep, direction of cure (above downward, within outward).",
+                minLines = 2,
+                testTag = "input_follow_up_status",
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
 
-                ClinicalTextField(
-                    label = "Improvement status (Hering's law)",
-                    value = formData.followUpImprovementStatus,
-                    onValueChange = { onUpdateForm(formData.copy(followUpImprovementStatus = it)) },
-                    placeholder = "General well-being, energy, sleep, direction of cure (above downward, within outward).",
-                    minLines = 2,
-                    testTag = "input_follow_up_status",
-                    isDark = isDark
-                )
-
-                ClinicalTextField(
-                    label = "Next prescription (Placebo / Repeat / Complementary)",
-                    value = formData.followUpNextPrescription,
-                    onValueChange = { onUpdateForm(formData.copy(followUpNextPrescription = it)) },
-                    placeholder = "e.g. Sac Lac / Wait and watch; or repeat potency when improvement ceases.",
-                    minLines = 2,
-                    testTag = "input_follow_up_next_rx",
-                    isDark = isDark
-                )
-            }
+            IosGroupedTextCell(
+                label = "NEXT PRESCRIPTION (PLACEBO / REPEAT / COMPLEMENTARY)",
+                value = formData.followUpNextPrescription,
+                onValueChange = { onUpdateForm(formData.copy(followUpNextPrescription = it)) },
+                placeholder = "e.g. Sac Lac / Wait and watch; or repeat potency when improvement ceases.",
+                minLines = 2,
+                testTag = "input_follow_up_next_rx",
+                isDark = isDark
+            )
         }
     }
 }
