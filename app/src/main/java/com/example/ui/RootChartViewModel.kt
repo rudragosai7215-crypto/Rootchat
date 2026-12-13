@@ -366,6 +366,7 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
             patientName = cleanName,
             patientAge = patientAge.trim(),
             chiefComplaint = cleanNote,
+            caseDate = KentObservationsCatalog.todayDateFormatted(),
             selectedRubricsJson = RepertoryRepository.serializeSelectedRubrics(_quickRepRubrics.value),
             prescribedRemedy = prescribedRemedy.trim()
         )
@@ -403,6 +404,7 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
             workspaceId = wsId,
             caseType = caseType.uppercase(),
             clinicianName = clinicianName,
+            caseDate = KentObservationsCatalog.todayDateFormatted(),
             dateCreated = System.currentTimeMillis(),
             dateModified = System.currentTimeMillis()
         )

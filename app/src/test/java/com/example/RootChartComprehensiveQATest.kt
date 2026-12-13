@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.data.*
 import com.example.ui.screens.caseflow.ClassicalRepertoryCatalog
+import com.example.ui.screens.materiamedica.MateriaMedicaHighlightUtils
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.*
@@ -1114,6 +1115,89 @@ class RootChartComprehensiveQATest {
         assertTrue("Kent AI must match desire for ice cream", kentIceCream.candidates.isNotEmpty())
         assertTrue("Kent desire must only come from STOMACH",
             kentIceCream.candidates.all { it.rubric.chapter.equals("STOMACH", ignoreCase = true) }
+        )
+    }
+
+    @Test
+    fun testClinicalFixes_SearchHighlightRelationsDateAndAiPrecision() = runBlocking {
+        // 1. Auto today's date in dd/MM/yyyy format
+        val formDefault = ClinicalFormData()
+        assertTrue(
+            "New ClinicalFormData date must default to dd/MM/yyyy (got '${formDefault.date}')",
+            Regex("""\d{2}/\d{2}/\d{4}""").matches(formDefault.date)
+        )
+        assertEquals(12, KentObservationsCatalog.observations.size)
+
+        // 2. Materia Medica reverse symptom search prioritizes exact phrase & ignores stop-words like "of"
+        val mmRepo = MateriaMedicaRepository(db.materiaMedicaDao(), remedyDao)
+        val fearResults = mmRepo.searchSymptomText("fear of death", MateriaMedicaRepository.BOOK_ALL)
+        assertTrue("MM symptom search must return results for 'fear of death'", fearResults.isNotEmpty())
+        assertTrue(
+            "Top MM result must contain 'fear of death' exact/meaning match",
+            fearResults.first().symptomText.contains("fear of death", ignoreCase = true) ||
+                fearResults.first().symptomText.contains("fear of dying", ignoreCase = true) ||
+                fearResults.first().symptomText.contains("dread of death", ignoreCase = true)
+        )
+
+        // 3. Highlighting: exact + synonym meaning match WITHOUT highlighting "of" or random single "fear"
+        val terms = MateriaMedicaHighlightUtils.extractCaseTerms(
+            selectedRubrics = listOf(
+                SelectedRubric(id = 1L, chapter = "MIND", rubricText = "fear, death, of", remedies = emptyMap())
+            )
+        )
+        val sampleText = "Profuse sweat with fear of dark and dogs; later dread of death and fear of death."
+        val hl = MateriaMedicaHighlightUtils.highlightMatches(
+            text = sampleText,
+            terms = terms,
+            isDark = false
+        )
+        val spansText = hl.annotatedText.spanStyles.map {
+            sampleText.substring(it.start, it.end).lowercase()
+        }
+        assertFalse("Stop word 'of' must never be highlighted", spansText.contains("of"))
+        assertTrue("Exact phrase 'fear of death' must be highlighted", spansText.contains("fear of death"))
+        assertTrue("Same-meaning phrase 'dread of death' must be highlighted", spansText.contains("dread of death"))
+        assertFalse("Unrelated 'fear' in 'fear of dark' must not be highlighted for 'fear of death'",
+            hl.annotatedText.spanStyles.any {
+                sampleText.substring(it.start, it.end).equals("fear", ignoreCase = true)
+            }
+        )
+
+        // 4. Multi-book Remedy Relationships with real book source attribution
+        val sulphRels = RemedyRelationshipRepository.getRelationshipsForRemedy("SULPH", mmRepo)
+        assertTrue("Sulphur must attribute multiple real MM sources (got '${sulphRels.sourceLabel}')",
+            sulphRels.bySource.size >= 2 && sulphRels.sourceLabel.contains("Classical")
+        )
+        assertTrue("Sulphur must include Clarke/Allen/Boger/Boericke relations",
+            sulphRels.bySource.any { it.bookSource in setOf("Allen", "Clarke", "Boger", "Boericke") }
+        )
+
+        // 5. Kent parent rubric ranking & Roberts prefixed chapter accuracy
+        val suggester = AiRubricSuggester(repertoryRepo)
+        val kentHead = suggester.generateCandidatesForSymptom(
+            symptomIndex = 1,
+            symptomText = "throbbing headache",
+            repertoryType = RepertoryRepository.REPERTORY_ORIGINAL_KENT,
+            category = "Physical Particular"
+        )
+        assertTrue("Kent throbbing headache must match HEAD rubrics",
+            kentHead.candidates.isNotEmpty() && kentHead.candidates.all { it.rubric.chapter == "HEAD" }
+        )
+        assertTrue("Kent top candidate should be canonical pulsating/throbbing rubric",
+            kentHead.candidates.first().rubric.rubricText.contains("pulsating", ignoreCase = true) ||
+                kentHead.candidates.first().rubric.rubricText.contains("throbbing", ignoreCase = true)
+        )
+
+        val kentSoles = suggester.generateCandidatesForSymptom(
+            symptomIndex = 2,
+            symptomText = "burning in soles of feet",
+            repertoryType = RepertoryRepository.REPERTORY_ORIGINAL_KENT,
+            category = "Physical Particular"
+        )
+        assertTrue("Kent burning soles of feet must match EXTREMITIES",
+            kentSoles.candidates.isNotEmpty() && kentSoles.candidates.any {
+                it.rubric.chapter == "EXTREMITIES" && it.rubric.rubricText.contains("sole", ignoreCase = true)
+            }
         )
     }
 }

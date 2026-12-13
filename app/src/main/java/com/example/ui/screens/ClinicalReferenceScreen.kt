@@ -585,6 +585,13 @@ private fun DurationProfileCard(
                 fontWeight = FontWeight.Medium,
                 color = subtextColor
             )
+            if (rel.sourceLabel.isNotBlank()) {
+                Text(
+                    text = "Source: ${rel.sourceLabel}",
+                    fontSize = 10.5.sp,
+                    color = subtextColor
+                )
+            }
             if (rel.complementary.isNotEmpty() || rel.followsWell.isNotEmpty() || rel.inimical.isNotEmpty()) {
                 FlowRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),

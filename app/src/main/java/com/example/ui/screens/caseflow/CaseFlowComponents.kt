@@ -146,7 +146,8 @@ fun ClinicalTextField(
     isDark: Boolean,
     modifier: Modifier = Modifier,
     minLines: Int = 1,
-    readOnly: Boolean = false
+    readOnly: Boolean = false,
+    trailingIcon: (@Composable () -> Unit)? = null
 ) {
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val inputBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
@@ -167,6 +168,7 @@ fun ClinicalTextField(
             singleLine = minLines == 1,
             minLines = minLines,
             readOnly = readOnly,
+            trailingIcon = trailingIcon,
             shape = RoundedCornerShape(10.dp),
             colors = OutlinedTextFieldDefaults.colors(
                 focusedBorderColor = if (isDark) TerracottaLight else TerracottaPrimary,
@@ -1945,8 +1947,13 @@ fun HighlightedRubricText(
         return
     }
 
+    val stopWords = setOf(
+        "of", "in", "on", "at", "by", "to", "for", "as", "or", "and", "the", "a", "an",
+        "is", "it", "be", "from", "with", "into", "over", "than", "then", "that", "this"
+    )
     val cleanedQ = q.replace("[-:,;./]".toRegex(), " ").replace("\\s+".toRegex(), " ").trim()
-    val tokens = cleanedQ.split(" ").filter { it.length >= 2 }
+    val allTokens = cleanedQ.split(" ").filter { it.length >= 2 }
+    val tokens = allTokens.filter { it !in stopWords }.ifEmpty { allTokens }
     if (tokens.isEmpty()) {
         Text(
             text = text,
@@ -1997,19 +2004,24 @@ fun HighlightedRubricText(
             emptyList()
         }
 
-        // 2. Priority 2 (Lower priority): Find individual word intervals outside exact phrase matches
+        // 2. Priority 2 (Lower priority): Find whole-word individual intervals outside exact phrase matches
         val wordIntervals = mutableListOf<IntRange>()
         for (token in tokens) {
+            if (token in stopWords || token.length < 3) continue
             var startIndex = 0
             while (startIndex < lowerText.length) {
                 val found = lowerText.indexOf(token, startIndex)
                 if (found == -1) break
-                val range = found until (found + token.length)
-                val overlapsExact = mergedExact.any { ex ->
-                    maxOf(ex.first, range.first) <= minOf(ex.last, range.last)
-                }
-                if (!overlapsExact) {
-                    wordIntervals.add(range)
+                val prev = if (found > 0) lowerText[found - 1] else ' '
+                val next = if (found + token.length < lowerText.length) lowerText[found + token.length] else ' '
+                if (!prev.isLetterOrDigit() && !next.isLetterOrDigit()) {
+                    val range = found until (found + token.length)
+                    val overlapsExact = mergedExact.any { ex ->
+                        maxOf(ex.first, range.first) <= minOf(ex.last, range.last)
+                    }
+                    if (!overlapsExact) {
+                        wordIntervals.add(range)
+                    }
                 }
                 startIndex = found + 1
             }

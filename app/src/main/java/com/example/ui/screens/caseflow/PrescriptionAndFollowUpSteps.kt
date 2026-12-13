@@ -661,8 +661,8 @@ fun FollowUpStep(
                                 color = if (selectedObs != null) accentSage else textColor
                             )
                             Text(
-                                text = selectedObs?.let { "${it.prognosis} · ${it.secondPrescriptionAction}" }
-                                    ?: "Evaluates reaction to guide 2nd prescription",
+                                text = selectedObs?.let { "Action: ${it.secondPrescriptionAction}" }
+                                    ?: "Evaluates post-remedy reaction",
                                 fontSize = 11.5.sp,
                                 color = subtextColor
                             )
@@ -718,23 +718,18 @@ fun FollowUpStep(
                                 color = if (isChosen) accentSage.copy(alpha = 0.14f) else Color.Transparent,
                                 shape = RoundedCornerShape(8.dp)
                             ) {
-                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                                     Text(
                                         text = "${obs.id}. ${obs.title}",
-                                        fontSize = 12.sp,
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = if (isChosen) accentSage else textColor
                                     )
                                     Text(
-                                        text = "${obs.prognosis} -> ${obs.secondPrescriptionAction}",
+                                        text = obs.secondPrescriptionAction,
                                         fontSize = 11.sp,
                                         fontWeight = FontWeight.Medium,
                                         color = accentTerracotta
-                                    )
-                                    Text(
-                                        text = obs.clinicalGuidance,
-                                        fontSize = 11.sp,
-                                        color = subtextColor
                                     )
                                 }
                             }
@@ -747,16 +742,26 @@ fun FollowUpStep(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clip(RoundedCornerShape(10.dp))
-                            .border(0.8.dp, accentSage.copy(alpha = 0.4f), RoundedCornerShape(10.dp)),
+                            .border(0.8.dp, accentSage.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
                         color = accentSage.copy(alpha = 0.08f)
                     ) {
-                        Text(
-                            text = "Guidance: ${selectedObs.clinicalGuidance}",
-                            fontSize = 11.5.sp,
-                            lineHeight = 16.sp,
-                            color = textColor,
-                            modifier = Modifier.padding(10.dp)
-                        )
+                        Column(
+                            modifier = Modifier.padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Text(
+                                text = "Prognosis: ${selectedObs.prognosis} · ${selectedObs.secondPrescriptionAction}",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentSage
+                            )
+                            Text(
+                                text = selectedObs.clinicalGuidance,
+                                fontSize = 11.5.sp,
+                                lineHeight = 16.sp,
+                                color = textColor
+                            )
+                        }
                     }
                 }
 

@@ -338,14 +338,29 @@ class AiRubricSuggester(
                 val out = mutableListOf<String>()
                 for (ch in upper) {
                     when (ch) {
-                        "EYE", "VISION" -> out.add("EYE")
-                        "EAR", "HEARING" -> out.add("EAR")
-                        "GENERALITIES", "CLINICAL", "CHILL", "FEVER", "PERSPIRATION" -> out.add("GENERAL")
-                        "HEART & CIRCULATION", "BLOOD" -> out.addAll(listOf("HEART", "CHEST"))
-                        "BLADDER", "KIDNEYS", "URINE", "URETHRA" -> out.add("URINARY")
+                        "MIND" -> out.add("MIND")
+                        "VERTIGO", "HEAD" -> out.add("HEAD")
+                        "EYE", "VISION" -> out.add("EYES")
+                        "EAR", "HEARING" -> out.add("EARS")
+                        "NOSE" -> out.add("NOSE")
+                        "FACE" -> out.add("FACE")
+                        "MOUTH", "TEETH" -> out.add("MOUTH")
+                        "THROAT", "EXTERNAL THROAT" -> out.addAll(listOf("THROAT", "NECK"))
+                        "STOMACH" -> out.add("STOMACH")
+                        "ABDOMEN" -> out.addAll(listOf("ABDOMEN", "HYPOCHONDRIUM"))
+                        "RECTUM", "STOOL" -> out.add("RECTUM")
+                        "GENERALITIES", "CLINICAL", "CHILL", "FEVER", "PERSPIRATION" -> out.add("GENERALS")
+                        "HEART & CIRCULATION", "BLOOD" -> out.addAll(listOf("HEART", "GENERALS"))
+                        "BLADDER", "KIDNEYS", "URINE", "URETHRA", "PROSTATE GLAND" -> out.add("URINARY")
                         "GENITALIA FEMALE" -> out.add("FEMALE")
-                        "GENITALIA MALE", "PROSTATE GLAND" -> out.add("MALE")
-                        "RESPIRATION", "COUGH", "EXPECTORATION", "LARYNX AND TRACHEA" -> out.add("CHEST")
+                        "GENITALIA MALE" -> out.add("MALE")
+                        "LARYNX AND TRACHEA" -> out.addAll(listOf("THROAT", "RESPIRATORY"))
+                        "RESPIRATION", "COUGH", "EXPECTORATION" -> out.addAll(listOf("RESPIRATORY", "INTERNALCHEST"))
+                        "CHEST" -> out.addAll(listOf("INTERNALCHEST", "EXTERNALCHEST", "RESPIRATORY"))
+                        "BACK" -> out.add("NECK")
+                        "EXTREMITIES" -> out.addAll(listOf("UPPEREXTREMITIES", "LOWEREXTREMITIES"))
+                        "SLEEP" -> out.addAll(listOf("SLEEP", "GENERALS"))
+                        "SKIN" -> out.add("SKIN")
                         else -> out.add(ch)
                     }
                 }
@@ -416,6 +431,55 @@ class AiRubricSuggester(
         return mapChaptersForRepertory(canonicalDefaults, repertoryType)
     }
 
+    private fun extractRobertsEffectiveChapter(rubric: RubricEntity): String {
+        val rawText = rubric.rubricText
+        val colonIdx = rawText.indexOf(" : ")
+        if (colonIdx > 0 && colonIdx < 48) {
+            return when (val prefix = rawText.substring(0, colonIdx).trim().uppercase()) {
+                "EYES AND VISION" -> "EYES"
+                "EARS AND HEARING" -> "EARS"
+                "MIND AND SENSORIUM" -> "MIND"
+                "MOUTH, TONGUE, TASTE, TEETH, GUMS" -> "MOUTH"
+                "LOWER EXTREMITIES" -> "LOWEREXTREMITIES"
+                "UPPER EXTREMITIES" -> "UPPEREXTREMITIES"
+                "NECK AND BACK" -> "NECK"
+                "RECTUM, ANUS AND STOOL" -> "RECTUM"
+                "RESPIRATORY ORGANS" -> "RESPIRATORY"
+                "HEART AND CIRCULATION" -> "HEART"
+                "INTERNAL CHEST" -> "INTERNALCHEST"
+                "EXTERNAL CHEST" -> "EXTERNALCHEST"
+                "FACE AND JAW" -> "FACE"
+                "FEMALE SEXUAL ORGANS" -> "FEMALE"
+                "MALE SEXUAL ORGANS" -> "MALE"
+                "URINARY ORGANS" -> "URINARY"
+                "SLEEP AND DREAMS" -> "SLEEP"
+                else -> prefix
+            }
+        }
+        return rubric.chapter.uppercase().trim()
+    }
+
+    private fun robertsPrefixPrefixesForChapter(chapter: String): List<String> = when (chapter.uppercase()) {
+        "EYES" -> listOf("EYES AND VISION")
+        "EARS" -> listOf("EARS AND HEARING")
+        "MIND" -> listOf("MIND AND SENSORIUM")
+        "MOUTH" -> listOf("MOUTH, TONGUE, TASTE, TEETH, GUMS")
+        "LOWEREXTREMITIES" -> listOf("LOWER EXTREMITIES")
+        "UPPEREXTREMITIES" -> listOf("UPPER EXTREMITIES")
+        "NECK" -> listOf("NECK AND BACK")
+        "RECTUM" -> listOf("RECTUM, ANUS AND STOOL")
+        "RESPIRATORY" -> listOf("RESPIRATORY ORGANS")
+        "HEART" -> listOf("HEART AND CIRCULATION")
+        "INTERNALCHEST" -> listOf("INTERNAL CHEST")
+        "EXTERNALCHEST" -> listOf("EXTERNAL CHEST")
+        "FACE" -> listOf("FACE AND JAW")
+        "FEMALE" -> listOf("FEMALE SEXUAL ORGANS")
+        "MALE" -> listOf("MALE SEXUAL ORGANS")
+        "URINARY" -> listOf("URINARY ORGANS")
+        "SLEEP" -> listOf("SLEEP AND DREAMS")
+        else -> listOf(chapter.uppercase())
+    }
+
     private suspend fun searchRubricsConstrained(
         query: String,
         targetChapters: List<String>,
@@ -427,6 +491,8 @@ class AiRubricSuggester(
         val mappedChapters = mapChaptersForRepertory(targetChapters, repertoryType)
         val effectiveChapters = if (mappedChapters.isNotEmpty()) mappedChapters else targetChapters
 
+        val combinedHits = LinkedHashMap<Long, RubricEntity>()
+
         if (effectiveChapters.isNotEmpty()) {
             val inChapters = repertoryRepository.searchRubricsInChapters(
                 effectiveChapters,
@@ -434,8 +500,25 @@ class AiRubricSuggester(
                 limit = 60,
                 repertoryType = repertoryType
             )
-            if (inChapters.isNotEmpty()) {
-                return inChapters
+            inChapters.forEach { combinedHits[it.id] = it }
+
+            // In Roberts, 62% of rubrics live under remedy abbreviations with "CHAPTER : sensation"
+            if (repertoryType == RepertoryRepository.REPERTORY_ROBERTS && combinedHits.size < 18) {
+                val queryTerm = q.split("\\s+".toRegex()).firstOrNull { it.length >= 3 } ?: q
+                val prefixes = effectiveChapters.flatMap { robertsPrefixPrefixesForChapter(it) }.distinct().take(3)
+                for (prefix in prefixes) {
+                    val remHits = repertoryRepository.rubricDao.searchRubricsMultiBySource(
+                        source = "Roberts",
+                        term1 = "$prefix :",
+                        term2 = queryTerm,
+                        limit = 25
+                    )
+                    remHits.forEach { combinedHits[it.id] = it }
+                }
+            }
+
+            if (combinedHits.isNotEmpty()) {
+                return combinedHits.values.toList()
             }
 
             // Strip chapter name tokens and retry inside target chapters
@@ -459,9 +542,15 @@ class AiRubricSuggester(
 
         val fullResults = repertoryRepository.searchRubrics(q, repertoryType)
         if (effectiveChapters.isNotEmpty()) {
-            val chapterFiltered = fullResults.filter { effectiveChapters.contains(it.chapter.uppercase().trim()) }
-            // In compact or alternative repertories (Boericke/Boger/Roberts/Nash), allow whole-book fallback when chapter naming differs
-            if (chapterFiltered.isNotEmpty() || isKentFamily(repertoryType)) {
+            val chapterFiltered = fullResults.filter { rubric ->
+                val ch = if (repertoryType == RepertoryRepository.REPERTORY_ROBERTS) {
+                    extractRobertsEffectiveChapter(rubric)
+                } else {
+                    rubric.chapter.uppercase().trim()
+                }
+                effectiveChapters.contains(ch)
+            }
+            if (chapterFiltered.isNotEmpty() || isKentFamily(repertoryType) || repertoryType == RepertoryRepository.REPERTORY_ROBERTS) {
                 return chapterFiltered
             }
         }
@@ -479,14 +568,23 @@ class AiRubricSuggester(
         repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT
     ): Pair<Boolean, String> {
         val sLower = symptomText.lowercase().trim()
-        val rubricChap = rubric.chapter.uppercase().trim()
+        val rubricChap = if (repertoryType == RepertoryRepository.REPERTORY_ROBERTS) {
+            extractRobertsEffectiveChapter(rubric)
+        } else {
+            rubric.chapter.uppercase().trim()
+        }
         val rTextLower = rubric.rubricText.lowercase().trim()
         val isMental = category.contains("mental", ignoreCase = true) || isMentalSymptom(sLower)
         val isKent = isKentFamily(repertoryType)
 
+        // Reject broken 1-word preposition fragments (present in raw Boger imports like "Of", "In", "To")
+        if (rTextLower.length <= 3 && rTextLower in setOf("of", "in", "to", "at", "by", "on", "or", "an", "as", "from")) {
+            return Pair(false, "Incomplete preposition fragment")
+        }
+
         val mentalChapters = mapChaptersForRepertory(listOf("MIND"), repertoryType).toSet() + "MIND"
         val cravingChapters = (mapChaptersForRepertory(listOf("STOMACH", "GENERALITIES"), repertoryType) +
-            listOf("STOMACH", "GENERALITIES", "APPETITE", "THIRST", "GENERAL")).toSet()
+            listOf("STOMACH", "GENERALITIES", "APPETITE", "THIRST", "GENERAL", "GENERALS")).toSet()
         val stoolChapters = (mapChaptersForRepertory(listOf("STOOL", "RECTUM"), repertoryType) +
             listOf("STOOL", "RECTUM", "ANUS", "ABDOMEN")).toSet()
         val gasChapters = (mapChaptersForRepertory(listOf("ABDOMEN", "STOMACH"), repertoryType) +
@@ -515,15 +613,15 @@ class AiRubricSuggester(
             .any { containsWord(sLower, it) }
 
         if (isCravingSymptom) {
-            val robertsRemedyChap = repertoryType == RepertoryRepository.REPERTORY_ROBERTS && rubricChap !in mentalChapters
-            if (!robertsRemedyChap && rubricChap !in cravingChapters) {
+            if (rubricChap !in cravingChapters) {
                 return Pair(false, "Cravings belong in ${cravingChapters.joinToString("/")}, not $rubricChap")
             }
             val isDesireRubric = if (isKent) {
                 rTextLower.contains("desire") || rTextLower.startsWith("desires")
             } else {
                 rTextLower.contains("desire") || rTextLower.contains("crav") || rTextLower.contains("long") ||
-                    rTextLower.contains("appetite") || rubricChap in setOf("APPETITE", "THIRST")
+                    rTextLower.contains("appetite") || rTextLower.contains("sweet") ||
+                    rubricChap in setOf("APPETITE", "THIRST")
             }
             if (!isDesireRubric) {
                 return Pair(false, "Symptom expresses a desire/craving, but rubric '$rTextLower' is not a desire rubric")
@@ -615,14 +713,7 @@ class AiRubricSuggester(
                     validUnion.add("MODALITIES")
                     validUnion.add("CAUSES")
                 }
-                val robertsRemedyChapters = setOf(
-                    "HEAD", "EYE", "EAR", "NOSE", "FACE", "MOUTH", "TEETH", "THROAT", "STOMACH",
-                    "ABDOMEN", "RECTUM", "STOOL", "URINARY", "FEMALE", "MALE", "CHEST", "HEART",
-                    "BACK", "EXTREMITIES", "SKIN", "SLEEP", "GENERAL", "MIND"
-                )
-                val skipOrganCheckForRobertsRemedyChap = repertoryType == RepertoryRepository.REPERTORY_ROBERTS &&
-                    rubricChap !in robertsRemedyChapters
-                if (!skipOrganCheckForRobertsRemedyChap && rubricChap !in validUnion) {
+                if (rubricChap !in validUnion) {
                     return Pair(false, "Organ-specific symptom belongs in ${validUnion.joinToString("/")}, not $rubricChap")
                 }
             }
@@ -634,22 +725,22 @@ class AiRubricSuggester(
         val sweatChaps = (mapChaptersForRepertory(listOf("PERSPIRATION"), repertoryType) + "PERSPIRATION").toSet()
         val sleepChaps = (mapChaptersForRepertory(listOf("SLEEP"), repertoryType) + "SLEEP").toSet()
 
-        if (rubricChap in chillChaps && rubricChap !in setOf("GENERAL", "GENERALITIES", "MODALITIES", "CHILLS") &&
+        if (rubricChap in chillChaps && rubricChap !in setOf("GENERAL", "GENERALS", "GENERALITIES", "MODALITIES", "CHILLS") &&
             !listOf("chill", "chilliness", "cold", "shivering", "ague").any { containsWord(sLower, it) }
         ) {
             return Pair(false, "$rubricChap chapter requires chill/coldness context")
         }
-        if (rubricChap in feverChaps && rubricChap !in setOf("GENERAL", "GENERALITIES", "MODALITIES") &&
+        if (rubricChap in feverChaps && rubricChap !in setOf("GENERAL", "GENERALS", "GENERALITIES", "MODALITIES") &&
             !listOf("fever", "heat", "pyrexia", "burning", "hot").any { containsWord(sLower, it) }
         ) {
             return Pair(false, "$rubricChap chapter requires fever/heat context")
         }
-        if (rubricChap in sweatChaps && rubricChap !in setOf("GENERAL", "GENERALITIES", "MODALITIES") &&
+        if (rubricChap in sweatChaps && rubricChap !in setOf("GENERAL", "GENERALS", "GENERALITIES", "MODALITIES") &&
             !listOf("perspiration", "sweat", "sweating").any { containsWord(sLower, it) }
         ) {
             return Pair(false, "$rubricChap chapter requires sweat context")
         }
-        if (rubricChap in sleepChaps && rubricChap !in setOf("GENERAL", "GENERALITIES", "MODALITIES") &&
+        if (rubricChap in sleepChaps && rubricChap !in setOf("GENERAL", "GENERALS", "GENERALITIES", "MODALITIES") &&
             !listOf("sleep", "sleeplessness", "insomnia", "dream", "dreams", "waking").any { containsWord(sLower, it) }
         ) {
             return Pair(false, "$rubricChap chapter requires sleep context")
@@ -697,14 +788,23 @@ class AiRubricSuggester(
             symptomItems.mapIndexed { index, item ->
                 async {
                     val idx = index + 1
-                    val batchInterp = batchInterpretations[idx]
-                    val interp = batchInterp ?: localClinicalExtraction(
+                    val offlineInterp = localClinicalExtraction(
                         symptomText = item.symptomText,
                         clarification = "",
                         category = item.category,
                         repertoryType = repertoryType,
                         caseContextHint = caseContextSummary
                     )
+                    val batchInterp = batchInterpretations[idx]
+                    val interp = if (batchInterp != null) {
+                        batchInterp.copy(
+                            searchPhrases = (batchInterp.searchPhrases + offlineInterp.searchPhrases).distinct(),
+                            keywords = (batchInterp.keywords + offlineInterp.keywords).distinct(),
+                            targetChapters = batchInterp.targetChapters.ifEmpty { offlineInterp.targetChapters }
+                        )
+                    } else {
+                        offlineInterp
+                    }
                     buildSymptomGroupFromInterpretation(
                         symptomIndex = idx,
                         symptomText = item.symptomText,
@@ -814,38 +914,36 @@ class AiRubricSuggester(
             if (candidatePool.size >= 28) break
         }
 
-        // Stage 2b: Multi-token intersection inside target chapters (source-scoped!)
-        if (candidatePool.size < 10 && interpretation.keywords.size >= 2) {
+        // Stage 2b: Multi-token intersection inside target chapters across ALL books (source-scoped!)
+        if (candidatePool.size < 14 && interpretation.keywords.size >= 2) {
             val kws = interpretation.keywords.filter { it.length >= 3 }
             if (kws.size >= 2) {
                 val src = RepertoryRepository.sourceForRepertoryType(repertoryType)
-                val isKent = repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT ||
-                    repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT
                 val multiMatches = when {
-                    src != null && isKent && targetChapters.isNotEmpty() ->
+                    src != null && repertoryType != RepertoryRepository.REPERTORY_ROBERTS && targetChapters.isNotEmpty() ->
                         repertoryRepository.rubricDao.searchRubricsMultiInChaptersAndSource(
                             chapters = targetChapters,
                             source = src,
                             term1 = kws[0],
                             term2 = kws[1],
-                            limit = 30
+                            limit = 35
                         )
                     src != null ->
                         repertoryRepository.rubricDao.searchRubricsMultiBySource(
                             source = src,
                             term1 = kws[0],
                             term2 = kws[1],
-                            limit = 30
+                            limit = 35
                         )
                     targetChapters.isNotEmpty() ->
                         repertoryRepository.rubricDao.searchRubricsMultiInChapters(
                             chapters = targetChapters,
                             term1 = kws[0],
                             term2 = kws[1],
-                            limit = 30
+                            limit = 35
                         )
                     else ->
-                        repertoryRepository.rubricDao.searchRubricsMulti(kws[0], kws[1], limit = 30)
+                        repertoryRepository.rubricDao.searchRubricsMulti(kws[0], kws[1], limit = 35)
                 }
                 for (match in multiMatches) {
                     addCandidate(
@@ -853,7 +951,7 @@ class AiRubricSuggester(
                         "High Relevance",
                         "Matches '${kws[0]}' and '${kws[1]}' in ${match.chapter.lowercase()}."
                     )
-                    if (candidatePool.size >= 28) break
+                    if (candidatePool.size >= 36) break
                 }
             }
         }
@@ -926,7 +1024,8 @@ class AiRubricSuggester(
                 rank = 1,
                 relevanceGrade = relevanceGrade,
                 category = category,
-                expectedChapters = targetChapters
+                expectedChapters = targetChapters,
+                repertoryType = repertoryType
             )
             val remedyCount = RepertoryRepository.parseRubricRemedies(rubric.remediesJson).size
             // Composite rank: confidence primary, clinical remedy density tie-breaker (prefer non-empty useful rubrics)
@@ -1002,19 +1101,24 @@ class AiRubricSuggester(
         category: String = "",
         repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT
     ): SemanticInterpretation = withContext(Dispatchers.IO) {
+        val offlineFallback = localClinicalExtraction(symptomText, clarification, category, repertoryType)
         val model = semanticModel
         if (model != null) {
             try {
                 val aiResult = callGeminiForRepertoryConcepts(symptomText, clarification, category, repertoryType)
                 if (aiResult != null && (aiResult.searchPhrases.isNotEmpty() || aiResult.keywords.isNotEmpty() || aiResult.isAmbiguous)) {
-                    return@withContext aiResult.copy(sourceMode = AiSourceMode.CLOUD_GEMINI)
+                    return@withContext aiResult.copy(
+                        targetChapters = aiResult.targetChapters.ifEmpty { offlineFallback.targetChapters },
+                        searchPhrases = (aiResult.searchPhrases + offlineFallback.searchPhrases).distinct(),
+                        keywords = (aiResult.keywords + offlineFallback.keywords).distinct(),
+                        sourceMode = AiSourceMode.CLOUD_GEMINI
+                    )
                 }
             } catch (e: Exception) {
                 Log.w("AiRubricSuggester", "Firebase AI Logic call failed, falling back to offline matcher: ${e.message}")
             }
         }
-        localClinicalExtraction(symptomText, clarification, category, repertoryType)
-            .copy(sourceMode = AiSourceMode.OFFLINE_ENGINE)
+        offlineFallback.copy(sourceMode = AiSourceMode.OFFLINE_ENGINE)
     }
 
     private data class RepertoryPromptProfile(
@@ -1050,12 +1154,12 @@ class AiRubricSuggester(
         )
         RepertoryRepository.REPERTORY_ROBERTS -> RepertoryPromptProfile(
             bookName = "Roberts' Sensations As If Repertory",
-            allowedChaptersNote = "Use Roberts chapters: HEAD, EYE, EAR, NOSE, FACE, MOUTH, TEETH, THROAT, STOMACH, ABDOMEN, CHEST, HEART, BACK, EXTREMITIES, SKIN, SLEEP, MIND, URINARY, FEMALE, MALE, GENERAL.",
+            allowedChaptersNote = "Use Roberts standard chapters: MIND, HEAD, EYES, EARS, NOSE, FACE, MOUTH, THROAT, STOMACH, ABDOMEN, HYPOCHONDRIUM, RECTUM, RESPIRATORY, INTERNALCHEST, HEART, NECK, UPPEREXTREMITIES, LOWEREXTREMITIES, URINARY, FEMALE, MALE, SKIN, SLEEP, GENERALS.",
             syntaxRules = """
                 - Roberts collects subjective 'as if' sensations and vivid similes (e.g. "band around head", "abscess were forming", "stone in stomach", "floating", "bursting", "plug").
                 - Output descriptive simile & sensation roots (e.g. "band", "burst", "as if", "plug", "heavy") rather than Kent 'agg./amel.'.
             """.trimIndent(),
-            exampleChapters = "\"HEAD\", \"GENERAL\"",
+            exampleChapters = "\"HEAD\", \"GENERALS\"",
             examplePhrases = "\"burst\", \"band\", \"throbbing\""
         )
         RepertoryRepository.REPERTORY_NASH -> RepertoryPromptProfile(
@@ -1382,6 +1486,11 @@ class AiRubricSuggester(
             "headache" to "head pain", "headaches" to "head pain",
             "toothache" to "teeth pain", "stomachache" to "stomach pain",
             "backache" to "back pain", "earache" to "ear pain",
+            "feet" to "foot", "soles" to "sole", "palms" to "palm", "knees" to "knee", "shoulders" to "shoulder",
+            "nosebleed" to "epistaxis", "giddiness" to "vertigo", "dizziness" to "vertigo",
+            "acidity" to "heartburn", "insomnia" to "sleeplessness",
+            "piles" to "hemorrhoids", "forgetful" to "memory weakness", "forgetfulness" to "memory weakness",
+            "dyspnea" to "difficult respiration", "dyspnoea" to "difficult respiration",
             "worse" to "agg.", "aggravated" to "agg.", "aggravates" to "agg.", "aggravation" to "agg.",
             "better" to "amel.", "relieved" to "amel.", "ameliorated" to "amel.", "amelioration" to "amel.",
             "throbbing" to "pulsating", "pounding" to "pulsating",
@@ -1479,6 +1588,7 @@ class AiRubricSuggester(
             "the", "and", "with", "from", "for", "due", "into", "over", "than", "that", "this",
             "a", "an", "of", "to", "in", "at", "by", "on", "or", "is", "are", "was", "were",
             "be", "been", "having", "has", "had", "got", "very", "patient", "feels", "feeling",
+            "about", "much", "more", "most", "some", "also",
             "ni", "ki", "ka", "ke", "ko", "se", "me", "ma", "par", "pe", "che", "chhe", "hai", "hain",
             "tha", "thi", "hota", "hoti", "hote", "ane", "ne", "pan", "bahut", "kuch", "no", "na", "nu"
         )
@@ -1643,6 +1753,38 @@ class AiRubricSuggester(
                 keywords.addAll(nonLocations + listOf("sleep", "sleeplessness"))
             }
             isMental -> {
+                if (normLower.contains("fear") && normLower.contains("death")) {
+                    searchPhrases.addAll(listOf("fear, death, of", "fear, death", "death, fear of"))
+                    keywords.addAll(listOf("fear", "death"))
+                }
+                if (normLower.contains("fear") && normLower.contains("dark")) {
+                    searchPhrases.addAll(listOf("fear, dark", "fear, ghosts"))
+                    keywords.addAll(listOf("fear", "dark"))
+                }
+                if (normLower.contains("fear") && normLower.contains("alone")) {
+                    searchPhrases.addAll(listOf("fear, alone, of being", "company, desire for"))
+                    keywords.addAll(listOf("fear", "alone"))
+                }
+                if (normLower.contains("anxiety") && normLower.contains("health")) {
+                    searchPhrases.addAll(listOf("anxiety, health, about", "anxiety, health"))
+                    keywords.addAll(listOf("anxiety", "health"))
+                }
+                if (normLower.contains("memory") && (normLower.contains("weak") || normLower.contains("loss"))) {
+                    searchPhrases.addAll(listOf("memory, weakness of", "memory, loss of", "forgetful"))
+                    keywords.addAll(listOf("memory", "weakness"))
+                }
+                if (normLower.contains("weep") || normLower.contains("crying")) {
+                    searchPhrases.addAll(listOf("weeping, tearful mood", "weeping, easily", "weeping"))
+                    keywords.add("weeping")
+                }
+                if (normLower.contains("sad") || normLower.contains("depress")) {
+                    searchPhrases.addAll(listOf("sadness, despondency", "sadness"))
+                    keywords.add("sadness")
+                }
+                if (normLower.contains("irritab") || normLower.contains("anger")) {
+                    searchPhrases.addAll(listOf("irritability", "anger, irascibility", "anger"))
+                    keywords.addAll(listOf("irritability", "anger"))
+                }
                 if (normLower.contains("obstinate") || normLower.contains("headstrong")) {
                     searchPhrases.addAll(listOf("obstinate", "obstinate, children", "headstrong"))
                 }
@@ -1670,7 +1812,10 @@ class AiRubricSuggester(
                     if (normLower.contains("forehead")) searchPhrases.add("pain, forehead")
                     if (normLower.contains("temple")) searchPhrases.add("pain, temples")
                     if (normLower.contains("occiput")) searchPhrases.add("pain, occiput")
-                    if (normLower.contains("pulsating")) searchPhrases.add("pain, pulsating")
+                    if (normLower.contains("vertex")) searchPhrases.add("pain, vertex")
+                    if (normLower.contains("pulsating")) searchPhrases.addAll(listOf("pain, pulsating", "pulsating, beating, throbbing"))
+                    if (normLower.contains("burst")) searchPhrases.add("pain, bursting")
+                    if (normLower.contains("light") && normLower.contains("agg.")) searchPhrases.add("pain, light, agg.")
                     if (normLower.contains("pressure") && normLower.contains("amel.")) searchPhrases.add("pain, pressure, amel.")
                     if (normLower.contains("motion") && normLower.contains("agg.")) searchPhrases.add("pain, motion, agg.")
                     nonLocations.filter { it != "pain" && it != "agg." && it != "amel." }.forEach { mod ->
@@ -1678,6 +1823,26 @@ class AiRubricSuggester(
                     }
                     searchPhrases.add("pain")
                     keywords.add("pain")
+                }
+                if ((normLower.contains("burning") || normLower.contains("hot") || normLower.contains("heat")) && normLower.contains("sole")) {
+                    searchPhrases.addAll(listOf("pain, burning, foot, sole", "heat, foot, sole", "burning, sole"))
+                    keywords.addAll(listOf("burning", "foot", "sole"))
+                }
+                if (normLower.contains("menses") && (normLower.contains("painful") || normLower.contains("pain") || normLower.contains("dysmenorrhea"))) {
+                    searchPhrases.addAll(listOf("menses, painful, dysmenorrhea", "menses, painful"))
+                    keywords.addAll(listOf("menses", "painful"))
+                }
+                if (normLower.contains("urination") && normLower.contains("burning")) {
+                    searchPhrases.addAll(listOf("pain, burning, urination, during", "burning, urination"))
+                    keywords.addAll(listOf("burning", "urination"))
+                }
+                if (normLower.contains("heartburn")) {
+                    searchPhrases.addAll(listOf("heartburn", "eructations, sour"))
+                    keywords.add("heartburn")
+                }
+                if (normLower.contains("palpitation")) {
+                    searchPhrases.addAll(listOf("palpitation heart", "palpitation"))
+                    keywords.add("palpitation")
                 }
 
                 // Modality-aware combos
@@ -1720,36 +1885,67 @@ class AiRubricSuggester(
         }
 
         // Adapt search phrases for non-Kent repertories (Nash natural prose, Roberts similes, Boger concise, Boericke headings)
+        val rawCombinedTokens = cleanLower.split(" ").filter { it.length >= 3 && !stopWords.contains(it) }.distinct()
         val adaptedPhrases = when (repertoryType) {
             RepertoryRepository.REPERTORY_NASH -> {
                 val naturalList = searchPhrases.map {
                     it.replace("agg.", "worse").replace("amel.", "better").replace(", ", " ").trim()
                 }
-                val extra = nonLocations.filter { it != "agg." && it != "amel." }.map { w ->
+                val directRaw = if (rawCombinedTokens.size >= 2) listOf(rawCombinedTokens.take(2).joinToString(" ")) else emptyList()
+                val extra = (rawCombinedTokens + nonLocations).distinct().map { w ->
                     when (w) {
                         "agg." -> "worse"
                         "amel." -> "better"
+                        "pulsating" -> "throbbing"
                         else -> w
                     }
                 }
-                (naturalList + extra + searchPhrases).distinct()
+                (directRaw + naturalList + extra).distinct()
             }
             RepertoryRepository.REPERTORY_ROBERTS -> {
-                val cleanRoots = meaningfulTokens.filter { it != "agg." && it != "amel." }
+                val cleanRoots = (rawCombinedTokens + meaningfulTokens).filter { it != "agg." && it != "amel." }.distinct()
                 val simileHints = cleanRoots.map { "$it as if" } + cleanRoots
                 (simileHints + searchPhrases.map { it.replace("agg.", "").replace("amel.", "").replace(", ", " ").trim() })
                     .filter { it.isNotBlank() }
                     .distinct()
             }
             RepertoryRepository.REPERTORY_BOGER -> {
+                val bogerExtras = buildList {
+                    if (normLower.contains("fear")) add("Fearsome")
+                    if (normLower.contains("pulsating") || cleanLower.contains("throbbing")) {
+                        add("Throbbing")
+                        add("Pulsating")
+                    }
+                    if (normLower.contains("sweet")) add("Sweets")
+                    addAll(rawCombinedTokens.filter { it != "agg." && it != "amel." })
+                }
                 val bogerModTokens = nonLocations.map { it.replace("agg.", "worse").replace("amel.", "better") }
-                (searchPhrases + bogerModTokens + meaningfulTokens.filter { it != "agg." && it != "amel." }).distinct()
+                (bogerExtras + searchPhrases + bogerModTokens + meaningfulTokens.filter { it != "agg." && it != "amel." }).distinct()
             }
             RepertoryRepository.REPERTORY_BOERICKE -> {
+                val boerickeExtras = buildList {
+                    if (normLower.contains("fear") && normLower.contains("death")) add("Fears, Dread, Death")
+                    if (normLower.contains("fear")) add("Fears, Dread")
+                    if (cleanLower.contains("throbbing") || normLower.contains("pulsating")) {
+                        add("Throbbing")
+                        add("Pulsating")
+                    }
+                    if (cleanLower.contains("headache")) add("Headache")
+                    if (normLower.contains("sweet")) add("Sweets")
+                    addAll(rawCombinedTokens.filter { it != "agg." && it != "amel." })
+                }
                 val boerickeClean = searchPhrases.map { it.replace(", agg.", "").replace(", amel.", "").trim() }
-                (boerickeClean + searchPhrases + meaningfulTokens.filter { it != "agg." && it != "amel." }).distinct()
+                (boerickeExtras + boerickeClean + searchPhrases + meaningfulTokens.filter { it != "agg." && it != "amel." }).distinct()
             }
             else -> searchPhrases.distinct()
+        }
+
+        val finalKeywords = if (!isKentFamily(repertoryType)) {
+            (rawCombinedTokens + keywords).map {
+                it.replace("agg.", "worse").replace("amel.", "better")
+            }.distinct()
+        } else {
+            keywords.distinct()
         }
 
         val bookTitle = RepertoryRepository.repertoryDisplayTitle(repertoryType)
@@ -1758,7 +1954,7 @@ class AiRubricSuggester(
             primaryDomain = primaryDomain,
             targetChapters = bookTargetChapters.distinct(),
             searchPhrases = adaptedPhrases.filter { it.isNotBlank() }.distinct(),
-            keywords = keywords.map { if (!isKentFamily(repertoryType)) it.replace("agg.", "worse").replace("amel.", "better") else it }.distinct(),
+            keywords = finalKeywords,
             clinicalRationale = "Matched using $bookTitle syntax and clinical domain alignment.",
             isAmbiguous = false,
             sourceMode = AiSourceMode.OFFLINE_ENGINE
@@ -1775,12 +1971,13 @@ class AiRubricSuggester(
         rank: Int,
         relevanceGrade: String,
         category: String = "",
-        expectedChapters: List<String> = emptyList()
+        expectedChapters: List<String> = emptyList(),
+        repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT
     ): Int {
         val stopWords = setOf(
             "the", "and", "with", "from", "for", "due", "into", "over", "than", "that", "this",
             "a", "an", "of", "to", "in", "at", "by", "on", "or", "is", "are", "was", "were",
-            "be", "been", "having", "has", "had", "got"
+            "be", "been", "having", "has", "had", "got", "about", "as", "if"
         )
         val sClean = symptomText.lowercase()
             .replace("<", " agg ")
@@ -1788,14 +1985,29 @@ class AiRubricSuggester(
             .replace("worse", "agg")
             .replace("better", "amel")
             .replace("throbbing", "pulsating")
+            .replace("\\bfeet\\b".toRegex(), "foot")
+            .replace("\\bsoles\\b".toRegex(), "sole")
+            .replace("\\bteeth\\b".toRegex(), "tooth")
+            .replace("\\bacidity\\b".toRegex(), "heartburn")
+            .replace("\\bnosebleed\\b".toRegex(), "epistaxis")
+            .replace("\\binsomnia\\b".toRegex(), "sleeplessness")
+            .replace("\\b(dizziness|giddiness)\\b".toRegex(), "vertigo")
             .replace("[-:,;./()]+".toRegex(), " ")
             .replace("\\s+".toRegex(), " ")
             .trim()
+        val effectiveChap = if (repertoryType == RepertoryRepository.REPERTORY_ROBERTS) {
+            extractRobertsEffectiveChapter(rubric)
+        } else {
+            rubric.chapter.uppercase().trim()
+        }
         val rClean = rubric.rubricText.lowercase()
             .replace("<", " agg ")
             .replace(">", " amel ")
             .replace("worse", "agg")
             .replace("better", "amel")
+            .replace("throbbing", "pulsating")
+            .replace("\\bfearsome\\b".toRegex(), "fear")
+            .replace("\\bfears\\b".toRegex(), "fear")
             .replace("[-:,;./()]+".toRegex(), " ")
             .replace("\\s+".toRegex(), " ")
             .trim()
@@ -1804,30 +2016,40 @@ class AiRubricSuggester(
             .filter { it.length >= 3 && !stopWords.contains(it) }
             .distinct()
 
-        val rTokens = (rClean + " " + rubric.chapter.lowercase()).split(" ")
+        val rTextTokens = rClean.split(" ")
+            .filter { it.length >= 3 && !stopWords.contains(it) }
+        val rTokens = (rTextTokens + effectiveChap.lowercase().split(" "))
             .filter { it.isNotBlank() && !stopWords.contains(it) }
             .toSet()
 
+        fun tokensMatchConcept(sTok: String, rTok: String): Boolean {
+            if (rTok == sTok) return true
+            if (rTok.length >= 3 && sTok.length >= 3 && (rTok.startsWith(sTok) || sTok.startsWith(rTok))) return true
+            return when (sTok) {
+                "desire", "desires", "craving", "cravings" -> rTok in setOf("desire", "desires", "craving", "appetite", "sweet", "sweets")
+                "headache" -> rTok in setOf("head", "headache", "pain")
+                "sips" -> rTok in setOf("small", "sips", "little")
+                "burning" -> rTok in setOf("burning", "heat")
+                "sweat", "perspiration" -> rTok in setOf("sweat", "perspiration")
+                "dread", "fear" -> rTok in setOf("fear", "dread", "fearsome")
+                "sleeping", "sleep" -> rTok in setOf("sleep", "sleeplessness", "sleepiness")
+                else -> false
+            }
+        }
+
         val isExactConceptMatch = when {
             sClean.contains("desire") && rClean.contains("desires") && sClean.contains("ice cream") && rClean.contains("ice cream") -> true
-            sClean.contains("hard") && sClean.contains("stool") && rubric.chapter.equals("STOOL", ignoreCase = true) && rClean == "hard" -> true
-            sClean.contains("pulsating") && sClean.contains("head") && rubric.chapter.equals("HEAD", ignoreCase = true) && rClean.contains("pulsating") -> true
-            sClean.contains("fear") && sClean.contains("dark") && rubric.chapter.equals("MIND", ignoreCase = true) && rClean.contains("fear") && rClean.contains("dark") -> true
+            sClean.contains("hard") && sClean.contains("stool") && effectiveChap == "STOOL" && rClean == "hard" -> true
+            sClean.contains("pulsating") && sClean.contains("head") && effectiveChap == "HEAD" && (rClean == "pain pulsating" || rClean.contains("pulsating beating")) -> true
+            sClean.contains("fear") && sClean.contains("death") && effectiveChap == "MIND" && (rClean == "fear death of" || rClean.contains("fear of death")) -> true
+            sClean.contains("fear") && sClean.contains("dark") && effectiveChap == "MIND" && rClean.contains("fear") && rClean.contains("dark") -> true
             rClean == sClean -> true
             else -> false
         }
 
         if (isExactConceptMatch) return 96
 
-        val matchedTokens = sTokens.count { tok ->
-            rTokens.contains(tok) || rTokens.any {
-                it.startsWith(tok) || tok.startsWith(it) ||
-                (tok == "desire" && it == "desires") || (tok == "desires" && it == "desire") ||
-                (tok == "craving" && it == "desires") || (tok == "headache" && it == "head") ||
-                (tok == "sips" && it == "small")
-            }
-        }
-
+        val matchedTokens = sTokens.count { sTok -> rTokens.any { rTok -> tokensMatchConcept(sTok, rTok) } }
         val coverageRatio = if (sTokens.isNotEmpty()) matchedTokens.toFloat() / sTokens.size.toFloat() else 0.5f
 
         var score = when {
@@ -1845,15 +2067,27 @@ class AiRubricSuggester(
         if (sTokens.contains("amel") && rTokens.contains("agg")) score -= 12
 
         // Chapter alignment bonus
-        if (expectedChapters.isNotEmpty() && expectedChapters.any { it.equals(rubric.chapter.trim(), ignoreCase = true) }) {
-            score += 3
+        if (expectedChapters.isNotEmpty() && expectedChapters.any { it.equals(effectiveChap, ignoreCase = true) }) {
+            score += 4
         }
 
-        // Shorter, concise canonical Kent rubrics beat overly long secondary sub-rubrics when coverage ties
-        if (rTokens.size <= 4 && matchedTokens >= 2) {
-            score += 2
+        // Prioritize concise canonical parent rubrics and penalize unmentioned extra sub-qualifiers in Kent
+        if (repertoryType == RepertoryRepository.REPERTORY_ORIGINAL_KENT || repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT) {
+            val extraUnmentioned = rTextTokens.count { rTok ->
+                rTok != "agg" && rTok != "amel" && sTokens.none { sTok -> tokensMatchConcept(sTok, rTok) }
+            }
+            if (extraUnmentioned == 0 && matchedTokens >= 2) {
+                score += 4
+            } else if (extraUnmentioned >= 2) {
+                score -= ((extraUnmentioned - 1) * 3).coerceAtMost(16)
+            }
         }
 
-        return score.coerceIn(42, 97)
+        // Down-rank rubrics with 0 mapped remedies (e.g. cross-reference placeholders in Boger/Boericke)
+        if (rubric.remediesJson.isBlank() || rubric.remediesJson == "{}") {
+            score -= 25
+        }
+
+        return score.coerceIn(38, 97)
     }
 }

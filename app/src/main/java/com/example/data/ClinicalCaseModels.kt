@@ -66,19 +66,22 @@ data class KentObservationInfo(
 )
 
 object KentObservationsCatalog {
+    fun todayDateFormatted(): String =
+        java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(java.util.Date())
+
     val observations: List<KentObservationInfo> = listOf(
-        KentObservationInfo(1, "Prolonged aggravation then steady decline", "Grave / Poor", "Antidote immediately", "Tissue pathology too deep or wrong potency too high; antidote and step down."),
-        KentObservationInfo(2, "Long aggravation with slow final improvement", "Guarded / Slow recovery", "Wait & Watch", "Vitality is low and reacting slowly; do NOT repeat or disturb the healing reaction."),
-        KentObservationInfo(3, "Quick, short, strong aggravation then rapid improvement", "Ideal / Excellent", "Wait & Watch (Sac Lac)", "Classic sign of an exact constitutional similimum with strong vitality; let remedy work."),
-        KentObservationInfo(4, "Amelioration without any aggravation", "Favorable (Exact potency match)", "Wait & Watch", "Potency matched susceptibility cleanly, especially in functional or acute cases."),
-        KentObservationInfo(5, "Amelioration comes first, followed by late aggravation", "Unfavorable", "Re-evaluate / New Similimum", "Case is either incurable (palliative relief only) or remedy was only partially similar."),
-        KentObservationInfo(6, "Too short relief of symptoms", "Partial similimum or antidoting", "Check obstacles or change remedy", "Search for coffee/camphor antidotes or an acute miasm blocking cure; re-take totality."),
-        KentObservationInfo(7, "Full duration relief of symptoms without structural cure", "Palliative (End-organ limits)", "Wait & Watch / Careful support", "Patient reaches structural ceiling; maintain comfort without over-medicating."),
-        KentObservationInfo(8, "Every proving / patient proves every remedy", "Oversensitive idiosyncrasy", "Wait & Watch / Step down potency", "Patient has extreme nervous susceptibility; prefer low/LM liquid potencies or Sac Lac."),
-        KentObservationInfo(9, "Action of medicine upon provers", "Remedy testing reaction", "Note proving symptoms", "New medicinal symptoms appear without underlying clinical gain; discontinue repetition."),
-        KentObservationInfo(10, "New symptoms appearing after the remedy", "Wrong direction (Not similar)", "Re-case-take / Antidote", "New symptoms indicate wrong remedy unless they are old forgotten symptoms returning."),
-        KentObservationInfo(11, "Old symptoms reappearing in reverse order", "Hering's Law of Cure", "Wait & Watch (Sac Lac)", "True curative process (within outward, above downward); NEVER interrupt or repeat!"),
-        KentObservationInfo(12, "Symptoms take wrong direction (outward to inward)", "Dangerous / Metastasis", "Antidote immediately", "Vital organs threatened (e.g., skin cleared, asthma/heart started); antidote right away.")
+        KentObservationInfo(1, "Prolonged aggravation, then steady decline", "Grave / Unfavorable", "Antidote immediately", "Vitality is depleted or potency is too high for structural pathology. Antidote and step down to a low or LM potency."),
+        KentObservationInfo(2, "Long aggravation with slow improvement", "Guarded / Slow recovery", "Wait & watch", "Vitality is sluggish but reacting positively. Do not repeat or disturb the curative response."),
+        KentObservationInfo(3, "Quick, short, sharp aggravation then rapid improvement", "Ideal / Excellent", "Wait & watch (Sac Lac)", "Classic sign of an exact constitutional similimum with strong vitality. Let the remedy act undisturbed."),
+        KentObservationInfo(4, "Amelioration without any aggravation", "Favorable (Exact match)", "Wait & watch", "Potency matched patient susceptibility cleanly, typical in acute or functional states. Hold repetition while improving."),
+        KentObservationInfo(5, "Amelioration first, followed by late aggravation", "Unfavorable / Partial", "Re-evaluate / New similimum", "Indicates a superficial similimum or advanced incurable pathology with palliative response only."),
+        KentObservationInfo(6, "Too short relief of symptoms", "Partial similimum or antidote interference", "Check obstacles or change remedy", "Check for antidoting habits (coffee, camphor, mint) or maintaining cause; if absent, re-take totality."),
+        KentObservationInfo(7, "Full symptom relief without structural cure", "Palliative (End-organ limits)", "Supportive care / Wait & watch", "Patient has reached structural ceiling; gently maintain comfort without over-prescribing."),
+        KentObservationInfo(8, "Proves every remedy (oversensitive)", "Idiosyncratic hypersensitivity", "Step down potency / Sac Lac", "Extreme nervous susceptibility causes provings to every dose. Use single olfactory doses or LM potencies."),
+        KentObservationInfo(9, "Action of medicine upon provers", "Medicinal proving reaction", "Stop repetition & observe", "New remedy symptoms appear without clinical benefit; allow medicinal action to subside."),
+        KentObservationInfo(10, "New symptoms appear after remedy", "Wrong direction (Unfavorable)", "Re-case-take & antidote", "Remedy was not truly similar (unless old forgotten symptoms are returning under Hering's Law)."),
+        KentObservationInfo(11, "Old symptoms reappear in reverse order", "Curative (Hering's Law)", "Wait & watch (Sac Lac)", "True healing from within outward and most recent to oldest. Never interrupt or repeat the remedy."),
+        KentObservationInfo(12, "Symptoms shift inward toward vital organs", "Dangerous / Metastasis", "Antidote immediately", "Superficial complaints cleared while heart, lungs, or mind worsened; antidote immediately.")
     )
 
     fun getById(id: Int): KentObservationInfo? = observations.firstOrNull { it.id == id }
@@ -93,7 +96,7 @@ data class ClinicalFormData(
     val srNo: String = "",
     val opdCaseNo: String = "",
     val name: String = "",
-    val date: String = "",
+    val date: String = KentObservationsCatalog.todayDateFormatted(),
     val age: String = "",
     val sex: String = "",
     val qualification: String = "",
@@ -818,7 +821,7 @@ data class ClinicalFormData(
                 srNo = srNo,
                 opdCaseNo = opdCaseNo,
                 name = caseEntity.patientName,
-                date = caseEntity.caseDate,
+                date = caseEntity.caseDate.ifBlank { KentObservationsCatalog.todayDateFormatted() },
                 age = caseEntity.patientAge,
                 sex = caseEntity.patientGender,
                 qualification = qualification,

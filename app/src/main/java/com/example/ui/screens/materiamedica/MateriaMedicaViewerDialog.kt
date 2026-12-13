@@ -97,6 +97,8 @@ fun MateriaMedicaViewerDialog(
     initialFullName: String? = null,
     selectedRubrics: List<SelectedRubric> = emptyList(),
     caseEntity: CaseEntity? = null,
+    initialSearchQuery: String = "",
+    initialBookSource: String? = null,
     materiaMedicaRepository: MateriaMedicaRepository,
     onDismiss: () -> Unit,
     onImportRequested: ((Uri) -> Unit)? = null,
@@ -130,7 +132,7 @@ fun MateriaMedicaViewerDialog(
     var relationships by remember { mutableStateOf<RemedyRelationshipSet?>(null) }
     var isLoading by remember { mutableStateOf(true) }
     var selectedSectionFilter by remember { mutableStateOf<String?>(null) }
-    var searchQuery by remember { mutableStateOf("") }
+    var searchQuery by remember(remedyAbbreviation, initialSearchQuery) { mutableStateOf(initialSearchQuery) }
     var showOnlyCaseMatches by remember { mutableStateOf(false) }
 
     // Case terms (exact phrases + related words) for auto-highlighting
@@ -147,7 +149,10 @@ fun MateriaMedicaViewerDialog(
 
         val books = materiaMedicaRepository.getAvailableBooksForRemedy(activeAbbrev)
         availableBooks = books
-        val defaultBook = books.firstOrNull() ?: MateriaMedicaRepository.BOOK_BOERICKE
+        val preferred = initialBookSource?.let { initBook ->
+            books.firstOrNull { it.equals(initBook, ignoreCase = true) }
+        }
+        val defaultBook = preferred ?: books.firstOrNull() ?: MateriaMedicaRepository.BOOK_BOERICKE
         activeBook = defaultBook
         val loaded = if (books.isNotEmpty()) {
             materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev, defaultBook)
@@ -659,15 +664,25 @@ fun MateriaMedicaViewerDialog(
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
+                                            Column(modifier = Modifier.weight(1f)) {
+                                                Text(
+                                                    text = "Clinical relationships",
+                                                    fontFamily = InterFontFamily,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 13.5.sp,
+                                                    color = if (isDark) TerracottaLight else TerracottaPrimary
+                                                )
+                                                if (activeRels.sourceLabel.isNotBlank()) {
+                                                    Text(
+                                                        text = "Sources: ${activeRels.sourceLabel}",
+                                                        fontSize = 11.sp,
+                                                        color = subtextColor,
+                                                        maxLines = 2
+                                                    )
+                                                }
+                                            }
                                             Text(
-                                                text = "Clinical relationships",
-                                                fontFamily = InterFontFamily,
-                                                fontWeight = FontWeight.SemiBold,
-                                                fontSize = 13.5.sp,
-                                                color = if (isDark) TerracottaLight else TerracottaPrimary
-                                            )
-                                            Text(
-                                                text = "Tap any remedy to open",
+                                                text = "Tap remedy",
                                                 fontSize = 11.sp,
                                                 color = subtextColor
                                             )
@@ -746,10 +761,28 @@ fun MateriaMedicaViewerDialog(
                                         }
                                         if (activeRels.compare.isNotEmpty()) {
                                             RelationshipPillGroup(
-                                                title = "Compare",
+                                                title = "Compare / Similar",
                                                 remedies = activeRels.compare,
                                                 tintColor = subtextColor,
                                                 onTapRemedy = ::openRelated
+                                            )
+                                        }
+                                        if (activeRels.bySource.size > 1) {
+                                            val breakdownLine = activeRels.bySource.joinToString(" | ") { b ->
+                                                val parts = buildList {
+                                                    if (b.complementary.isNotEmpty()) add("Comp: ${b.complementary.take(3).joinToString(",")}")
+                                                    if (b.followsWell.isNotEmpty()) add("Follows: ${b.followsWell.take(3).joinToString(",")}")
+                                                    if (b.antidotes.isNotEmpty()) add("Ant: ${b.antidotes.take(3).joinToString(",")}")
+                                                    if (b.inimical.isNotEmpty()) add("Inim: ${b.inimical.take(3).joinToString(",")}")
+                                                    if (b.compare.isNotEmpty()) add("Cmp: ${b.compare.take(3).joinToString(",")}")
+                                                }.joinToString(" · ")
+                                                "${b.bookSource}: $parts"
+                                            }
+                                            Text(
+                                                text = breakdownLine,
+                                                fontSize = 10.5.sp,
+                                                lineHeight = 14.sp,
+                                                color = subtextColor
                                             )
                                         }
                                     }

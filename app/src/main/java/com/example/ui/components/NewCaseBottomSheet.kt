@@ -9,8 +9,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -68,7 +71,7 @@ fun NewCaseBottomSheet(
     onSelectChronic: () -> Unit = {},
     quickRepRubricCount: Int = 0,
     isDark: Boolean,
-    sheetState: SheetState = rememberModalBottomSheetState()
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
     val sheetBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
@@ -83,23 +86,19 @@ fun NewCaseBottomSheet(
         sheetState = sheetState,
         containerColor = sheetBg,
         scrimColor = Color(0x66000000),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 28.dp, top = 6.dp)
+                .padding(bottom = 22.dp, top = 4.dp)
         ) {
             Text(
-                text = "Quick clinical tools",
-                fontSize = 12.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = accentTerracotta
-            )
-            Spacer(modifier = Modifier.height(2.dp))
-            Text(
-                text = "Instant Repertory & Reference",
+                text = "Quick Tools",
                 fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = (-0.25).sp,
@@ -112,7 +111,7 @@ fun NewCaseBottomSheet(
             ProtocolCard(
                 title = "Quick Repertorization",
                 badge = if (quickRepRubricCount > 0) "$quickRepRubricCount active" else "Direct",
-                description = "Pick rubrics directly, run weighted Kent Grid & differential without intake steps.",
+                description = "",
                 accentColor = accentTerracotta,
                 icon = Icons.Filled.Bolt,
                 isDark = isDark,
@@ -129,7 +128,7 @@ fun NewCaseBottomSheet(
             ProtocolCard(
                 title = "Materia Medica",
                 badge = "5 Books",
-                description = "Boericke, Allen's Keynotes, Clarke Dictionary, Boger Synoptic & Kent Lectures.",
+                description = "",
                 accentColor = accentSage,
                 icon = Icons.Filled.MenuBook,
                 isDark = isDark,
@@ -146,7 +145,7 @@ fun NewCaseBottomSheet(
             ProtocolCard(
                 title = "Study Hub",
                 badge = "2 Guides",
-                description = "Organon Aphorisms (§1–291, 5th & 6th Ed.) & Remedy Duration / Relations.",
+                description = "",
                 accentColor = accentTerracotta,
                 icon = Icons.Filled.AutoStories,
                 isDark = isDark,
@@ -245,7 +244,7 @@ fun StartCaseProtocolSheet(
     onSelectAcute: () -> Unit,
     onSelectChronic: () -> Unit,
     isDark: Boolean,
-    sheetState: SheetState = rememberModalBottomSheetState()
+    sheetState: SheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 ) {
     val sheetBg = if (isDark) DarkGlassSurface else LightGlassSurface
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
@@ -255,13 +254,16 @@ fun StartCaseProtocolSheet(
         sheetState = sheetState,
         containerColor = sheetBg,
         scrimColor = Color(0x66000000),
-        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
+        shape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp),
+        contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .navigationBarsPadding()
+                .imePadding()
                 .padding(horizontal = 20.dp)
-                .padding(bottom = 32.dp, top = 6.dp)
+                .padding(bottom = 24.dp, top = 6.dp)
         ) {
             Text(
                 text = "Case protocol",
@@ -399,13 +401,15 @@ private fun ProtocolCard(
                         }
                     }
                 }
-                Spacer(modifier = Modifier.height(3.dp))
-                Text(
-                    text = description,
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    color = subtextColor
-                )
+                if (description.isNotBlank()) {
+                    Spacer(modifier = Modifier.height(3.dp))
+                    Text(
+                        text = description,
+                        fontSize = 12.sp,
+                        lineHeight = 16.sp,
+                        color = subtextColor
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.width(8.dp))

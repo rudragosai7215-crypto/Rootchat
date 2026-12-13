@@ -115,6 +115,7 @@ fun MateriaMedicaBrowserScreen(
     var isSearchingSymptoms by remember { mutableStateOf(false) }
     var viewingRemedyAbbrev by remember { mutableStateOf<String?>(null) }
     var viewingRemedyName by remember { mutableStateOf<String?>(null) }
+    var viewingRemedyBook by remember { mutableStateOf<String?>(null) }
 
     val allSummaries by materiaMedicaRepository.getAllRemediesSummary(selectedBook).collectAsState(initial = emptyList())
     val totalSections by materiaMedicaRepository.getTotalSectionCount().collectAsState(initial = 0)
@@ -570,6 +571,7 @@ fun MateriaMedicaBrowserScreen(
                                 onClick = {
                                     viewingRemedyAbbrev = item.remedyAbbreviation
                                     viewingRemedyName = item.remedyFullName
+                                    viewingRemedyBook = item.bookSource
                                 },
                                 isDark = isDark,
                                 tableBorderColor = tableBorderColor,
@@ -611,6 +613,7 @@ fun MateriaMedicaBrowserScreen(
                         onClick = {
                             viewingRemedyAbbrev = rem.remedyAbbreviation
                             viewingRemedyName = rem.remedyFullName
+                            viewingRemedyBook = if (selectedBook == MateriaMedicaRepository.BOOK_ALL) null else selectedBook
                         },
                         isDark = isDark,
                         tableBorderColor = tableBorderColor,
@@ -628,10 +631,13 @@ fun MateriaMedicaBrowserScreen(
         MateriaMedicaViewerDialog(
             remedyAbbreviation = viewingRemedyAbbrev!!,
             initialFullName = viewingRemedyName,
+            initialSearchQuery = if (searchMode == 1) searchQuery.trim() else "",
+            initialBookSource = viewingRemedyBook,
             materiaMedicaRepository = materiaMedicaRepository,
             onDismiss = {
                 viewingRemedyAbbrev = null
                 viewingRemedyName = null
+                viewingRemedyBook = null
             },
             onImportRequested = onImportRequested,
             isDark = isDark
@@ -654,19 +660,24 @@ private fun SymptomMatchCard(
 ) {
     val snippetText = remember(entity.symptomText, query) {
         val raw = entity.symptomText.trim()
-        val firstToken = query.trim().split("\\s+".toRegex()).firstOrNull { it.length >= 2 } ?: query.trim()
-        val idx = raw.indexOf(firstToken, ignoreCase = true)
-        if (idx <= 30 || raw.length <= 180) {
-            if (raw.length > 180) raw.take(180).trimEnd() + "..." else raw
+        val idx = MateriaMedicaHighlightUtils.findBestMatchStartIndex(raw, query)
+        if (idx <= 30 || raw.length <= 200) {
+            if (raw.length > 200) raw.take(200).trimEnd() + "..." else raw
         } else {
-            val start = (idx - 40).coerceAtLeast(0)
-            val end = (start + 175).coerceAtMost(raw.length)
+            val start = (idx - 42).coerceAtLeast(0)
+            val end = (start + 195).coerceAtMost(raw.length)
             "..." + raw.substring(start, end).trim() + if (end < raw.length) "..." else ""
         }
     }
 
-    val tokens = remember(query) {
-        query.trim().split("\\s+".toRegex()).filter { it.length >= 2 }
+    val highlightResult = remember(snippetText, query, isDark) {
+        MateriaMedicaHighlightUtils.highlightMatches(
+            text = snippetText,
+            terms = HighlightTerms(),
+            isDark = isDark,
+            userQuery = query,
+            allowWordFallbackForMultiWordQuery = true
+        )
     }
 
     Surface(
@@ -733,36 +744,8 @@ private fun SymptomMatchCard(
                 }
             }
 
-            val annotated = remember(snippetText, tokens) {
-                buildAnnotatedString {
-                    var cursor = 0
-                    val lower = snippetText.lowercase()
-                    val matchRanges = mutableListOf<IntRange>()
-                    for (t in tokens) {
-                        val lt = t.lowercase()
-                        var startIdx = lower.indexOf(lt)
-                        while (startIdx >= 0) {
-                            matchRanges.add(startIdx until (startIdx + lt.length))
-                            startIdx = lower.indexOf(lt, startIdx + lt.length)
-                        }
-                    }
-                    val sorted = matchRanges.sortedBy { it.first }
-                    for (r in sorted) {
-                        if (r.first < cursor) continue
-                        if (r.first > cursor) append(snippetText.substring(cursor, r.first))
-                        withStyle(SpanStyle(color = accentColor, fontWeight = FontWeight.SemiBold)) {
-                            append(snippetText.substring(r.first, r.last + 1))
-                        }
-                        cursor = r.last + 1
-                    }
-                    if (cursor < snippetText.length) {
-                        append(snippetText.substring(cursor))
-                    }
-                }
-            }
-
             Text(
-                text = annotated,
+                text = highlightResult.annotatedText,
                 fontSize = 12.5.sp,
                 lineHeight = 18.sp,
                 color = subtextColor

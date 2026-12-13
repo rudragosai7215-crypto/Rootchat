@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
@@ -41,6 +42,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,12 +51,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ClinicalFormData
 import com.example.data.KentHierarchyHelper
+import com.example.data.KentObservationsCatalog
 import com.example.data.SymptomAnalysisItem
 import com.example.data.SymptomEvaluationItem
 import com.example.ui.theme.CreamIvoryMuted
@@ -86,7 +90,49 @@ fun CaseIdentificationStep(
     onUpdateForm: (ClinicalFormData) -> Unit,
     isDark: Boolean
 ) {
+    val context = LocalContext.current
     val maritalOptions = listOf("Single", "Married", "Widowed", "Divorced", "Child")
+
+    LaunchedEffect(formData.date) {
+        if (formData.date.isBlank()) {
+            onUpdateForm(formData.copy(date = KentObservationsCatalog.todayDateFormatted()))
+        }
+    }
+
+    fun openDatePicker() {
+        val cal = java.util.Calendar.getInstance()
+        val existing = formData.date.trim()
+        if (existing.isNotBlank()) {
+            val formats = listOf("dd/MM/yyyy", "dd-MM-yyyy", "ddMMyyyy", "yyyy-MM-dd")
+            for (pat in formats) {
+                try {
+                    val parsed = java.text.SimpleDateFormat(pat, java.util.Locale.getDefault()).apply {
+                        isLenient = false
+                    }.parse(existing)
+                    if (parsed != null) {
+                        cal.time = parsed
+                        break
+                    }
+                } catch (_: Exception) {}
+            }
+        }
+        android.app.DatePickerDialog(
+            context,
+            { _, year, month, dayOfMonth ->
+                val formatted = String.format(
+                    java.util.Locale.getDefault(),
+                    "%02d/%02d/%04d",
+                    dayOfMonth,
+                    month + 1,
+                    year
+                )
+                onUpdateForm(formData.copy(date = formatted))
+            },
+            cal.get(java.util.Calendar.YEAR),
+            cal.get(java.util.Calendar.MONTH),
+            cal.get(java.util.Calendar.DAY_OF_MONTH)
+        ).show()
+    }
 
     GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
         Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -122,13 +168,23 @@ fun CaseIdentificationStep(
                     modifier = Modifier.weight(1.8f)
                 )
                 ClinicalTextField(
-                    label = "DATE",
+                    label = "DATE (DD/MM/YYYY)",
                     value = formData.date,
                     onValueChange = { onUpdateForm(formData.copy(date = it)) },
-                    placeholder = "YYYY-MM-DD",
+                    placeholder = "dd/MM/yyyy",
                     testTag = "input_case_date",
                     isDark = isDark,
-                    modifier = Modifier.weight(1.2f)
+                    modifier = Modifier.weight(1.35f),
+                    trailingIcon = {
+                        IconButton(onClick = ::openDatePicker) {
+                            Icon(
+                                imageVector = Icons.Default.CalendarToday,
+                                contentDescription = "Pick date",
+                                tint = if (isDark) TerracottaLight else TerracottaPrimary,
+                                modifier = Modifier.size(16.dp)
+                            )
+                        }
+                    }
                 )
             }
 

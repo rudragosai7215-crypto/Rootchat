@@ -10,6 +10,18 @@ data class RemedyDurationInfo(
     val actionCategory: String // "Acute / Short (<1 wk)", "Moderate (1-3 wks)", "Deep Constitutional (4-6+ wks)"
 )
 
+data class RemedyBookRelations(
+    val bookSource: String,
+    val complementary: List<String> = emptyList(),
+    val followsWell: List<String> = emptyList(),
+    val antidotes: List<String> = emptyList(),
+    val inimical: List<String> = emptyList(),
+    val compare: List<String> = emptyList()
+) {
+    val isEmpty: Boolean
+        get() = complementary.isEmpty() && followsWell.isEmpty() && antidotes.isEmpty() && inimical.isEmpty() && compare.isEmpty()
+}
+
 data class RemedyRelationshipSet(
     val remedyAbbreviation: String,
     val complementary: List<String> = emptyList(),
@@ -18,7 +30,8 @@ data class RemedyRelationshipSet(
     val inimical: List<String> = emptyList(),
     val compare: List<String> = emptyList(),
     val durationInfo: RemedyDurationInfo? = null,
-    val sourceLabel: String = "Classical & Boericke"
+    val sourceLabel: String = "",
+    val bySource: List<RemedyBookRelations> = emptyList()
 ) {
     val isEmpty: Boolean
         get() = complementary.isEmpty() && followsWell.isEmpty() && antidotes.isEmpty() && inimical.isEmpty() && compare.isEmpty() && durationInfo == null
@@ -26,69 +39,122 @@ data class RemedyRelationshipSet(
 
 /**
  * Provides clinical Remedy Relationships (Complementary, Follows Well, Antidotes, Inimical, Compare)
- * by combining Boericke's offline Relationship/Antidotes database sections with classical
- * Gibson-Miller / Kent polycrest relationship tables.
+ * by extracting verified relationships across all Materia Medica books (Boericke, Allen's Keynotes,
+ * Clarke's Dictionary, Boger's Synoptic Key, Kent Lectures when stated) with exact source attribution,
+ * merged with classical Gibson-Miller / Kent polycrest relationship tables.
  */
 object RemedyRelationshipRepository {
 
     private val aliasMap = mapOf(
-        "aconite" to "ACON", "acon" to "ACON",
+        "aconite" to "ACON", "acon" to "ACON", "ac" to "ACON",
+        "act" to "CIMIC", "cimic" to "CIMIC",
+        "agaric" to "AGAR", "agar" to "AGAR",
+        "alo" to "ALOE", "aloe" to "ALOE",
         "alumina" to "ALUM", "alum" to "ALUM",
-        "apis" to "APIS",
-        "arnica" to "ARN", "arn" to "ARN",
-        "ars" to "ARS", "arsenicum" to "ARS", "arsen" to "ARS",
-        "bapt" to "BAPT",
-        "bell" to "BELL", "belladonna" to "BELL",
+        "am c" to "AM-C", "am-c" to "AM-C", "amm c" to "AM-C",
+        "amyl" to "AMYL-NS", "amyl nit" to "AMYL-NS",
+        "ant c" to "ANT-C", "ant-c" to "ANT-C",
+        "ant t" to "ANT-T", "ant-t" to "ANT-T",
+        "ap" to "APIS", "apis" to "APIS",
+        "arnica" to "ARN", "arn" to "ARN", "arnic" to "ARN",
+        "ars" to "ARS", "arsenicum" to "ARS", "arsen" to "ARS", "ars alb" to "ARS",
+        "aur" to "AUR",
+        "bap" to "BAPT", "bapt" to "BAPT",
+        "bar c" to "BAR-C", "bar-c" to "BAR-C",
+        "bell" to "BELL", "bellad" to "BELL", "belladonna" to "BELL",
         "bry" to "BRY", "bryonia" to "BRY",
-        "calc" to "CALC", "calc-c" to "CALC", "calcarea" to "CALC",
-        "calc-p" to "CALC-P", "calc phos" to "CALC-P",
+        "cal" to "CALC", "calc" to "CALC", "calc-c" to "CALC", "calc c" to "CALC", "calcarea" to "CALC",
+        "calc-p" to "CALC-P", "calc phos" to "CALC-P", "calc p" to "CALC-P",
+        "calad" to "CALAD",
         "camph" to "CAMPH", "camphor" to "CAMPH",
-        "carb-v" to "CARB-V", "carbo veg" to "CARB-V",
+        "can ind" to "CANN-I", "cann i" to "CANN-I",
+        "canth" to "CANTH",
+        "carb an" to "CARB-AN", "carb-an" to "CARB-AN",
+        "carb v" to "CARB-V", "carb-v" to "CARB-V", "carbo-v" to "CARB-V", "carbo v" to "CARB-V", "carbo veg" to "CARB-V",
+        "caul" to "CAUL",
         "caust" to "CAUST", "causticum" to "CAUST",
         "cham" to "CHAM", "chamomilla" to "CHAM",
-        "chin" to "CHIN", "china" to "CHIN",
-        "coff" to "COFF", "coffea" to "COFF",
+        "chel" to "CHEL",
+        "chi" to "CHIN", "chin" to "CHIN", "china" to "CHIN", "cinchona" to "CHIN",
+        "cic" to "CIC",
+        "cof" to "COFF", "coff" to "COFF", "coffea" to "COFF",
+        "coll" to "COLL", "collin" to "COLL",
+        "colo" to "COLOC", "coloc" to "COLOC",
         "con" to "CON",
+        "curare" to "CUR",
+        "dig" to "DIG", "digitalis" to "DIG",
         "dulc" to "DULC",
         "ferr" to "FERR", "ferrum" to "FERR",
-        "gels" to "GELS",
+        "gel" to "GELS", "gels" to "GELS",
         "graph" to "GRAPH",
         "hep" to "HEP", "hepar" to "HEP",
         "hyos" to "HYOS",
         "ign" to "IGN", "ignatia" to "IGN", "ignat" to "IGN",
-        "ip" to "IP", "ipec" to "IP",
-        "kali-bi" to "KALI-BI",
-        "kali-c" to "KALI-C", "kali carb" to "KALI-C",
+        "iod" to "IOD",
+        "ip" to "IP", "ipec" to "IP", "ipecac" to "IP",
+        "kali-bi" to "KALI-BI", "kali bi" to "KALI-BI", "k bi" to "KALI-BI",
+        "kali-c" to "KALI-C", "kali c" to "KALI-C", "k ca" to "KALI-C", "kali carb" to "KALI-C",
+        "kali-i" to "KALI-I", "kali i" to "KALI-I",
         "kali-m" to "KALI-M", "kali mur" to "KALI-M",
-        "kali-p" to "KALI-P",
-        "kali-s" to "KALI-S",
+        "kali-p" to "KALI-P", "kali p" to "KALI-P",
+        "kali-s" to "KALI-S", "kali s" to "KALI-S",
         "lach" to "LACH", "lachesis" to "LACH",
+        "lil" to "LIL-T", "lil t" to "LIL-T",
         "lyc" to "LYC", "lycop" to "LYC", "lycopodium" to "LYC",
-        "mag-c" to "MAG-C",
-        "mag-p" to "MAG-P",
-        "merc" to "MERC", "mercur" to "MERC", "mercurius" to "MERC",
-        "nat-m" to "NAT-M", "nat mur" to "NAT-M",
-        "nat-s" to "NAT-S",
-        "nit-ac" to "NIT-AC", "nitric acid" to "NIT-AC",
-        "nux-v" to "NUX-V", "nux" to "NUX-V", "nux vomica" to "NUX-V",
-        "op" to "OP",
-        "ph-ac" to "PH-AC", "phos ac" to "PH-AC",
-        "phos" to "PHOS", "phosphorus" to "PHOS",
+        "mag-c" to "MAG-C", "mag c" to "MAG-C",
+        "mag-p" to "MAG-P", "mag p" to "MAG-P",
+        "med" to "MED",
+        "mer" to "MERC", "merc" to "MERC", "mercur" to "MERC", "mercurius" to "MERC",
+        "mur ac" to "MUR-AC", "mur-ac" to "MUR-AC",
+        "nat m" to "NAT-M", "nat-m" to "NAT-M", "nat mur" to "NAT-M",
+        "nat s" to "NAT-S", "nat-s" to "NAT-S",
+        "nit-ac" to "NIT-AC", "nit ac" to "NIT-AC", "nitric acid" to "NIT-AC",
+        "nux" to "NUX-V", "nux-v" to "NUX-V", "nux v" to "NUX-V", "nux vom" to "NUX-V", "nux vomica" to "NUX-V",
+        "op" to "OP", "opium" to "OP",
+        "petr" to "PETR",
+        "ph-ac" to "PH-AC", "ph ac" to "PH-AC", "phos ac" to "PH-AC",
+        "pho" to "PHOS", "phos" to "PHOS", "phosph" to "PHOS", "phosphorus" to "PHOS",
         "plat" to "PLAT",
-        "psor" to "PSOR", "psorin" to "PSOR",
-        "puls" to "PULS", "pulsatilla" to "PULS",
-        "rhus-t" to "RHUS-T", "rhus" to "RHUS-T", "rhus tox" to "RHUS-T",
+        "pso" to "PSOR", "psor" to "PSOR", "psorin" to "PSOR", "psorinum" to "PSOR",
+        "pul" to "PULS", "puls" to "PULS", "pulsatilla" to "PULS",
+        "rhus" to "RHUS-T", "rhus-t" to "RHUS-T", "rhus t" to "RHUS-T", "rhus tox" to "RHUS-T",
         "ruta" to "RUTA",
+        "sabi" to "SABIN", "sabin" to "SABIN", "sabina" to "SABIN",
+        "sanic" to "SANIC",
+        "sars" to "SARS",
+        "sel" to "SEL", "selen" to "SEL",
         "sep" to "SEP", "sepia" to "SEP",
         "sil" to "SIL", "silicea" to "SIL",
-        "spong" to "SPONG",
+        "spo" to "SPONG", "spong" to "SPONG",
         "staph" to "STAPH",
+        "stic" to "STICT", "stict" to "STICT",
         "stram" to "STRAM",
-        "sulph" to "SULPH", "sulphur" to "SULPH", "sulf" to "SULPH",
-        "thuj" to "THUJ", "thuja" to "THUJ",
-        "tub" to "TUB",
+        "stramoni" to "STRAM", "stramonium" to "STRAM",
+        "sul" to "SULPH", "sulph" to "SULPH", "sulphur" to "SULPH", "sulf" to "SULPH",
+        "thu" to "THUJ", "thuj" to "THUJ", "thuja" to "THUJ",
+        "tub" to "TUB", "tuberc" to "TUB",
         "verat" to "VERAT",
+        "viol" to "VIOL-O",
         "zinc" to "ZINC", "zincum" to "ZINC"
+    )
+
+    private val nonRemedyNoiseWords = setOf(
+        "TO", "THE", "AND", "OR", "OF", "IN", "ON", "AT", "BY", "FOR", "FROM", "WITH", "WITHOUT",
+        "AS", "IS", "ARE", "WAS", "WERE", "BE", "IT", "ITS", "THIS", "THAT", "THESE", "THOSE",
+        "ALL", "ANY", "SOME", "MANY", "MOST", "MORE", "LESS", "ONLY", "OFTEN", "AFTER", "BEFORE",
+        "WHEN", "WHILE", "WHERE", "IF", "BUT", "NOT", "NO", "WELL", "ALSO", "WELLS", "BEST",
+        "ACUTE", "CHRONIC", "CASES", "CASE", "FEVER", "PAIN", "PAINS", "HEAD", "HEADACHE",
+        "PILES", "DROPSY", "COUGH", "DIARRHOEA", "DIARRHEA", "CONSTIPATION", "ULCER", "ULCERS",
+        "SKIN", "HEART", "LUNGS", "STOMACH", "ABDOMEN", "SLEEP", "MIND", "FEARS", "EFFECTS",
+        "SYMPTOMS", "CONDITIONS", "COMPLAINTS", "AFFECTIONS", "DISEASES", "PATIENTS", "PATIENT",
+        "OTHER", "OTHERS", "SIMILAR", "COMPARE", "COMPLEMENTARY", "FOLLOWS", "FOLLOWED", "ANTIDOTE",
+        "ANTIDOTES", "ANTIDOTED", "INIMICAL", "INCOMPATIBLE", "RELATED", "RELATIONS", "RELATIONSHIP",
+        "COMPATIBLE", "AGGRAVATES", "AGGRAVATION", "AMELIORATION", "CURED", "CURES", "USEFUL",
+        "OFTEN", "FAILS", "FAILED", "IMPROVED", "ABUSE", "METALS", "GENERALLY", "ANESTHETIC",
+        "ANAESTHETIC", "VAPORS", "FUMES", "GAS", "CHARCOAL", "ACIDS", "PORK", "MILK", "COFFEE",
+        "TEA", "WINE", "CHILBLAINS", "CHOREA", "PLEURISY", "FURUNCLE", "BOILS", "TEETH", "GUMS",
+        "CONIFERS", "COMPOSITAE", "NOSODES", "CANCER", "VACCINATION", "WHOOPING", "RHEUMATISM",
+        "TRAUMATISM", "SLEEPLESSNESS", "HAEMORRHAGE", "HEMORRHAGE", "HAEMORRHOIDS", "HEMORRHOIDS"
     )
 
     private val classicalTable: Map<String, RemedyRelationshipSet> = mapOf(
@@ -191,17 +257,22 @@ object RemedyRelationshipRepository {
     fun checkRepetitionTimingCaution(remedyAbbrOrName: String, lastDateStr: String?): String? {
         val dur = getDurationForRemedy(remedyAbbrOrName) ?: return null
         if (dur.approxWeeks < 4 || lastDateStr.isNullOrBlank()) return null
-        return try {
-            val fmt = java.text.SimpleDateFormat("dd MMM yyyy", java.util.Locale.getDefault())
-            val last = fmt.parse(lastDateStr.trim()) ?: return null
-            val daysElapsed = ((System.currentTimeMillis() - last.time) / 86_400_000L).toInt()
-            val expectedDays = dur.approxWeeks * 7
-            if (daysElapsed in 0 until expectedDays) {
-                "${dur.abbreviation} has a classical duration of ${dur.durationLabel} (only $daysElapsed day(s) elapsed since $lastDateStr). Avoid premature repetition while improvement continues."
-            } else {
-                null
-            }
-        } catch (_: Exception) {
+        val trimmed = lastDateStr.trim()
+        val parsedDate = listOf("dd/MM/yyyy", "dd-MM-yyyy", "dd MMM yyyy", "yyyy-MM-dd")
+            .firstNotNullOfOrNull { pattern ->
+                try {
+                    java.text.SimpleDateFormat(pattern, java.util.Locale.getDefault()).apply {
+                        isLenient = false
+                    }.parse(trimmed)
+                } catch (_: Exception) {
+                    null
+                }
+            } ?: return null
+        val daysElapsed = ((System.currentTimeMillis() - parsedDate.time) / 86_400_000L).toInt()
+        val expectedDays = dur.approxWeeks * 7
+        return if (daysElapsed in 0 until expectedDays) {
+            "${dur.abbreviation} has a classical duration of ${dur.durationLabel} (only $daysElapsed day(s) elapsed since $lastDateStr). Avoid premature repetition while improvement continues."
+        } else {
             null
         }
     }
@@ -218,7 +289,9 @@ object RemedyRelationshipRepository {
     fun getStaticRelationships(remedyAbbr: String): RemedyRelationshipSet {
         val canon = normalizeAbbr(remedyAbbr)
         if (canon.isBlank()) return RemedyRelationshipSet("")
-        return classicalTable[canon] ?: RemedyRelationshipSet(canon)
+        return classicalTable[canon]?.copy(
+            sourceLabel = "Classical Table (Gibson-Miller / Kent)"
+        ) ?: RemedyRelationshipSet(canon, sourceLabel = "")
     }
 
     suspend fun getRelationshipsForRemedy(
@@ -228,7 +301,7 @@ object RemedyRelationshipRepository {
         val canon = normalizeAbbr(remedyAbbr)
         if (canon.isBlank()) return@withContext RemedyRelationshipSet("")
 
-        val staticSet = getStaticRelationships(canon)
+        val staticSet = classicalTable[canon]
         val mmSections = if (materiaMedicaRepository != null) {
             try {
                 materiaMedicaRepository.getSectionsForRemedySync(remedyAbbr)
@@ -239,22 +312,62 @@ object RemedyRelationshipRepository {
             emptyList()
         }
 
-        val parsed = parseBoerickeRelationships(mmSections)
-        val mergedComp = (staticSet.complementary + parsed.complementary).map { normalizeAbbr(it) }.filter { it.isNotBlank() && it != canon }.distinct()
-        val mergedFollows = (staticSet.followsWell + parsed.followsWell).map { normalizeAbbr(it) }.filter { it.isNotBlank() && it != canon }.distinct()
-        val mergedAntidotes = (staticSet.antidotes + parsed.antidotes).map { normalizeAbbr(it) }.filter { it.isNotBlank() && it != canon }.distinct()
-        val mergedInimical = (staticSet.inimical + parsed.inimical).map { normalizeAbbr(it) }.filter { it.isNotBlank() && it != canon }.distinct()
-        val mergedCompare = (staticSet.compare + parsed.compare).map { normalizeAbbr(it) }.filter { it.isNotBlank() && it != canon }.distinct()
+        val perBookList = mutableListOf<RemedyBookRelations>()
+        val boerickeRel = parseBoerickeSections(canon, mmSections.filter { it.bookSource.equals("Boericke", ignoreCase = true) })
+        if (!boerickeRel.isEmpty) perBookList.add(boerickeRel)
+
+        val allenRel = parseAllenSections(canon, mmSections.filter { it.bookSource.equals("Allen", ignoreCase = true) })
+        if (!allenRel.isEmpty) perBookList.add(allenRel)
+
+        val clarkeRel = parseClarkeSections(canon, mmSections.filter { it.bookSource.equals("Clarke", ignoreCase = true) })
+        if (!clarkeRel.isEmpty) perBookList.add(clarkeRel)
+
+        val bogerRel = parseBogerSections(canon, mmSections.filter { it.bookSource.equals("Boger", ignoreCase = true) })
+        if (!bogerRel.isEmpty) perBookList.add(bogerRel)
+
+        val kentRel = parseKentSections(canon, mmSections.filter { it.bookSource.equals("Kent", ignoreCase = true) })
+        if (!kentRel.isEmpty) perBookList.add(kentRel)
+
+        if (staticSet != null) {
+            perBookList.add(
+                RemedyBookRelations(
+                    bookSource = "Classical",
+                    complementary = staticSet.complementary,
+                    followsWell = staticSet.followsWell,
+                    antidotes = staticSet.antidotes,
+                    inimical = staticSet.inimical,
+                    compare = staticSet.compare
+                )
+            )
+        }
+
+        val mergedComp = perBookList.flatMap { it.complementary }.map { normalizeAbbr(it) }.filter { it.isNotBlank() && it != canon }.distinct()
+        val mergedFollows = perBookList.flatMap { it.followsWell }.map { normalizeAbbr(it) }.filter { it.isNotBlank() && it != canon }.distinct()
+        val mergedAntidotes = perBookList.flatMap { it.antidotes }.map { normalizeAbbr(it) }.filter { it.isNotBlank() && it != canon }.distinct()
+        val mergedInimical = perBookList.flatMap { it.inimical }.map { normalizeAbbr(it) }.filter { it.isNotBlank() && it != canon }.distinct()
+        val mergedCompare = perBookList.flatMap { it.compare }.map { normalizeAbbr(it) }.filter { it.isNotBlank() && it != canon }.distinct()
+
+        val contributingNames = perBookList.map {
+            when (it.bookSource) {
+                "Boericke" -> "Boericke"
+                "Allen" -> "Allen's Keynotes"
+                "Clarke" -> "Clarke Dictionary"
+                "Boger" -> "Boger Synoptic"
+                "Kent" -> "Kent Lectures"
+                else -> "Classical Table"
+            }
+        }.distinct()
 
         RemedyRelationshipSet(
             remedyAbbreviation = canon,
-            complementary = mergedComp.take(8),
-            followsWell = mergedFollows.take(10),
-            antidotes = mergedAntidotes.take(8),
-            inimical = mergedInimical.take(6),
-            compare = mergedCompare.take(8),
+            complementary = mergedComp.take(10),
+            followsWell = mergedFollows.take(12),
+            antidotes = mergedAntidotes.take(10),
+            inimical = mergedInimical.take(8),
+            compare = mergedCompare.take(12),
             durationInfo = getDurationForRemedy(canon),
-            sourceLabel = if (parsed.isEmpty) "Classical & Boger" else "Boericke, Clarke & Classical"
+            sourceLabel = contributingNames.joinToString(" · "),
+            bySource = perBookList
         )
     }
 
@@ -275,13 +388,126 @@ object RemedyRelationshipRepository {
         }
     }
 
+    private fun extractRemedyTokens(segment: String, selfCanon: String): List<String> {
+        if (segment.isBlank()) return emptyList()
+        val cleaned = segment
+            .replace("\\([^)]*\\)".toRegex(), " ")
+            .replace("*", " ")
+            .replace("&", ";")
+            .replace(" and ", "; ", ignoreCase = true)
+        val parts = cleaned.split(';', ',', '.', '\n')
+        val out = mutableListOf<String>()
+        for (rawPart in parts) {
+            val trimmed = rawPart.trim()
+            if (trimmed.isBlank()) continue
+            // Strip leading filler prepositions like "to ", "in ", "after "
+            val words = trimmed.split("\\s+".toRegex())
+                .filter { it.isNotBlank() }
+                .dropWhile { it.uppercase() in nonRemedyNoiseWords }
+            if (words.isEmpty()) continue
+
+            val firstTwo = words.take(2).joinToString(" ").replace("[^a-zA-Z-]".toRegex(), " ").trim().lowercase()
+            val firstOneRaw = words[0].replace("[^a-zA-Z-]".toRegex(), "").trim()
+            if (firstOneRaw.isBlank()) continue
+            val firstOneLower = firstOneRaw.lowercase()
+
+            val resolved = aliasMap[firstTwo] ?: aliasMap[firstOneLower] ?: run {
+                val cand = firstOneRaw.uppercase()
+                if (words[0].firstOrNull()?.isUpperCase() == true &&
+                    cand.length in 2..10 &&
+                    cand !in nonRemedyNoiseWords &&
+                    !cand.endsWith("LY") &&
+                    !cand.endsWith("TION")
+                ) cand else null
+            }
+            if (resolved != null && resolved != selfCanon && resolved !in nonRemedyNoiseWords) {
+                out.add(resolved)
+            }
+        }
+        return out.distinct()
+    }
+
+    private fun parseTaggedLines(
+        bookSource: String,
+        selfCanon: String,
+        textBlock: String
+    ): RemedyBookRelations {
+        if (textBlock.isBlank()) return RemedyBookRelations(bookSource)
+        val complementary = mutableListOf<String>()
+        val followsWell = mutableListOf<String>()
+        val antidotes = mutableListOf<String>()
+        val inimical = mutableListOf<String>()
+        val compare = mutableListOf<String>()
+
+        var currentBucket: MutableList<String>? = null
+        val lines = textBlock.split('\n')
+        for (rawLine in lines) {
+            val line = rawLine.trim()
+            if (line.isBlank()) continue
+            if (line.equals("SYMPTOMS.", ignoreCase = true) || line.startsWith("Aggravation", ignoreCase = true) || line.startsWith("Amelioration", ignoreCase = true)) {
+                currentBucket = null
+                break
+            }
+            val lower = line.lowercase()
+            val hasLabel = when {
+                lower.startsWith("complementary") || lower.contains("complementary:") -> {
+                    currentBucket = complementary; true
+                }
+                lower.startsWith("inimical") || lower.startsWith("incompatible") || lower.contains("inimical:") || lower.contains("incompatible:") -> {
+                    currentBucket = inimical; true
+                }
+                lower.startsWith("antidote") || lower.contains("antidotes:") || lower.contains("antidote:") || lower.startsWith("antidoted by") -> {
+                    currentBucket = antidotes; true
+                }
+                lower.startsWith("follows") || lower.startsWith("followed") || lower.startsWith("compatible") || lower.contains("follows well") -> {
+                    currentBucket = followsWell; true
+                }
+                lower.startsWith("compare") || lower.startsWith("similar") || lower.startsWith("related") || lower.contains("compare:") -> {
+                    currentBucket = compare; true
+                }
+                else -> false
+            }
+
+            val payload = if (hasLabel) {
+                line.substringAfter(':', line.substringAfter(';', "")).trim()
+            } else {
+                line
+            }
+            if (payload.isNotBlank() && currentBucket != null) {
+                currentBucket.addAll(extractRemedyTokens(payload, selfCanon))
+            }
+        }
+
+        return RemedyBookRelations(
+            bookSource = bookSource,
+            complementary = complementary.distinct(),
+            followsWell = followsWell.distinct(),
+            antidotes = antidotes.distinct(),
+            inimical = inimical.distinct(),
+            compare = compare.distinct()
+        )
+    }
+
     fun parseBoerickeRelationships(sections: List<MateriaMedicaEntity>): RemedyRelationshipSet {
+        val canon = sections.firstOrNull()?.remedyAbbreviation?.let { normalizeAbbr(it) }.orEmpty()
+        val b = parseBoerickeSections(canon, sections)
+        return RemedyRelationshipSet(
+            remedyAbbreviation = canon,
+            complementary = b.complementary,
+            followsWell = b.followsWell,
+            antidotes = b.antidotes,
+            inimical = b.inimical,
+            compare = b.compare
+        )
+    }
+
+    private fun parseBoerickeSections(selfCanon: String, sections: List<MateriaMedicaEntity>): RemedyBookRelations {
         val relTexts = sections.filter {
             it.section.equals("Relationship", ignoreCase = true) ||
                 it.section.equals("Relations", ignoreCase = true) ||
                 it.section.equals("Antidotes", ignoreCase = true)
         }
-        if (relTexts.isEmpty()) return RemedyRelationshipSet("")
+        if (relTexts.isEmpty()) return RemedyBookRelations("Boericke")
 
         val complementary = mutableListOf<String>()
         val followsWell = mutableListOf<String>()
@@ -289,48 +515,128 @@ object RemedyRelationshipRepository {
         val inimical = mutableListOf<String>()
         val compare = mutableListOf<String>()
 
-        fun extractTokens(segment: String): List<String> {
-            return segment
-                .replace("\\([^)]*\\)".toRegex(), " ")
-                .replace("*", "")
-                .split(';', ',', '.')
-                .map { it.trim() }
-                .filter { it.length in 2..22 && !it.contains("when ", ignoreCase = true) && !it.contains("after ", ignoreCase = true) }
-                .mapNotNull { token ->
-                    val firstTwo = token.split(" ").take(2).joinToString(" ").trim()
-                    val firstOne = token.split(" ").firstOrNull()?.trim().orEmpty()
-                    val cand = aliasMap[firstTwo.lowercase()] ?: aliasMap[firstOne.lowercase()]
-                    cand ?: firstOne.takeIf { it.length in 3..12 && it.first().isUpperCase() }?.uppercase()
-                }
-        }
-
         for (sec in relTexts) {
             if (sec.section.equals("Antidotes", ignoreCase = true)) {
-                antidotes.addAll(extractTokens(sec.symptomText))
+                antidotes.addAll(extractRemedyTokens(sec.symptomText, selfCanon))
                 continue
             }
-            val lines = sec.symptomText.split('\n')
-            for (line in lines) {
-                val lower = line.lowercase()
-                val afterColon = line.substringAfter(':', line.substringAfter(';', "")).trim()
-                when {
-                    lower.contains("complementary") -> complementary.addAll(extractTokens(afterColon))
-                    lower.contains("inimical") || lower.contains("incompatible") -> inimical.addAll(extractTokens(afterColon))
-                    lower.contains("antidote") -> antidotes.addAll(extractTokens(afterColon))
-                    lower.contains("follows well") -> followsWell.addAll(extractTokens(afterColon))
-                    lower.contains("compare") -> compare.addAll(extractTokens(afterColon))
-                }
-            }
+            val parsed = parseTaggedLines("Boericke", selfCanon, sec.symptomText)
+            complementary.addAll(parsed.complementary)
+            followsWell.addAll(parsed.followsWell)
+            antidotes.addAll(parsed.antidotes)
+            inimical.addAll(parsed.inimical)
+            compare.addAll(parsed.compare)
         }
-
-        return RemedyRelationshipSet(
-            remedyAbbreviation = sections.firstOrNull()?.remedyAbbreviation.orEmpty().uppercase(),
-            complementary = complementary.distinct(),
-            followsWell = followsWell.distinct(),
-            antidotes = antidotes.distinct(),
-            inimical = inimical.distinct(),
-            compare = compare.distinct()
+        return RemedyBookRelations(
+            "Boericke",
+            complementary.distinct(),
+            followsWell.distinct(),
+            antidotes.distinct(),
+            inimical.distinct(),
+            compare.distinct()
         )
+    }
+
+    private fun parseClarkeSections(selfCanon: String, sections: List<MateriaMedicaEntity>): RemedyBookRelations {
+        val relTexts = sections.filter {
+            it.section.equals("Relations", ignoreCase = true) ||
+                it.section.equals("Relationships", ignoreCase = true) ||
+                it.section.equals("Relationship", ignoreCase = true)
+        }
+        if (relTexts.isEmpty()) return RemedyBookRelations("Clarke")
+
+        val combined = relTexts.joinToString("\n") { it.symptomText }
+            .replace("Follows well :", "\nFollows well:", ignoreCase = true)
+            .replace("Followed well by :", "\nFollowed well by:", ignoreCase = true)
+            .replace("Followed by :", "\nFollowed by:", ignoreCase = true)
+            .replace("Antidoted by :", "\nAntidoted by:", ignoreCase = true)
+            .replace("Antidotes :", "\nAntidotes:", ignoreCase = true)
+            .replace("Complementary :", "\nComplementary:", ignoreCase = true)
+            .replace("Compatible :", "\nCompatible:", ignoreCase = true)
+            .replace("Incompatible :", "\nIncompatible:", ignoreCase = true)
+            .replace("Inimical :", "\nInimical:", ignoreCase = true)
+            .replace("Compare :", "\nCompare:", ignoreCase = true)
+        return parseTaggedLines("Clarke", selfCanon, combined)
+    }
+
+    private fun parseAllenSections(selfCanon: String, sections: List<MateriaMedicaEntity>): RemedyBookRelations {
+        if (sections.isEmpty()) return RemedyBookRelations("Allen")
+        val complementary = mutableListOf<String>()
+        val followsWell = mutableListOf<String>()
+        val antidotes = mutableListOf<String>()
+        val inimical = mutableListOf<String>()
+        val compare = mutableListOf<String>()
+
+        for (sec in sections) {
+            val txt = sec.symptomText
+            val relIdx = txt.indexOf("Relationship", ignoreCase = true)
+            if (relIdx < 0 && !sec.section.contains("Relat", ignoreCase = true)) continue
+            val slice = if (relIdx >= 0) txt.substring(relIdx) else txt
+            val cutoff = listOf("Aggravation", "Amelioration")
+                .mapNotNull { marker -> slice.indexOf(marker, ignoreCase = true).takeIf { it > 0 } }
+                .minOrNull() ?: slice.length
+            val block = slice.substring(0, cutoff)
+                .replace("Relationship", "", ignoreCase = true)
+                .replace("Complementary :", "\nComplementary:", ignoreCase = true)
+                .replace("Complementary:", "\nComplementary:", ignoreCase = true)
+                .replace("Compatible:", "\nCompatible:", ignoreCase = true)
+                .replace("Follows well;", "\nFollows well:", ignoreCase = true)
+                .replace("Follows well:", "\nFollows well:", ignoreCase = true)
+                .replace("Similar:", "\nSimilar:", ignoreCase = true)
+                .replace("Similar;", "\nSimilar:", ignoreCase = true)
+                .replace("Incompatible:", "\nIncompatible:", ignoreCase = true)
+                .replace("Inimical:", "\nInimical:", ignoreCase = true)
+                .replace("Antidotes:", "\nAntidotes:", ignoreCase = true)
+                .replace("It antidotes", "\nAntidotes:", ignoreCase = true)
+
+            val parsed = parseTaggedLines("Allen", selfCanon, block)
+            complementary.addAll(parsed.complementary)
+            followsWell.addAll(parsed.followsWell)
+            antidotes.addAll(parsed.antidotes)
+            inimical.addAll(parsed.inimical)
+            compare.addAll(parsed.compare)
+        }
+        return RemedyBookRelations(
+            "Allen",
+            complementary.distinct(),
+            followsWell.distinct(),
+            antidotes.distinct(),
+            inimical.distinct(),
+            compare.distinct()
+        )
+    }
+
+    private fun parseBogerSections(selfCanon: String, sections: List<MateriaMedicaEntity>): RemedyBookRelations {
+        if (sections.isEmpty()) return RemedyBookRelations("Boger")
+        val full = sections.joinToString("\n") { it.symptomText }
+        val normalized = full
+            .replace("Complementary:", "\nComplementary:", ignoreCase = true)
+            .replace("Related:", "\nRelated:", ignoreCase = true)
+            .replace("Antidotes:", "\nAntidotes:", ignoreCase = true)
+            .replace("Inimical:", "\nInimical:", ignoreCase = true)
+            .replace("Follows:", "\nFollows:", ignoreCase = true)
+        val lines = normalized.lines().filter { l ->
+            val low = l.trim().lowercase()
+            low.startsWith("complementary:") ||
+                low.startsWith("related:") ||
+                low.startsWith("antidotes:") ||
+                low.startsWith("inimical:") ||
+                low.startsWith("follows:")
+        }
+        if (lines.isEmpty()) return RemedyBookRelations("Boger")
+
+        val parsed = parseTaggedLines("Boger", selfCanon, lines.joinToString("\n"))
+        return parsed
+    }
+
+    private fun parseKentSections(selfCanon: String, sections: List<MateriaMedicaEntity>): RemedyBookRelations {
+        // Kent's Lectures are prose lectures; only attribute Kent when explicit structured relation headings exist
+        val explicitSections = sections.filter {
+            it.section.equals("Relationship", ignoreCase = true) ||
+                it.section.equals("Relations", ignoreCase = true)
+        }
+        if (explicitSections.isEmpty()) return RemedyBookRelations("Kent")
+        return parseTaggedLines("Kent", selfCanon, explicitSections.joinToString("\n") { it.symptomText })
     }
 
     // Classical Thermal, Thirst & Laterality Reference Sets for Quick Results Filtering
