@@ -542,7 +542,7 @@ object QuickCaseIntakeEngine {
         clinicalSource = clinicalSource
             .replace(Regex("""\bname\s*[:=]\s*[a-zA-Z]+(?:\s+[a-zA-Z]+){0,2}""", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("""\b\d{1,3}\s*(?:yrs?|years?|yr|y)?\s*[/,\s\-]*(?:Male|Female|M|F)\b""", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("""\b(?:age\s*[:=]?\s*)?\d{1,3}\s*(?:yrs?|years?|yr|saal)\b""", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("""(?:^|[,\-:]\s*|\bage\s*[:=]?\s*)\d{1,3}\s*(?:yrs?|years?|yr|saal)\b""", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("""\b(?:Married|Single|Widowed|Divorced)\b""", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("""^[,\s\-/;:.]+"""), "")
             .trim()
@@ -665,8 +665,8 @@ object QuickCaseIntakeEngine {
         val extractedMind = mentalClauses.distinct().joinToString(". ")
 
         // 7. Modality & Multi-Complaint LSMC Extraction (ONLY if clinical signal exists!)
-        val extractedDuration = Regex("""(?:since|for)\s+(\d+\s+(?:hours?|days?|weeks?|months?|years?))""", RegexOption.IGNORE_CASE)
-            .find(clinicalSource)?.groupValues?.get(1).orEmpty()
+        val extractedDuration = Regex("""(?:since|for)\s+(\d+\s+(?:hours?|days?|weeks?|months?|years?|yrs?))""", RegexOption.IGNORE_CASE)
+            .find(normalized)?.groupValues?.get(1).orEmpty()
         val extractedOnset = when {
             Regex("""\b(sudden|acute onset|abrupt)\b""", RegexOption.IGNORE_CASE).containsMatchIn(lower) -> "Sudden"
             Regex("""\b(gradual|insidious|slow onset)\b""", RegexOption.IGNORE_CASE).containsMatchIn(lower) -> "Gradual"
