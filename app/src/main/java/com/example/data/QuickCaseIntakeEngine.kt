@@ -509,7 +509,7 @@ object QuickCaseIntakeEngine {
 
         // 1. Demographics (Case-insensitive! Handles "rudra 18 y/m", "Name: ...", "Rahul Verma, 34M")
         val explicitNameMatch = Regex("""\bname\s*[:=]\s*([a-zA-Z]+(?:\s+[a-zA-Z]+){0,2})""", RegexOption.IGNORE_CASE).find(raw)
-        val leadingNameMatch = Regex("""^\s*([a-zA-Z]{2,}(?:\s+[a-zA-Z]{2,}){0,2})\s*(?=[,\-:]|\s+\d{1,3}\s*(?:yrs?|years?|y\b|/)|\s+\b(?:male|female)\b)""", RegexOption.IGNORE_CASE).find(raw)
+        val leadingNameMatch = Regex("""^\s*([a-zA-Z]{2,}(?:\s+[a-zA-Z]{2,}){0,2})(?=\s*[,\-:]|\s+\d{1,3}\s*(?:yrs?|years?|yr|y\b|/)|\s+\b(?:male|female)\b)""", RegexOption.IGNORE_CASE).find(raw)
         val rawExtractedName = (explicitNameMatch?.groupValues?.get(1) ?: leadingNameMatch?.groupValues?.get(1)).orEmpty().trim()
         val extractedName = if (rawExtractedName.isNotBlank() &&
             rawExtractedName.lowercase().split(Regex("\\s+")).none { it in NON_NAME_WORDS }
@@ -517,7 +517,7 @@ object QuickCaseIntakeEngine {
             capitalizeProperName(rawExtractedName)
         } else ""
 
-        val ageSexMatch = Regex("""\b(\d{1,3})\s*(?:yrs?|years?|yr|y)?\s*[/,\s\-]*\b(Male|Female|M|F)\b""", RegexOption.IGNORE_CASE).find(raw)
+        val ageSexMatch = Regex("""\b(\d{1,3})\s*(?:yrs?|years?|yr|y)?\s*[/,\s\-]*(Male|Female|M|F)\b""", RegexOption.IGNORE_CASE).find(raw)
         val extractedAge = ageSexMatch?.groupValues?.get(1)?.let { "$it yrs" }
             ?: Regex("""\b(?:age\s*[:=]?\s*)?(\d{1,3})\s*(?:yrs?|years?|yr|saal)\b""", RegexOption.IGNORE_CASE).find(raw)?.groupValues?.get(1)?.let { "$it yrs" }
             .orEmpty()
@@ -541,7 +541,7 @@ object QuickCaseIntakeEngine {
         }
         clinicalSource = clinicalSource
             .replace(Regex("""\bname\s*[:=]\s*[a-zA-Z]+(?:\s+[a-zA-Z]+){0,2}""", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("""\b\d{1,3}\s*(?:yrs?|years?|yr|y)?\s*[/,\s\-]*\b(?:Male|Female|M|F)\b""", RegexOption.IGNORE_CASE), " ")
+            .replace(Regex("""\b\d{1,3}\s*(?:yrs?|years?|yr|y)?\s*[/,\s\-]*(?:Male|Female|M|F)\b""", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("""\b(?:age\s*[:=]?\s*)?\d{1,3}\s*(?:yrs?|years?|yr|saal)\b""", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("""\b(?:Married|Single|Widowed|Divorced)\b""", RegexOption.IGNORE_CASE), " ")
             .replace(Regex("""^[,\s\-/;:.]+"""), "")
