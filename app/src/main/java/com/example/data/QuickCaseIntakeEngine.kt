@@ -652,8 +652,8 @@ object QuickCaseIntakeEngine {
         val extractedMiasm = listOf("Psoric", "Sycotic", "Syphilitic", "Tubercular", "Mixed")
             .firstOrNull { Regex("""\b$it\b""", RegexOption.IGNORE_CASE).containsMatchIn(lower) }.orEmpty()
 
-        // 6. Mental Symptoms (Negation-safe)
-        val mentalClauses = clinicalSource.split(".", ";", "\n")
+        // 6. Mental Symptoms (Negation-safe per comma/sentence clause so "no thirst, anxiety" never masks anxiety!)
+        val mentalClauses = clinicalSource.split(Regex("""[.,;\n]"""))
             .map { it.trim() }
             .filter { clause ->
                 clause.length >= 4 &&
