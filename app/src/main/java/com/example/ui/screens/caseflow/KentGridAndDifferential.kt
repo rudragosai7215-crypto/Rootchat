@@ -159,9 +159,9 @@ internal fun KentGridMatrixCard(
     val amberColor = if (isDark) Color(0xFFF09B50) else Color(0xFFC46819)
     val elimColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
 
-    val rowHeight = 68.dp
-    val headerHeight = 68.dp
-    val colWidth = 74.dp
+    val rowHeight = 72.dp
+    val headerHeight = 82.dp
+    val colWidth = 82.dp
     val horizScroll = rememberScrollState()
 
     Surface(
@@ -283,19 +283,20 @@ internal fun KentGridMatrixCard(
                                     }
                                 )
                                 .clickable { onSelectRemedy(rem) }
-                                .padding(horizontal = 4.dp, vertical = 4.dp),
+                                .padding(horizontal = 5.dp, vertical = 6.dp),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                verticalArrangement = Arrangement.spacedBy(3.dp, Alignment.CenterVertically)
                             ) {
                                 Text(
                                     text = "#${colIdx + 1}",
-                                    fontSize = 9.sp,
-                                    lineHeight = 11.sp,
+                                    fontSize = 9.5.sp,
+                                    lineHeight = 12.sp,
                                     fontWeight = FontWeight.Bold,
-                                    color = subtextColor
+                                    color = subtextColor,
+                                    maxLines = 1
                                 )
                                 Text(
                                     text = rem.abbreviation.uppercase(),
@@ -304,16 +305,17 @@ internal fun KentGridMatrixCard(
                                     fontWeight = FontWeight.ExtraBold,
                                     color = if (isInspected || isTop1) accentTerracotta else textColor,
                                     maxLines = 1,
+                                    softWrap = false,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
                                     text = "${rem.score}p · ${rem.coverage}/${selectedRubrics.size}",
-                                    fontSize = 9.5.sp,
-                                    lineHeight = 12.sp,
+                                    fontSize = 10.sp,
+                                    lineHeight = 13.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     color = subtextColor,
                                     maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
+                                    softWrap = false,
                                     style = androidx.compose.ui.text.TextStyle(fontFeatureSettings = TABULAR_NUMS)
                                 )
                             }

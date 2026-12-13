@@ -1,5 +1,6 @@
 package com.example.ui.screens.caseflow
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -170,6 +171,7 @@ fun ClinicalTextField(
 ) {
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val inputBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    var isFocused by remember { mutableStateOf(false) }
 
     Column(modifier = modifier) {
         Text(
@@ -183,7 +185,7 @@ fun ClinicalTextField(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            placeholder = { Text(placeholder, fontSize = 13.sp) },
+            placeholder = { if (!isFocused) Text(placeholder, fontSize = 13.sp) },
             singleLine = minLines == 1,
             minLines = minLines,
             readOnly = readOnly,
@@ -199,6 +201,7 @@ fun ClinicalTextField(
             ),
             modifier = Modifier
                 .fillMaxWidth()
+                .onFocusChanged { isFocused = it.isFocused }
                 .testTag(testTag)
         )
     }
@@ -382,7 +385,7 @@ fun IosGroupedTwoColRow(
     }
 }
 
-@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class)
+@OptIn(androidx.compose.foundation.ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 fun IosGroupedTextCell(
     label: String,
@@ -394,12 +397,16 @@ fun IosGroupedTextCell(
     testTag: String = "",
     minLines: Int = 1,
     isRequired: Boolean = false,
+    suffixText: String? = null,
+    quickSuggestions: List<String> = emptyList(),
     imeAction: ImeAction = if (minLines > 1) ImeAction.Default else ImeAction.Next,
     trailingIcon: (@Composable () -> Unit)? = null
 ) {
     val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
     val labelColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
     val accent = if (isDark) TerracottaLight else TerracottaPrimary
+    val chipBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFF7F4EE)
+    val border = iosGroupedBorderColor(isDark)
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
     val bringIntoViewRequester = remember { BringIntoViewRequester() }
@@ -427,25 +434,41 @@ fun IosGroupedTextCell(
                 .padding(horizontal = 13.dp, vertical = 9.dp)
         ) {
             Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = label.toClinicalTitle(),
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    color = if (isFocused) accent else labelColor,
-                    fontFamily = InterFontFamily,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f, fill = false)
-                )
-                if (isRequired && value.isBlank()) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    modifier = Modifier.weight(1f)
+                ) {
                     Text(
-                        text = "Required",
-                        fontSize = 9.5.sp,
+                        text = label.toClinicalTitle(),
+                        fontSize = 11.sp,
                         fontWeight = FontWeight.SemiBold,
-                        color = accent
+                        color = if (isFocused) accent else labelColor,
+                        fontFamily = InterFontFamily,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (isRequired && value.isBlank()) {
+                        Text(
+                            text = "Required",
+                            fontSize = 9.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accent
+                        )
+                    }
+                }
+                if (minLines >= 2 && value.isNotEmpty() && isFocused && trailingIcon == null) {
+                    Text(
+                        text = "Clear",
+                        fontSize = 10.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = labelColor,
+                        modifier = Modifier.clickable { onValueChange("") }
                     )
                 }
             }
@@ -455,7 +478,8 @@ fun IosGroupedTextCell(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(modifier = Modifier.weight(1f)) {
-                    if (value.isEmpty()) {
+                    // Clear placeholder immediately upon tap/focus so cursor never overlaps "e.g. ..."
+                    if (value.isEmpty() && !isFocused) {
                         Text(
                             text = placeholder,
                             fontSize = 13.sp,
@@ -494,8 +518,48 @@ fun IosGroupedTextCell(
                             .then(if (testTag.isNotBlank()) Modifier.testTag(testTag) else Modifier)
                     )
                 }
+                if (!suffixText.isNullOrBlank()) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = suffixText,
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = labelColor.copy(alpha = 0.72f),
+                        maxLines = 1
+                    )
+                }
                 if (trailingIcon != null) {
                     trailingIcon()
+                }
+            }
+            AnimatedVisibility(visible = isFocused && quickSuggestions.isNotEmpty()) {
+                FlowRow(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    quickSuggestions.forEach { chip ->
+                        val active = value.equals(chip, ignoreCase = true)
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(7.dp))
+                                .border(0.7.dp, if (active) accent else border, RoundedCornerShape(7.dp))
+                                .clickable { onValueChange(chip) },
+                            color = if (active) accent.copy(alpha = 0.14f) else chipBg,
+                            shape = RoundedCornerShape(7.dp)
+                        ) {
+                            Text(
+                                text = chip,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = if (active) accent else textColor,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                maxLines = 1
+                            )
+                        }
+                    }
                 }
             }
         }

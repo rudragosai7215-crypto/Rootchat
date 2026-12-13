@@ -1249,6 +1249,39 @@ class RootChartComprehensiveQATest {
         assertTrue("Missing gaps should flag unmentioned Thirst / Thermal state / Mental state / Sleep",
             chronicRes.missingClinicalGaps.containsAll(listOf("Thirst", "Thermal state", "Mental state", "Sleep"))
         )
+
+        // 3. Demographics-only isolation test ("rudra 18 y/m" must NEVER enter LSMC, Analysis, Evaluation, or Totality!)
+        val demoOnlyRes = QuickCaseIntakeEngine.parseAndFill(
+            rawNarrative = "rudra 18 y/m",
+            isAcute = true,
+            existingForm = ClinicalFormData(),
+            fillEmptyOnly = true
+        )
+        assertEquals("Rudra", demoOnlyRes.updatedForm.name)
+        assertEquals("18 yrs", demoOnlyRes.updatedForm.age)
+        assertEquals("Male", demoOnlyRes.updatedForm.sex)
+        assertEquals(0, demoOnlyRes.clinicalSymptomCount)
+        assertTrue("Demographic-only input must NOT leak into LSMC",
+            demoOnlyRes.updatedForm.lsmcRows.none { it.location.isNotBlank() || it.sensation.isNotBlank() || it.modality.isNotBlank() }
+        )
+        assertTrue("Demographic-only input must NOT enter Analysis", demoOnlyRes.updatedForm.symptomAnalysisList.isEmpty())
+        assertTrue("Demographic-only input must NOT enter Evaluation", demoOnlyRes.updatedForm.symptomEvaluationList.isEmpty())
+        assertTrue("Demographic-only input must NOT enter Totality", demoOnlyRes.updatedForm.totalityNotes.isBlank())
+
+        // 4. Negation, expanded Hinglish, menstrual, and blood investigation extraction
+        val extendedRes = QuickCaseIntakeEngine.parseAndFill(
+            rawNarrative = "priya 26 y/f. Pet me dard worse raat; khansi dry. No fever, pyas nahi hai, LMP 5 Dec, irregular menses, Hb 10.4.",
+            isAcute = false,
+            existingForm = ClinicalFormData(),
+            fillEmptyOnly = true
+        )
+        assertEquals("Priya", extendedRes.updatedForm.name)
+        assertEquals("Female", extendedRes.updatedForm.sex)
+        assertEquals("Thirstless", extendedRes.updatedForm.thirst)
+        assertTrue("Negated 'no fever' must leave temperature empty", extendedRes.updatedForm.temperature.isBlank())
+        assertTrue("Expanded menstrual fields must extract LMP", extendedRes.updatedForm.menstrualApplicable && extendedRes.updatedForm.lmp.contains("5 Dec"))
+        assertFalse("Irregular menses flag should be false", extendedRes.updatedForm.cycleRegular)
+        assertTrue("Hb value must be captured in blood investigations", extendedRes.updatedForm.investigationBlood.contains("10.4"))
     }
 }
 

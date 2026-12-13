@@ -23,6 +23,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -58,6 +59,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -82,6 +84,8 @@ import com.example.ui.screens.caseflow.FinalDiagnosisStep
 import com.example.ui.screens.caseflow.FollowUpStep
 import com.example.ui.screens.caseflow.GeneralPhysicalExamStep
 import com.example.ui.screens.caseflow.InvestigationStep
+import com.example.ui.screens.caseflow.IosGroupedBox
+import com.example.ui.screens.caseflow.IosHairlineDivider
 import com.example.ui.screens.caseflow.ManagementStep
 import com.example.ui.screens.caseflow.MenstrualHistoryStep
 import com.example.ui.screens.caseflow.QuickCaseFullScreenDialog
@@ -132,6 +136,8 @@ fun CaseFlowScreen(
     onClearSaveError: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val focusManager = LocalFocusManager.current
+    val imeVisible = WindowInsets.isImeVisible
     val isAcute = initialCase.caseType.equals("ACUTE", ignoreCase = true)
     val totalSteps = if (isAcute) 21 else 27
 
@@ -367,44 +373,60 @@ fun CaseFlowScreen(
                         }
                     }
 
-                    // Autosave Status Pill (Sage Green capsule matching reference)
-                    Surface(
-                        color = if (isDark) Color(0xFF1E3326) else Color(0xFFE8EFEA),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier.clickable {
-                            if (!isSaving) {
-                                val updated = updateCaseWithRubrics()
-                                onSaveCase(updated)
-                                saveStatusText = "Saved"
-                                Toast.makeText(context, "Case draft saved", Toast.LENGTH_SHORT).show()
-                            }
-                        }
-                    ) {
-                        Row(
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    // Top Header Actions: Done (when keyboard open) or Autosave Status Pill
+                    if (imeVisible) {
+                        Surface(
+                            color = accentColor.copy(alpha = 0.14f),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.clickable { focusManager.clearFocus() }
                         ) {
-                            if (isAutosaving || isSaving) {
-                                CircularProgressIndicator(
-                                    modifier = Modifier.size(10.dp),
-                                    strokeWidth = 1.5.dp,
+                            Text(
+                                text = "Done",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentColor,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
+                            )
+                        }
+                    } else {
+                        Surface(
+                            color = if (isDark) Color(0xFF1E3326) else Color(0xFFE8EFEA),
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier.clickable {
+                                if (!isSaving) {
+                                    val updated = updateCaseWithRubrics()
+                                    onSaveCase(updated)
+                                    saveStatusText = "Saved"
+                                    Toast.makeText(context, "Case draft saved", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(5.dp)
+                            ) {
+                                if (isAutosaving || isSaving) {
+                                    CircularProgressIndicator(
+                                        modifier = Modifier.size(10.dp),
+                                        strokeWidth = 1.5.dp,
+                                        color = if (isDark) SageGreenLight else SageGreenPrimary
+                                    )
+                                } else {
+                                    Icon(
+                                        imageVector = Icons.Default.Check,
+                                        contentDescription = null,
+                                        tint = if (isDark) SageGreenLight else SageGreenPrimary,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                }
+                                Text(
+                                    text = if (isSaving) "Saving..." else if (isAutosaving) "Saving..." else saveStatusText,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
                                     color = if (isDark) SageGreenLight else SageGreenPrimary
                                 )
-                            } else {
-                                Icon(
-                                    imageVector = Icons.Default.Check,
-                                    contentDescription = null,
-                                    tint = if (isDark) SageGreenLight else SageGreenPrimary,
-                                    modifier = Modifier.size(13.dp)
-                                )
                             }
-                            Text(
-                                text = if (isSaving) "Saving..." else if (isAutosaving) "Saving..." else saveStatusText,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = if (isDark) SageGreenLight else SageGreenPrimary
-                            )
                         }
                     }
                 }
@@ -464,6 +486,11 @@ fun CaseFlowScreen(
                 Spacer(modifier = Modifier.height(16.dp))
 
                 // Render dynamic form based on current step
+                val liveFilledCount = remember(formData, selectedRubrics, filledStepsFromQuickCase, stepTitles) {
+                    stepTitles.count { t ->
+                        t in filledStepsFromQuickCase || isProformaStepPopulated(t, formData, selectedRubrics)
+                    }
+                }
                 if (isAcute) {
                     RenderAcuteStep(
                         step = currentStep,
@@ -484,7 +511,7 @@ fun CaseFlowScreen(
                         onNavigateNext = { if (currentStep < totalSteps - 1) currentStep++ },
                         onOpenQuickCase = { showQuickCaseModal = true },
                         onOpenStepsPicker = { showStepListDialog = true },
-                        filledStepCount = filledStepsFromQuickCase.size,
+                        filledStepCount = liveFilledCount,
                         missingClinicalGaps = missingGapsFromQuickCase,
                         isDark = isDark
                     )
@@ -508,7 +535,7 @@ fun CaseFlowScreen(
                         onNavigateNext = { if (currentStep < totalSteps - 1) currentStep++ },
                         onOpenQuickCase = { showQuickCaseModal = true },
                         onOpenStepsPicker = { showStepListDialog = true },
-                        filledStepCount = filledStepsFromQuickCase.size,
+                        filledStepCount = liveFilledCount,
                         missingClinicalGaps = missingGapsFromQuickCase,
                         isDark = isDark
                     )
@@ -517,93 +544,95 @@ fun CaseFlowScreen(
                 Spacer(modifier = Modifier.height(24.dp))
             }
 
-            // Sticky Editorial Bottom Action Bar (Back / Continue)
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = barBg
-            ) {
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .windowInsetsPadding(WindowInsets.navigationBars)
-                            .padding(horizontal = 20.dp, vertical = 12.dp),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                    // Back Button
-                    if (currentStep > 0) {
-                        OutlinedButton(
+            // Sticky Editorial Bottom Action Bar (auto-hides while keyboard is open for 2x typing space!)
+            if (!imeVisible) {
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = barBg
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .windowInsetsPadding(WindowInsets.navigationBars)
+                                .padding(horizontal = 20.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                        // Back Button
+                        if (currentStep > 0) {
+                            OutlinedButton(
+                                onClick = {
+                                    if (isSaving) return@OutlinedButton
+                                    val updated = updateCaseWithRubrics()
+                                    onSaveCase(updated)
+                                    currentStep--
+                                },
+                                enabled = !isSaving,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .heightIn(min = 48.dp)
+                                    .testTag("btn_step_back")
+                            ) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Back", maxLines = 1)
+                            }
+                        }
+
+                        // Continue / Finish Button
+                        Button(
                             onClick = {
-                                if (isSaving) return@OutlinedButton
+                                if (isSaving) return@Button
                                 val updated = updateCaseWithRubrics()
-                                onSaveCase(updated)
-                                currentStep--
+                                if (currentStep < totalSteps - 1) {
+                                    onSaveCase(updated)
+                                    currentStep++
+                                } else {
+                                    val finishedCase = updated.copy(
+                                        isCompleted = true,
+                                        dateModified = System.currentTimeMillis()
+                                    )
+                                    onFinishCase(finishedCase)
+                                }
                             },
                             enabled = !isSaving,
+                            colors = ButtonDefaults.buttonColors(containerColor = accentColor),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
-                                .weight(1f)
+                                .weight(if (currentStep == 0) 2f else 1.3f)
                                 .heightIn(min = 48.dp)
-                                .testTag("btn_step_back")
+                                .testTag(if (currentStep < totalSteps - 1) "btn_step_continue" else "btn_finish_case")
                         ) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text("Back", maxLines = 1)
-                        }
-                    }
-
-                    // Continue / Finish Button
-                    Button(
-                        onClick = {
-                            if (isSaving) return@Button
-                            val updated = updateCaseWithRubrics()
-                            if (currentStep < totalSteps - 1) {
-                                onSaveCase(updated)
-                                currentStep++
-                            } else {
-                                val finishedCase = updated.copy(
-                                    isCompleted = true,
-                                    dateModified = System.currentTimeMillis()
+                            if (isSaving && currentStep == totalSteps - 1) {
+                                androidx.compose.material3.CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
                                 )
-                                onFinishCase(finishedCase)
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Saving...", fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+                            } else {
+                                Text(
+                                    text = if (currentStep < totalSteps - 1) "Continue" else "Complete Case",
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color.White,
+                                    maxLines = 1,
+                                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
+                                )
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Icon(
+                                    imageVector = if (currentStep < totalSteps - 1) Icons.AutoMirrored.Filled.ArrowForward else Icons.Default.Check,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(16.dp)
+                                )
                             }
-                        },
-                        enabled = !isSaving,
-                        colors = ButtonDefaults.buttonColors(containerColor = accentColor),
-                        shape = RoundedCornerShape(12.dp),
-                        modifier = Modifier
-                            .weight(if (currentStep == 0) 2f else 1.3f)
-                            .heightIn(min = 48.dp)
-                            .testTag(if (currentStep < totalSteps - 1) "btn_step_continue" else "btn_finish_case")
-                    ) {
-                        if (isSaving && currentStep == totalSteps - 1) {
-                            androidx.compose.material3.CircularProgressIndicator(
-                                modifier = Modifier.size(16.dp),
-                                color = Color.White,
-                                strokeWidth = 2.dp
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Saving...", fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
-                        } else {
-                            Text(
-                                text = if (currentStep < totalSteps - 1) "Continue" else "Complete Case",
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color.White,
-                                maxLines = 1,
-                                overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Icon(
-                                imageVector = if (currentStep < totalSteps - 1) Icons.AutoMirrored.Filled.ArrowForward else Icons.Default.Check,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(16.dp)
-                            )
                         }
                     }
-                }
+                    }
                 }
             }
 
@@ -621,38 +650,29 @@ fun CaseFlowScreen(
                         )
                     },
                     text = {
-                        LazyColumn(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(max = 420.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp)
-                        ) {
-                            itemsIndexed(stepTitles) { idx, title ->
-                                val isCurrent = idx == currentStep
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .clickable {
-                                            if (!isSaving) {
-                                                val updated = updateCaseWithRubrics().copy(currentStep = idx)
-                                                caseData = updated
-                                                currentStep = idx
-                                                onSaveCase(updated)
-                                            }
-                                            showStepListDialog = false
-                                        }
-                                        .background(if (isCurrent) accentColor.copy(alpha = 0.14f) else Color.Transparent)
-                                        .border(
-                                            width = if (isCurrent) 1.dp else 0.5.dp,
-                                            color = if (isCurrent) accentColor else if (isDark) DarkGlassBorder else LightGlassBorder,
-                                            shape = RoundedCornerShape(10.dp)
-                                        )
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                                    color = Color.Transparent
-                                ) {
-                                    val stepPopulated = title in filledStepsFromQuickCase || (title == "Homeopathic Repertorization" && selectedRubrics.isNotEmpty())
+                        IosGroupedBox(isDark = isDark) {
+                            LazyColumn(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 420.dp)
+                            ) {
+                                itemsIndexed(stepTitles) { idx, title ->
+                                    val isCurrent = idx == currentStep
+                                    val stepPopulated = title in filledStepsFromQuickCase || isProformaStepPopulated(title, formData, selectedRubrics)
                                     Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(if (isCurrent) accentColor.copy(alpha = 0.08f) else Color.Transparent)
+                                            .clickable {
+                                                if (!isSaving) {
+                                                    val updated = updateCaseWithRubrics().copy(currentStep = idx)
+                                                    caseData = updated
+                                                    currentStep = idx
+                                                    onSaveCase(updated)
+                                                }
+                                                showStepListDialog = false
+                                            }
+                                            .padding(horizontal = 13.dp, vertical = 10.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                                     ) {
@@ -691,6 +711,9 @@ fun CaseFlowScreen(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                         }
+                                    }
+                                    if (idx < stepTitles.lastIndex) {
+                                        IosHairlineDivider(isDark = isDark)
                                     }
                                 }
                             }
@@ -875,4 +898,65 @@ private fun RenderChronicStep(
         25 -> ManagementStep(formData, onUpdateForm, isDark)
         26 -> FollowUpStep(formData, onUpdateForm, isDark)
     }
+}
+
+private fun isProformaStepPopulated(
+    title: String,
+    formData: ClinicalFormData,
+    selectedRubrics: List<SelectedRubric>
+): Boolean = when (title) {
+    "Case Identification" ->
+        formData.name.isNotBlank() || formData.srNo.isNotBlank() || formData.opdCaseNo.isNotBlank()
+    "Chief Complaints (LSMC with O.D.P.)" ->
+        formData.acuteOdp.isNotBlank() || formData.lsmcRows.any {
+            it.location.isNotBlank() || it.sensation.isNotBlank() || it.modality.isNotBlank() || it.concomitant.isNotBlank()
+        }
+    "Chief Complaints" -> formData.chronicChiefComplaint.isNotBlank()
+    "O.D.P. (Onset, Duration, Progress)" ->
+        formData.onset.isNotBlank() || formData.duration.isNotBlank() || formData.progress.isNotBlank()
+    "History of Presenting Complaint (Chronic)" -> formData.hpcNarrative.isNotBlank()
+    "Associated Complaints" -> formData.associatedComplaints.isNotBlank()
+    "Past Medical & Surgical History" ->
+        formData.pastHistoryRows.any { it.disease.isNotBlank() || it.treatment.isNotBlank() }
+    "Family History" ->
+        formData.familyHistoryRows.any { it.relationship.isNotBlank() || it.healthIllness.isNotBlank() }
+    "Personal History" -> listOf(
+        formData.appetite, formData.thirst, formData.desire, formData.aversion,
+        formData.urine, formData.bowel, formData.perspiration, formData.sleep,
+        formData.dream, formData.tendencyTo, formData.addiction, formData.allergy,
+        formData.milestones, formData.vaccinations
+    ).any { it.isNotBlank() }
+    "Vital Examination" -> listOf(
+        formData.temperature, formData.pulse, formData.rr, formData.bp
+    ).any { it.isNotBlank() }
+    "Menstrual History (if applicable)" -> formData.menstrualApplicable
+    "Patient's Obstetric History (if applicable)" -> formData.obstetricApplicable || formData.gpal.isNotBlank()
+    "General Physical Examination" -> listOf(
+        formData.consciousness, formData.built, formData.height, formData.weight,
+        formData.skin, formData.conjunctiva, formData.nails, formData.tongue,
+        formData.teeth, formData.lymphNodes
+    ).any { it.isNotBlank() }
+    "Systemic Examination" -> listOf(
+        formData.respiratorySystem, formData.cardiovascularSystem,
+        formData.gastrointestinalSystem, formData.centralNervousSystem
+    ).any { it.isNotBlank() }
+    "Clinical Investigations" -> listOf(
+        formData.investigationBlood, formData.investigationUrine,
+        formData.investigationRadiology, formData.investigationOther
+    ).any { it.isNotBlank() }
+    "Provisional Diagnosis" -> formData.provisionalDiagnosis.isNotBlank()
+    "Final Diagnosis" -> formData.finalDiagnosis.isNotBlank()
+    "Clinician's Observation" -> formData.clinicianObservation.isNotBlank()
+    "Acute Mental State & Personality", "Mental & Life Span Narrative" -> formData.mentalLifeSpan.isNotBlank()
+    "Miasmatic Evaluation" -> formData.miasmaticNotes.isNotBlank()
+    "Analysis of Symptoms" -> formData.symptomAnalysisList.isNotEmpty()
+    "Evaluation of Symptoms" -> formData.symptomEvaluationList.isNotEmpty()
+    "Totality of Symptoms" -> formData.totalityNotes.isNotBlank()
+    "Selection of Repertory" -> formData.repertoryType.isNotBlank()
+    "Homeopathic Repertorization" -> selectedRubrics.isNotEmpty()
+    "Selection of Acute Similimum", "Selection of Constitutional Similimum" -> formData.prescribedRemedy.isNotBlank()
+    "Management (Advices)" -> formData.managementAdvices.isNotBlank()
+    "Follow-up & Prognosis" ->
+        formData.followUpVisits.isNotEmpty() || formData.followUpCurrentSymptoms.isNotBlank() || formData.followUpNextPrescription.isNotBlank()
+    else -> false
 }

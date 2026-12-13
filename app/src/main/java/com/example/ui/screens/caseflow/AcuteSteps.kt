@@ -14,7 +14,12 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -178,11 +183,12 @@ fun TableInputCell(
 ) {
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    var isFocused by remember { mutableStateOf(false) }
 
     OutlinedTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = { Text(placeholder, fontSize = 11.5.sp, maxLines = 1) },
+        placeholder = { if (!isFocused) Text(placeholder, fontSize = 11.5.sp, maxLines = 1) },
         singleLine = true,
         shape = RoundedCornerShape(8.dp),
         colors = OutlinedTextFieldDefaults.colors(
@@ -193,6 +199,8 @@ fun TableInputCell(
             focusedContainerColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant,
             unfocusedContainerColor = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
         ),
-        modifier = modifier.testTag(testTag)
+        modifier = modifier
+            .onFocusChanged { isFocused = it.isFocused }
+            .testTag(testTag)
     )
 }

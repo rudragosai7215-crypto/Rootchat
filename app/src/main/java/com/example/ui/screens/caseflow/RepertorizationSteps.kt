@@ -235,109 +235,106 @@ fun TotalityOfSymptomsStep(
         }
     }
 
-    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
-        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            Text(
-                text = "Totality of symptoms",
-                fontFamily = InterFontFamily,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 12.sp,
-                color = if (isDark) TerracottaLight else TerracottaPrimary
-            )
-            Text(
-                text = "Auto-synthesized from analyzed and evaluated symptoms into a characteristic totality. You can edit, re-order, or add characteristic notes manually.",
-                fontSize = 12.sp,
-                color = subtextColor
-            )
+    val accent = if (isDark) TerracottaLight else TerracottaPrimary
+    val muted = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
 
-            ClinicalTextField(
-                label = "Numbered totality synthesis *",
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        IosSectionHeader(title = "Totality of Symptoms", isDark = isDark)
+        Text(
+            text = "Auto-synthesized from analyzed and evaluated symptoms into a characteristic totality. Edit, re-order, or add characteristic notes manually.",
+            fontSize = 12.sp,
+            lineHeight = 16.5.sp,
+            color = muted,
+            modifier = Modifier.padding(horizontal = 4.dp)
+        )
+        IosGroupedBox(isDark = isDark) {
+            IosGroupedTextCell(
+                label = "NUMBERED TOTALITY SYNTHESIS",
                 value = formData.totalityNotes,
                 onValueChange = { onUpdateForm(formData.copy(totalityNotes = it)) },
                 placeholder = "1. Characteristic mental generals...\n2. Physical generals & modalities...\n3. Characteristic particular symptoms...",
                 minLines = 8,
+                isRequired = true,
                 testTag = "input_totality_notes",
                 isDark = isDark
             )
+        }
 
-            // Live Rubric Suggestions Card
-            if (liveSuggestions.isNotEmpty()) {
-                Spacer(modifier = Modifier.height(4.dp))
-                Surface(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
-                        .background(if (isDark) Color(0x33B5502F) else Color(0x18B5502F))
-                        .border(1.dp, if (isDark) TerracottaLight.copy(alpha = 0.4f) else TerracottaPrimary.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                        .padding(14.dp),
-                    color = Color.Transparent
+        // Live Rubric Suggestions Card
+        if (liveSuggestions.isNotEmpty()) {
+            IosSectionHeader(title = "Suggested Rubrics from Totality", isDark = isDark)
+            IosGroupedBox(isDark = isDark) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = if (isDark) TerracottaLight else TerracottaPrimary, modifier = Modifier.size(16.dp))
-                            Text(
-                                text = "Suggested rubrics from totality (tap to add)",
-                                fontFamily = InterFontFamily,
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 11.5.sp,
-                                color = if (isDark) TerracottaLight else TerracottaPrimary
-                            )
-                        }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Default.AutoAwesome, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                        Text(
+                            text = "Tap any rubric to include in repertorization",
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 11.5.sp,
+                            color = accent
+                        )
+                    }
 
-                        FlowRow(
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            liveSuggestions.forEach { rub ->
-                                val existingSelected = selectedRubrics.firstOrNull { it.id == rub.id }
-                                val isSelected = existingSelected != null
-                                val (matchedGrade, matchedType) = remember(rub.id, formData.symptomEvaluationList, formData.symptomAnalysisList) {
-                                    KentHierarchyHelper.matchEvaluationForRubric(
-                                        rub.chapter,
-                                        rub.rubricText,
-                                        formData.symptomEvaluationList,
-                                        formData.symptomAnalysisList
-                                    )
-                                }
-                                val displayGrade = existingSelected?.evaluationGrade ?: matchedGrade
-                                Surface(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
-                                        .clickable {
-                                            if (isSelected) {
-                                                onRemoveRubric(rub.id)
-                                            } else {
-                                                val remMap = RepertoryRepository.parseRubricRemedies(rub.remediesJson)
-                                                onAddRubric(
-                                                    SelectedRubric(
-                                                        id = rub.id,
-                                                        chapter = rub.chapter,
-                                                        rubricText = rub.rubricText,
-                                                        remedies = remMap,
-                                                        evaluationGrade = matchedGrade,
-                                                        symptomType = matchedType
-                                                    )
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        liveSuggestions.forEach { rub ->
+                            val existingSelected = selectedRubrics.firstOrNull { it.id == rub.id }
+                            val isSelected = existingSelected != null
+                            val (matchedGrade, matchedType) = remember(rub.id, formData.symptomEvaluationList, formData.symptomAnalysisList) {
+                                KentHierarchyHelper.matchEvaluationForRubric(
+                                    rub.chapter,
+                                    rub.rubricText,
+                                    formData.symptomEvaluationList,
+                                    formData.symptomAnalysisList
+                                )
+                            }
+                            val displayGrade = existingSelected?.evaluationGrade ?: matchedGrade
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (isSelected) TerracottaPrimary else (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant))
+                                    .clickable {
+                                        if (isSelected) {
+                                            onRemoveRubric(rub.id)
+                                        } else {
+                                            val remMap = RepertoryRepository.parseRubricRemedies(rub.remediesJson)
+                                            onAddRubric(
+                                                SelectedRubric(
+                                                    id = rub.id,
+                                                    chapter = rub.chapter,
+                                                    rubricText = rub.rubricText,
+                                                    remedies = remMap,
+                                                    evaluationGrade = matchedGrade,
+                                                    symptomType = matchedType
                                                 )
-                                            }
+                                            )
                                         }
-                                        .padding(horizontal = 8.dp, vertical = 5.dp),
-                                    color = Color.Transparent
-                                ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                                        Text(
-                                            text = "[${rub.chapter}] ${rub.rubricText} ($displayGrade)",
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isSelected) Color.White else textColor
-                                        )
-                                        Icon(
-                                            imageVector = if (isSelected) Icons.Default.Close else Icons.Default.Add,
-                                            contentDescription = null,
-                                            tint = if (isSelected) Color.White else (if (isDark) TerracottaLight else TerracottaPrimary),
-                                            modifier = Modifier.size(14.dp)
-                                        )
                                     }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp),
+                                color = Color.Transparent
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                    Text(
+                                        text = "[${rub.chapter}] ${rub.rubricText} ($displayGrade)",
+                                        fontSize = 11.sp,
+                                        fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
+                                        color = if (isSelected) Color.White else textColor
+                                    )
+                                    Icon(
+                                        imageVector = if (isSelected) Icons.Default.Close else Icons.Default.Add,
+                                        contentDescription = null,
+                                        tint = if (isSelected) Color.White else accent,
+                                        modifier = Modifier.size(14.dp)
+                                    )
                                 }
                             }
                         }
