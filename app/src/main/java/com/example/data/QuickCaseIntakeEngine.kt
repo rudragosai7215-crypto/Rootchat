@@ -223,15 +223,15 @@ object QuickCaseIntakeEngine {
                 if (text.isBlank()) continue
                 val rawType = sObj.optString("type", "Physical Particular").trim()
                 val type = when {
-                    rawType.contains("Mental", ignoreCase = true) && rawType.contains("General", ignoreCase = true) -> KentHierarchyHelper.MENTAL_GENERAL
-                    rawType.contains("Mental", ignoreCase = true) -> KentHierarchyHelper.MENTAL_PARTICULAR
-                    rawType.contains("General", ignoreCase = true) -> KentHierarchyHelper.PHYSICAL_GENERAL
-                    else -> KentHierarchyHelper.PHYSICAL_PARTICULAR
+                    rawType.contains("Mental", ignoreCase = true) && rawType.contains("General", ignoreCase = true) -> "Mental General"
+                    rawType.contains("Mental", ignoreCase = true) -> "Mental Particular"
+                    rawType.contains("General", ignoreCase = true) -> "Physical General"
+                    else -> "Physical Particular"
                 }
                 val freq = if (sObj.optString("frequency", "").contains("Uncommon", ignoreCase = true)) {
-                    KentHierarchyHelper.FREQ_UNCOMMON
+                    "Uncommon"
                 } else {
-                    KentHierarchyHelper.FREQ_COMMON
+                    "Common"
                 }
                 val grade = when (sObj.optString("grade", "+").trim()) {
                     "+++", "3" -> "+++"
@@ -480,8 +480,8 @@ object QuickCaseIntakeEngine {
         val evalItems = mutableListOf<SymptomEvaluationItem>()
         if (extractedMind.isNotBlank()) {
             val cleanMind = extractedMind.take(120)
-            analysisItems.add(SymptomAnalysisItem(cleanMind, KentHierarchyHelper.MENTAL_GENERAL, KentHierarchyHelper.FREQ_UNCOMMON))
-            evalItems.add(SymptomEvaluationItem(cleanMind, "+++", KentHierarchyHelper.MENTAL_GENERAL, KentHierarchyHelper.FREQ_UNCOMMON))
+            analysisItems.add(SymptomAnalysisItem(cleanMind, "Mental General", "Uncommon"))
+            evalItems.add(SymptomEvaluationItem(cleanMind, "+++", "Mental General", "Uncommon"))
         }
         val genList = buildList {
             if (extractedThermal.isNotBlank()) add("$extractedThermal thermal state")
@@ -491,8 +491,8 @@ object QuickCaseIntakeEngine {
             if (extractedBowel.isNotBlank()) add(extractedBowel)
         }
         genList.forEach { g ->
-            analysisItems.add(SymptomAnalysisItem(g, KentHierarchyHelper.PHYSICAL_GENERAL, KentHierarchyHelper.FREQ_UNCOMMON))
-            evalItems.add(SymptomEvaluationItem(g, "++", KentHierarchyHelper.PHYSICAL_GENERAL, KentHierarchyHelper.FREQ_UNCOMMON))
+            analysisItems.add(SymptomAnalysisItem(g, "Physical General", "Uncommon"))
+            evalItems.add(SymptomEvaluationItem(g, "++", "Physical General", "Uncommon"))
         }
         if (firstComplaintClause.isNotBlank()) {
             val particText = if (modalitySummary.isNotBlank() && !firstComplaintClause.contains(modalitySummary)) {
@@ -500,8 +500,8 @@ object QuickCaseIntakeEngine {
             } else {
                 firstComplaintClause.take(140)
             }
-            analysisItems.add(SymptomAnalysisItem(particText, KentHierarchyHelper.PHYSICAL_PARTICULAR, KentHierarchyHelper.FREQ_COMMON))
-            evalItems.add(SymptomEvaluationItem(particText, "++", KentHierarchyHelper.PHYSICAL_PARTICULAR, KentHierarchyHelper.FREQ_COMMON))
+            analysisItems.add(SymptomAnalysisItem(particText, "Physical Particular", "Common"))
+            evalItems.add(SymptomEvaluationItem(particText, "++", "Physical Particular", "Common"))
         }
 
         val finalAnalysis = if (analysisItems.isNotEmpty() && (!fillEmptyOnly || base.symptomAnalysisList.isEmpty())) analysisItems else base.symptomAnalysisList
