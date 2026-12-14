@@ -409,7 +409,6 @@ object RemedyRelationshipRepository {
     }
 
     fun getStaticRelationships(remedyAbbr: String): RemedyRelationshipSet {
-        ensureDbRemediesLoaded(materiaMedicaRepository)
         val canon = normalizeAbbr(remedyAbbr)
         if (canon.isBlank()) return RemedyRelationshipSet("")
         return classicalTable[canon]?.copy(
@@ -900,7 +899,6 @@ object RemedyRelationshipRepository {
     )
 
     fun matchesPolarityFilter(remedyAbbr: String, filterKey: String): Boolean {
-        ensureDbRemediesLoaded(materiaMedicaRepository)
         val canon = normalizeAbbr(remedyAbbr)
         if (canon.isBlank()) return false
         return when (filterKey.uppercase()) {
