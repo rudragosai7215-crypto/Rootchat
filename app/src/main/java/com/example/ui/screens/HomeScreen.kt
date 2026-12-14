@@ -579,7 +579,7 @@ fun HomeScreen(
                                                         onDismissRequest = { openDatePopoverCaseId = null },
                                                         properties = PopupProperties(focusable = true)
                                                     ) {
-                                                        AnimatedVisibility(
+                                                        androidx.compose.animation.AnimatedVisibility(
                                                             visibleState = popVisible,
                                                             enter = scaleIn(
                                                                 animationSpec = spring(

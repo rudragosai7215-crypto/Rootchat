@@ -955,53 +955,42 @@ fun rememberFieldAttachmentController(
     var previewField by remember { mutableStateOf<String?>(null) }
     var compareField by remember { mutableStateOf<String?>(null) }
     var pendingFieldKey by remember { mutableStateOf("Clinical") }
-    var pendingCameraFile by remember { mutableStateOf<java.io.File?>(null) }
+    var pendingCameraUri by remember { mutableStateOf<Uri?>(null) }
+
+    fun ingestUri(uri: Uri) {
+        val targetField = pendingFieldKey
+        scope.launch {
+            val savedPath = withContext(Dispatchers.IO) { CasePhotoStorage.saveUriToCaseStorage(context, uri, caseId) }
+            if (savedPath != null) {
+                val stage = if (attachments.any { it.category.equals(targetField, ignoreCase = true) }) "Follow-up" else "Before"
+                val item = CaseAttachment(
+                    id = "att_${System.currentTimeMillis()}",
+                    filePath = savedPath,
+                    category = targetField,
+                    stage = stage,
+                    note = "",
+                    capturedDate = KentObservationsCatalog.todayDateFormatted()
+                )
+                onAttachmentsChanged(attachments + item)
+                Toast.makeText(context, "$targetField photo added", Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(context, "Unable to save selected image", Toast.LENGTH_SHORT).show()
+            }
+        }
+    }
 
     val galleryLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
-        if (uri != null) {
-            val targetField = pendingFieldKey
-            scope.launch {
-                val savedPath = withContext(Dispatchers.IO) { CasePhotoStorage.saveImageFromUri(context, caseId, uri) }
-                if (savedPath != null) {
-                    val stage = if (attachments.any { it.category.equals(targetField, ignoreCase = true) }) "Follow-up" else "Before"
-                    val item = CaseAttachment(
-                        id = "att_${System.currentTimeMillis()}",
-                        filePath = savedPath,
-                        category = targetField,
-                        stage = stage,
-                        note = "",
-                        capturedDate = KentObservationsCatalog.todayDateFormatted()
-                    )
-                    onAttachmentsChanged(attachments + item)
-                    Toast.makeText(context, "$targetField photo added", Toast.LENGTH_SHORT).show()
-                }
-            }
-        }
+        if (uri != null) ingestUri(uri)
     }
 
     val cameraLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.TakePicture()
     ) { success ->
-        val file = pendingCameraFile
-        if (success && file != null && file.exists()) {
-            val targetField = pendingFieldKey
-            val stage = if (attachments.any { it.category.equals(targetField, ignoreCase = true) }) "Follow-up" else "Before"
-            val item = CaseAttachment(
-                id = "att_${System.currentTimeMillis()}",
-                filePath = file.absolutePath,
-                category = targetField,
-                stage = stage,
-                note = "",
-                capturedDate = KentObservationsCatalog.todayDateFormatted()
-            )
-            onAttachmentsChanged(attachments + item)
-            Toast.makeText(context, "$targetField photo captured", Toast.LENGTH_SHORT).show()
-        } else {
-            runCatching { file?.delete() }
-        }
-        pendingCameraFile = null
+        val uri = pendingCameraUri
+        pendingCameraUri = null
+        if (success && uri != null) ingestUri(uri)
     }
 
     val controller = remember(caseId, attachments, isDark) {
@@ -1012,8 +1001,8 @@ fun rememberFieldAttachmentController(
             onOpenCameraFor = { fieldKey ->
                 pendingFieldKey = fieldKey
                 runCatching {
-                    val (file, uri) = CasePhotoStorage.createCameraOutputUri(context, caseId)
-                    pendingCameraFile = file
+                    val uri = CasePhotoStorage.createTempCameraUri(context)
+                    pendingCameraUri = uri
                     cameraLauncher.launch(uri)
                 }.onFailure {
                     Toast.makeText(context, "Camera unavailable on this device", Toast.LENGTH_SHORT).show()
@@ -1186,7 +1175,7 @@ fun FieldPhotoPreviewDialog(
                                             .clip(CircleShape)
                                             .background(Color.Black.copy(alpha = 0.56f))
                                             .clickable {
-                                                CasePhotoStorage.deleteAttachmentFile(att.filePath)
+                                                CasePhotoStorage.deleteFileQuietly(att.filePath)
                                                 onAttachmentsChanged(allAttachments.filterNot { it.id == att.id })
                                             },
                                         contentAlignment = Alignment.Center
