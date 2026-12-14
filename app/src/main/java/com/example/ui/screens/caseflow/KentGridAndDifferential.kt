@@ -899,7 +899,7 @@ fun RemedyDifferentiationDialog(
                                 .clip(RoundedCornerShape(999.dp))
                                 .border(
                                     0.8.dp,
-                                    if (showDifferencesOnly) slotColors[0] else tableBorderColor,
+                                    if (showDifferencesOnly) accentTerracotta else tableBorderColor,
                                     RoundedCornerShape(999.dp)
                                 )
                                 .clickable { showDifferencesOnly = !showDifferencesOnly },
