@@ -1147,9 +1147,18 @@ fun RubricDetailDialog(
     onDismiss: () -> Unit,
     repertoryRepository: RepertoryRepository,
     onOpenMateriaMedica: ((String) -> Unit)? = null,
-    isDark: Boolean
+    isDark: Boolean,
+    bookSource: String = "Kent",
+    repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT
 ) {
     val remediesMap = remember(remediesJson) { RepertoryRepository.parseRubricRemedies(remediesJson) }
+    val isBoerickeBook = bookSource.equals("Boericke", ignoreCase = true) ||
+        repertoryType == RepertoryRepository.REPERTORY_BOERICKE
+    val bookAttributionTitle = when {
+        isBoerickeBook -> "Boericke's Clinical Repertory"
+        repertoryType == RepertoryRepository.REPERTORY_EXTENDED_KENT -> "Kent Extended Repertory"
+        else -> "Original Kent Repertory (1897)"
+    }
 
     // RootChart Design System Palette
     val tomeBgColor = if (isDark) DarkBgBase else LightBgBase
@@ -1236,7 +1245,7 @@ fun RubricDetailDialog(
                         )
                         Spacer(modifier = Modifier.height(3.dp))
                         Text(
-                            text = "${remediesMap.size} medicines listed in Kent's Repertorium Homoeopathicum",
+                            text = "${remediesMap.size} medicines listed in $bookAttributionTitle",
                             fontFamily = InterFontFamily,
                             fontStyle = androidx.compose.ui.text.font.FontStyle.Italic,
                             fontSize = 11.sp,
@@ -1435,7 +1444,7 @@ fun RubricDetailDialog(
                         item {
                             Column {
                                 Text(
-                                    text = "Grade 2 · Proven (2 points):",
+                                    text = if (isBoerickeBook) "Grade 2 · Clinically Verified (Italics · 2 pts):" else "Grade 2 · Proven (2 points):",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = InterFontFamily,
@@ -1475,7 +1484,7 @@ fun RubricDetailDialog(
                         item {
                             Column {
                                 Text(
-                                    text = "Grade 1 · Clinical (1 point):",
+                                    text = if (isBoerickeBook) "Grade 1 · Indicated (Roman · 1 pt):" else "Grade 1 · Clinical (1 point):",
                                     fontSize = 11.sp,
                                     fontWeight = FontWeight.SemiBold,
                                     fontFamily = InterFontFamily,
@@ -2169,7 +2178,9 @@ fun RepertoryBrowseDialog(
             onOpenMateriaMedica = { remedyAbbr ->
                 viewedMateriaMedicaRemedy = remedyAbbr
             },
-            isDark = isDark
+            isDark = isDark,
+            bookSource = rub.source ?: "Kent",
+            repertoryType = repertoryType
         )
     }
 

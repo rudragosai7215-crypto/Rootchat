@@ -98,7 +98,13 @@ class RepertoryRepository(
 
             fun addFiltered(list: List<RubricEntity>) {
                 for (item in list) {
-                    if (sourceFilter == null || (item.source ?: "Kent").equals(sourceFilter, ignoreCase = true)) {
+                    val src = item.source ?: "Kent"
+                    val allowed = if (sourceFilter == null) {
+                        src.equals("Kent", ignoreCase = true) || src.equals("Boericke", ignoreCase = true)
+                    } else {
+                        src.equals(sourceFilter, ignoreCase = true)
+                    }
+                    if (allowed) {
                         candidates[item.id] = item
                     }
                 }
@@ -802,9 +808,6 @@ class RepertoryRepository(
         const val REPERTORY_ORIGINAL_KENT = "ORIGINAL_KENT"
         const val REPERTORY_EXTENDED_KENT = "EXTENDED_KENT"
         const val REPERTORY_BOERICKE = "BOERICKE_CLINICAL"
-        const val REPERTORY_BOGER = "BOGER_BBCR"
-        const val REPERTORY_ROBERTS = "ROBERTS_SENSATIONS"
-        const val REPERTORY_NASH = "NASH_REGIONAL"
         const val REPERTORY_ALL_BOOKS = "ALL_REPERTORIES"
 
         const val ORIGINAL_KENT_RUBRIC_COUNT = 73322
@@ -820,24 +823,27 @@ class RepertoryRepository(
         val ALL_REPERTORY_OPTIONS = listOf(
             RepertoryOption(REPERTORY_ORIGINAL_KENT, "Original Kent", "Original Kent Repertory (1897)", "37 classical Kent chapters · 73,322 rubrics · 652 remedies"),
             RepertoryOption(REPERTORY_EXTENDED_KENT, "Kent Extended", "Kent Extended Repertory", "40 chapters incl. Clinical, Blood & Heart · 74,667 rubrics"),
-            RepertoryOption(REPERTORY_BOERICKE, "Boericke", "Boericke's Clinical Repertory", "Pocket Manual clinical & disease headings · 585 remedies"),
-            RepertoryOption(REPERTORY_BOGER, "Boger BBCR", "Boger Boenninghausen (BBCR)", "True 4-grade (1–4) modalities & generals · 492 remedies"),
-            RepertoryOption(REPERTORY_ROBERTS, "Roberts", "Roberts' Sensations As If", "44,063 subjective 'as if' sensations · 554 remedies"),
-            RepertoryOption(REPERTORY_NASH, "Nash", "Nash's Regional Leaders", "Concise region-wise keynote comparisons · 146 remedies")
+            RepertoryOption(REPERTORY_BOERICKE, "Boericke", "Boericke's Clinical Repertory", "25 chapters · 3,248 clinical rubrics · 585 remedies · 2 grades")
         )
 
-        fun sourceForRepertoryType(repertoryType: String): String? = when (repertoryType) {
-            REPERTORY_ORIGINAL_KENT, REPERTORY_EXTENDED_KENT -> "Kent"
-            REPERTORY_BOERICKE -> "Boericke"
-            REPERTORY_BOGER -> "Boger"
-            REPERTORY_ROBERTS -> "Roberts"
-            REPERTORY_NASH -> "Nash"
-            else -> null
+        fun normalizeRepertoryType(repertoryType: String?): String = when (repertoryType) {
+            REPERTORY_EXTENDED_KENT -> REPERTORY_EXTENDED_KENT
+            REPERTORY_BOERICKE -> REPERTORY_BOERICKE
+            REPERTORY_ALL_BOOKS -> REPERTORY_ALL_BOOKS
+            else -> REPERTORY_ORIGINAL_KENT
         }
 
-        fun repertoryDisplayTitle(repertoryType: String): String =
-            ALL_REPERTORY_OPTIONS.firstOrNull { it.key == repertoryType }?.title
-                ?: "Homoeopathic Repertory"
+        fun sourceForRepertoryType(repertoryType: String): String? = when (repertoryType) {
+            REPERTORY_BOERICKE -> "Boericke"
+            REPERTORY_ALL_BOOKS -> null
+            else -> "Kent"
+        }
+
+        fun repertoryDisplayTitle(repertoryType: String): String {
+            val normalized = normalizeRepertoryType(repertoryType)
+            return ALL_REPERTORY_OPTIONS.firstOrNull { it.key == normalized }?.title
+                ?: "Original Kent Repertory (1897)"
+        }
 
         val ORIGINAL_KENT_CHAPTERS: List<String> = listOf(
             "MIND", "VERTIGO", "HEAD", "EYE", "VISION", "EAR", "HEARING", "NOSE",

@@ -182,16 +182,15 @@ class ExampleUnitTest {
 
     @Test
     fun testMultiBookRepertoryMateriaAndDurationOfAction() {
-        assertEquals(6, RepertoryRepository.ALL_REPERTORY_OPTIONS.size)
+        assertEquals(3, RepertoryRepository.ALL_REPERTORY_OPTIONS.size)
         assertFalse(RepertoryRepository.ALL_REPERTORY_OPTIONS.any { it.key == RepertoryRepository.REPERTORY_ALL_BOOKS })
         assertTrue(RepertoryRepository.repertoryDisplayTitle(RepertoryRepository.REPERTORY_ORIGINAL_KENT).contains("Original Kent", ignoreCase = true))
         assertFalse(RepertoryRepository.repertoryDisplayTitle(RepertoryRepository.REPERTORY_ORIGINAL_KENT).contains("Publicum", ignoreCase = true))
         assertEquals("Boericke", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_BOERICKE))
-        assertEquals("Boger", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_BOGER))
-        assertEquals("Roberts", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_ROBERTS))
-        assertEquals("Nash", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_NASH))
+        assertEquals("Kent", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_ORIGINAL_KENT))
+        assertEquals("Kent", RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_EXTENDED_KENT))
         assertEquals(null, RepertoryRepository.sourceForRepertoryType(RepertoryRepository.REPERTORY_ALL_BOOKS))
-        assertTrue(RepertoryRepository.repertoryDisplayTitle(RepertoryRepository.REPERTORY_BOGER).contains("Boger"))
+        assertTrue(RepertoryRepository.repertoryDisplayTitle(RepertoryRepository.REPERTORY_BOERICKE).contains("Boericke"))
 
         assertEquals(5, MateriaMedicaRepository.ALL_BOOKS.size)
         assertTrue(MateriaMedicaRepository.bookDisplayTitle(MateriaMedicaRepository.BOOK_ALLEN).contains("Allen"))

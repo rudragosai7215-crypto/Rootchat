@@ -291,6 +291,22 @@ abstract class AppDatabase : RoomDatabase() {
                                     migrationPrefs.edit().putBoolean("legacy_migration_v6_done", true).apply()
                                 }
 
+                                if (!migrationPrefs.getBoolean("pruned_invalid_reps_b48", false)) {
+                                    try {
+                                        db.execSQL("DELETE FROM kent_rubrics WHERE source IN ('Boger', 'Roberts', 'Nash')")
+                                        var ftsPresent = false
+                                        db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='kent_rubrics_fts' LIMIT 1").use { c ->
+                                            ftsPresent = c.moveToFirst()
+                                        }
+                                        if (ftsPresent) {
+                                            db.execSQL("INSERT INTO kent_rubrics_fts(kent_rubrics_fts) VALUES('rebuild')")
+                                        }
+                                    } catch (e: Exception) {
+                                        Log.w(TAG, "Prune legacy unverified repertories skipped: ${e.message}")
+                                    }
+                                    migrationPrefs.edit().putBoolean("pruned_invalid_reps_b48", true).apply()
+                                }
+
                                 // Verify and ensure Materia Medica is populated
                                 var mmCount = 0
                                 val mmCursor = db.query("SELECT COUNT(*) FROM materia_medica")

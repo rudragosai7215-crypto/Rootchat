@@ -1379,8 +1379,9 @@ fun RepertorizationStep(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
+                    val gridLabel = if (repertoryType == RepertoryRepository.REPERTORY_BOERICKE) "Matrix Grid" else "Kent Grid"
                     IosSegmentedControl(
-                        options = listOf("Kent Grid", "Cards"),
+                        options = listOf(gridLabel, "Cards"),
                         selectedIndex = resultViewMode,
                         onSelect = { resultViewMode = it },
                         isDark = isDark,
@@ -2118,6 +2119,8 @@ fun RepertorizationStep(
                                                                 "Gr $grade × ${rubric.weight} = $weightedPts pts"
                                                             } else {
                                                                 when {
+                                                                    repertoryType == RepertoryRepository.REPERTORY_BOERICKE && grade == 2 -> "Grade 2 (2 pts) · Italics"
+                                                                    repertoryType == RepertoryRepository.REPERTORY_BOERICKE -> "Grade 1 (1 pt) · Roman"
                                                                     grade >= 4 -> "Grade 4 (4 pts) · Capital"
                                                                     grade == 3 -> "Grade 3 (3 pts) · Keynote"
                                                                     grade == 2 -> "Grade 2 (2 pts) · Moderate"
@@ -2254,7 +2257,9 @@ fun RepertorizationStep(
             onOpenMateriaMedica = { abbr ->
                 viewingMateriaMedicaRemedy = abbr
             },
-            isDark = isDark
+            isDark = isDark,
+            bookSource = rub.source ?: "Kent",
+            repertoryType = repertoryType
         )
     }
 

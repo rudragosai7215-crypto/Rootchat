@@ -239,4 +239,8 @@ class MateriaMedicaRepository(
     suspend fun getRemedyDetails(abbrev: String): RemedyNameEntity? {
         return remedyDao.getRemedyByAbbreviation(abbrev)
     }
+
+    suspend fun getAllRemedyNamesSync(): List<RemedyNameEntity> {
+        return remedyDao.getAllRemediesSync()
+    }
 }

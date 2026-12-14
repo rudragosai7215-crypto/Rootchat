@@ -46,95 +46,152 @@ data class RemedyRelationshipSet(
 object RemedyRelationshipRepository {
 
     private val aliasMap = mapOf(
-        "aconite" to "ACON", "acon" to "ACON", "ac" to "ACON",
-        "act" to "CIMIC", "cimic" to "CIMIC",
+        "aconite" to "ACON", "acon" to "ACON", "aco" to "ACON", "ac" to "ACON",
+        "aconitum" to "ACON", "aconitinum" to "ACON",
+        "acet ac" to "ACET-AC", "acetic ac" to "ACET-AC", "acetic acid" to "ACET-AC",
+        "act" to "CIMIC", "act r" to "CIMIC", "actaea" to "CIMIC", "actaea rac" to "CIMIC", "cimic" to "CIMIC", "cimicif" to "CIMIC",
+        "actaea spic" to "ACT-SP", "act sp" to "ACT-SP",
         "agaric" to "AGAR", "agar" to "AGAR",
+        "ail" to "AIL", "ailanthus" to "AIL",
+        "allium c" to "ALL-C", "allium cepa" to "ALL-C", "cepa" to "ALL-C",
+        "allium s" to "ALL-S", "allium sat" to "ALL-S", "all s" to "ALL-S",
+        "alm" to "ALUM", "alumina" to "ALUM", "alum" to "ALUM",
         "alo" to "ALOE", "aloe" to "ALOE",
-        "alumina" to "ALUM", "alum" to "ALUM",
-        "am c" to "AM-C", "am-c" to "AM-C", "amm c" to "AM-C",
+        "am c" to "AM-C", "am-c" to "AM-C", "amm c" to "AM-C", "ammon carb" to "AM-C",
         "amyl" to "AMYL-NS", "amyl nit" to "AMYL-NS",
+        "anacard" to "ANAC", "anac" to "ANAC",
         "ant c" to "ANT-C", "ant-c" to "ANT-C",
-        "ant t" to "ANT-T", "ant-t" to "ANT-T",
+        "ant t" to "ANT-T", "ant-t" to "ANT-T", "tart em" to "ANT-T",
         "ap" to "APIS", "apis" to "APIS",
+        "arg n" to "ARG-N", "arg nit" to "ARG-N", "arg-n" to "ARG-N",
         "arnica" to "ARN", "arn" to "ARN", "arnic" to "ARN",
-        "ars" to "ARS", "arsenicum" to "ARS", "arsen" to "ARS", "ars alb" to "ARS",
+        "ars" to "ARS", "arsenic" to "ARS", "arsenicum" to "ARS", "arsen" to "ARS", "ars alb" to "ARS",
+        "ars iod" to "ARS-I", "ars jod" to "ARS-I",
+        "arum t" to "ARUM-T", "arum" to "ARUM-T",
         "aur" to "AUR",
         "bap" to "BAPT", "bapt" to "BAPT",
         "bar c" to "BAR-C", "bar-c" to "BAR-C",
         "bell" to "BELL", "bellad" to "BELL", "belladonna" to "BELL",
-        "bry" to "BRY", "bryonia" to "BRY",
+        "berb" to "BERB",
+        "bry" to "BRY", "bryon" to "BRY", "bryonia" to "BRY",
+        "cact" to "CACT", "cactus" to "CACT",
         "cal" to "CALC", "calc" to "CALC", "calc-c" to "CALC", "calc c" to "CALC", "calcarea" to "CALC",
-        "calc-p" to "CALC-P", "calc phos" to "CALC-P", "calc p" to "CALC-P",
+        "calc-p" to "CALC-P", "calc ph" to "CALC-P", "calc phos" to "CALC-P", "calc p" to "CALC-P",
         "calad" to "CALAD",
+        "calend" to "CALEND",
         "camph" to "CAMPH", "camphor" to "CAMPH",
-        "can ind" to "CANN-I", "cann i" to "CANN-I",
+        "can ind" to "CANN-I", "cann i" to "CANN-I", "cannab i" to "CANN-I",
         "canth" to "CANTH",
         "carb an" to "CARB-AN", "carb-an" to "CARB-AN",
         "carb v" to "CARB-V", "carb-v" to "CARB-V", "carbo-v" to "CARB-V", "carbo v" to "CARB-V", "carbo veg" to "CARB-V",
-        "caul" to "CAUL",
-        "caust" to "CAUST", "causticum" to "CAUST",
-        "cham" to "CHAM", "chamomilla" to "CHAM",
-        "chel" to "CHEL",
+        "caul" to "CAUL", "cauloph" to "CAUL",
+        "caust" to "CAUST", "caustic" to "CAUST", "causticum" to "CAUST",
+        "cham" to "CHAM", "chamom" to "CHAM", "chamomilla" to "CHAM",
+        "chel" to "CHEL", "chelid" to "CHEL", "chelidon" to "CHEL",
         "chi" to "CHIN", "chin" to "CHIN", "china" to "CHIN", "cinchona" to "CHIN",
+        "chi sul" to "CHIN-S", "chin sul" to "CHIN-S", "chinin" to "CHIN-S",
         "cic" to "CIC",
+        "cin" to "CINA", "cina" to "CINA",
+        "coccul" to "COCC", "cocc" to "COCC",
         "cof" to "COFF", "coff" to "COFF", "coffea" to "COFF",
+        "colch" to "COLCH",
         "coll" to "COLL", "collin" to "COLL",
-        "colo" to "COLOC", "coloc" to "COLOC",
+        "colo" to "COLOC", "coloc" to "COLOC", "colocy" to "COLOC",
         "con" to "CON",
+        "crotal" to "CROT-H", "crotalus" to "CROT-H",
+        "cup" to "CUPR", "cupr" to "CUPR",
         "curare" to "CUR",
-        "dig" to "DIG", "digitalis" to "DIG",
+        "cyclam" to "CYCL", "cycl" to "CYCL",
+        "dig" to "DIG", "digit" to "DIG", "digitalis" to "DIG",
         "dulc" to "DULC",
-        "ferr" to "FERR", "ferrum" to "FERR",
+        "echinac" to "ECHI", "echinacea" to "ECHI",
+        "fer" to "FERR", "ferr" to "FERR", "ferrum" to "FERR",
+        "ferr phos" to "FERR-P",
+        "fl ac" to "FL-AC", "fluor ac" to "FL-AC",
+        "formic acid" to "FORM-AC",
         "gel" to "GELS", "gels" to "GELS",
+        "glo" to "GLON", "glon" to "GLON",
         "graph" to "GRAPH",
+        "grind" to "GRIND", "grindelia" to "GRIND",
+        "hamam" to "HAM", "ham" to "HAM",
+        "helon" to "HELON",
         "hep" to "HEP", "hepar" to "HEP",
-        "hyos" to "HYOS",
-        "ign" to "IGN", "ignatia" to "IGN", "ignat" to "IGN",
+        "hippozoen" to "HIPPOZ",
+        "hydrast" to "HYDR", "hydr" to "HYDR",
+        "hyo" to "HYOS", "hyos" to "HYOS", "hyoscy" to "HYOS",
+        "ign" to "IGN", "ignat" to "IGN", "ignatia" to "IGN",
         "iod" to "IOD",
         "ip" to "IP", "ipec" to "IP", "ipecac" to "IP",
-        "kali-bi" to "KALI-BI", "kali bi" to "KALI-BI", "k bi" to "KALI-BI",
-        "kali-c" to "KALI-C", "kali c" to "KALI-C", "k ca" to "KALI-C", "kali carb" to "KALI-C",
-        "kali-i" to "KALI-I", "kali i" to "KALI-I",
-        "kali-m" to "KALI-M", "kali mur" to "KALI-M",
+        "k bi" to "KALI-BI", "kali-bi" to "KALI-BI", "kali bi" to "KALI-BI", "kali bich" to "KALI-BI",
+        "k ca" to "KALI-C", "kali-c" to "KALI-C", "kali c" to "KALI-C", "kali carb" to "KALI-C",
+        "kali-i" to "KALI-I", "kali i" to "KALI-I", "kali hyd" to "KALI-I",
+        "kali-m" to "KALI-M", "kali m" to "KALI-M", "kali mur" to "KALI-M",
+        "kali nit" to "KALI-N", "kali n" to "KALI-N",
         "kali-p" to "KALI-P", "kali p" to "KALI-P",
-        "kali-s" to "KALI-S", "kali s" to "KALI-S",
-        "lach" to "LACH", "lachesis" to "LACH",
+        "kali-s" to "KALI-S", "kali s" to "KALI-S", "kali sulph" to "KALI-S",
+        "kalm" to "KALM", "kalmia" to "KALM",
+        "kre" to "KREOS", "kreos" to "KREOS", "kreosot" to "KREOS",
+        "lach" to "LACH", "laches" to "LACH", "lachesis" to "LACH",
+        "lathyr" to "LATH",
         "lil" to "LIL-T", "lil t" to "LIL-T",
-        "lyc" to "LYC", "lycop" to "LYC", "lycopodium" to "LYC",
-        "mag-c" to "MAG-C", "mag c" to "MAG-C",
+        "lyc" to "LYC", "lycop" to "LYC", "lycopod" to "LYC", "lycopodium" to "LYC",
+        "mag-c" to "MAG-C", "mag c" to "MAG-C", "mag carb" to "MAG-C",
         "mag-p" to "MAG-P", "mag p" to "MAG-P",
-        "med" to "MED",
+        "med" to "MED", "medor" to "MED",
         "mer" to "MERC", "merc" to "MERC", "mercur" to "MERC", "mercurius" to "MERC",
+        "merc cor" to "MERC-C", "merc-c" to "MERC-C",
+        "mezer" to "MEZ", "mez" to "MEZ",
+        "mosch" to "MOSCH", "moschus" to "MOSCH",
         "mur ac" to "MUR-AC", "mur-ac" to "MUR-AC",
+        "nat c" to "NAT-C", "nat-c" to "NAT-C",
         "nat m" to "NAT-M", "nat-m" to "NAT-M", "nat mur" to "NAT-M",
-        "nat s" to "NAT-S", "nat-s" to "NAT-S",
+        "nat s" to "NAT-S", "nat-s" to "NAT-S", "nat sulph" to "NAT-S",
         "nit-ac" to "NIT-AC", "nit ac" to "NIT-AC", "nitric acid" to "NIT-AC",
         "nux" to "NUX-V", "nux-v" to "NUX-V", "nux v" to "NUX-V", "nux vom" to "NUX-V", "nux vomica" to "NUX-V",
+        "olean" to "OLND", "olnd" to "OLND",
         "op" to "OP", "opium" to "OP",
-        "petr" to "PETR",
+        "paeon" to "PAEON",
+        "paris" to "PAR", "par" to "PAR",
+        "petr" to "PETR", "petrol" to "PETR",
         "ph-ac" to "PH-AC", "ph ac" to "PH-AC", "phos ac" to "PH-AC",
-        "pho" to "PHOS", "phos" to "PHOS", "phosph" to "PHOS", "phosphorus" to "PHOS",
-        "plat" to "PLAT",
+        "pho" to "PHOS", "phos" to "PHOS", "phosph" to "PHOS", "phosphor" to "PHOS", "phosphorus" to "PHOS",
+        "pic ac" to "PIC-AC",
+        "piper meth" to "PIP-M",
+        "plat" to "PLAT", "platina" to "PLAT",
+        "pod" to "PODO", "podoph" to "PODO", "podo" to "PODO",
         "pso" to "PSOR", "psor" to "PSOR", "psorin" to "PSOR", "psorinum" to "PSOR",
-        "pul" to "PULS", "puls" to "PULS", "pulsatilla" to "PULS",
+        "pul" to "PULS", "puls" to "PULS", "pulsat" to "PULS", "pulsatilla" to "PULS",
+        "pyr" to "PYROG", "pyrog" to "PYROG", "pyrogen" to "PYROG",
+        "ranun" to "RAN-B", "ranunculus" to "RAN-B",
         "rhus" to "RHUS-T", "rhus-t" to "RHUS-T", "rhus t" to "RHUS-T", "rhus tox" to "RHUS-T",
         "ruta" to "RUTA",
+        "sabad" to "SABAD", "sabadilla" to "SABAD",
         "sabi" to "SABIN", "sabin" to "SABIN", "sabina" to "SABIN",
+        "sang" to "SANG", "sanguin" to "SANG",
         "sanic" to "SANIC",
         "sars" to "SARS",
+        "sec" to "SEC", "secale" to "SEC",
         "sel" to "SEL", "selen" to "SEL",
         "sep" to "SEP", "sepia" to "SEP",
-        "sil" to "SIL", "silicea" to "SIL",
+        "sil" to "SIL", "silica" to "SIL", "silic" to "SIL", "silicea" to "SIL",
+        "spi" to "SPIG", "spig" to "SPIG",
         "spo" to "SPONG", "spong" to "SPONG",
+        "stan" to "STANN", "stann" to "STANN",
         "staph" to "STAPH",
         "stic" to "STICT", "stict" to "STICT",
-        "stram" to "STRAM",
-        "stramoni" to "STRAM", "stramonium" to "STRAM",
+        "stram" to "STRAM", "stramoni" to "STRAM", "stramonium" to "STRAM",
+        "strychn" to "STRY", "strych" to "STRY",
         "sul" to "SULPH", "sulph" to "SULPH", "sulphur" to "SULPH", "sulf" to "SULPH",
+        "sul ac" to "SUL-AC", "sul-ac" to "SUL-AC", "sulph ac" to "SUL-AC",
+        "syph" to "SYPH",
+        "tabac" to "TAB", "tab" to "TAB",
+        "tereb" to "TER", "ter" to "TER",
         "thu" to "THUJ", "thuj" to "THUJ", "thuja" to "THUJ",
         "tub" to "TUB", "tuberc" to "TUB",
-        "verat" to "VERAT",
+        "val" to "VALER", "valer" to "VALER",
+        "ver" to "VERAT", "ver a" to "VERAT", "ver-a" to "VERAT", "verat" to "VERAT",
         "viol" to "VIOL-O",
+        "wyethia" to "WYE", "wye" to "WYE",
         "zinc" to "ZINC", "zincum" to "ZINC"
     )
 
@@ -150,12 +207,77 @@ object RemedyRelationshipRepository {
         "OTHER", "OTHERS", "SIMILAR", "COMPARE", "COMPLEMENTARY", "FOLLOWS", "FOLLOWED", "ANTIDOTE",
         "ANTIDOTES", "ANTIDOTED", "INIMICAL", "INCOMPATIBLE", "RELATED", "RELATIONS", "RELATIONSHIP",
         "COMPATIBLE", "AGGRAVATES", "AGGRAVATION", "AMELIORATION", "CURED", "CURES", "USEFUL",
-        "OFTEN", "FAILS", "FAILED", "IMPROVED", "ABUSE", "METALS", "GENERALLY", "ANESTHETIC",
+        "FAILS", "FAILED", "IMPROVED", "ABUSE", "METALS", "GENERALLY", "ANESTHETIC",
         "ANAESTHETIC", "VAPORS", "FUMES", "GAS", "CHARCOAL", "ACIDS", "PORK", "MILK", "COFFEE",
-        "TEA", "WINE", "CHILBLAINS", "CHOREA", "PLEURISY", "FURUNCLE", "BOILS", "TEETH", "GUMS",
+        "TEA", "WINE", "ALCOHOL", "CHILBLAINS", "CHOREA", "PLEURISY", "FURUNCLE", "BOILS", "TEETH", "GUMS",
         "CONIFERS", "COMPOSITAE", "NOSODES", "CANCER", "VACCINATION", "WHOOPING", "RHEUMATISM",
-        "TRAUMATISM", "SLEEPLESSNESS", "HAEMORRHAGE", "HEMORRHAGE", "HAEMORRHOIDS", "HEMORRHOIDS"
+        "TRAUMATISM", "SLEEPLESSNESS", "HAEMORRHAGE", "HEMORRHAGE", "HAEMORRHOIDS", "HEMORRHOIDS",
+        "PARTICULARLY", "ESPECIALLY", "FREQUENTLY", "CONSIDERED", "OFTENTIMES", "BESIDES",
+        "LIKE", "SIMILARLY", "ACTING", "FOLLOWING", "PRECEDING", "BETWEEN", "AGAINST", "DURING",
+        "VARIOUS", "CHLOROSIS", "NEURALGIA", "DYSPNOEA", "CATARRH", "ECZEMA", "ASTHMA", "GOUT",
+        "DIABETES", "ALBUMINURIA", "HAY", "FEVER", "INTOXICATION", "EFFECT", "GROUP", "PLACES"
     )
+
+    @Volatile
+    private var dbAbbrSet: Set<String> = emptySet()
+
+    @Volatile
+    private var dbFullNameMap: Map<String, String> = emptyMap()
+
+    @Volatile
+    private var dbFirstWordMap: Map<String, String> = emptyMap()
+
+    @Volatile
+    private var dbWordPairs: List<Pair<String, String>> = emptyList()
+
+    private suspend fun ensureDbRemediesLoaded(materiaMedicaRepository: MateriaMedicaRepository?) {
+        if (dbAbbrSet.isNotEmpty() || materiaMedicaRepository == null) return
+        val all = try {
+            materiaMedicaRepository.getAllRemedyNamesSync()
+        } catch (_: Exception) {
+            emptyList()
+        }
+        if (all.isEmpty()) return
+
+        val abbrs = HashSet<String>(all.size)
+        val fullMap = HashMap<String, String>(all.size * 2)
+        val firstCounts = HashMap<String, MutableList<String>>()
+        val prefixes = ArrayList<Pair<String, String>>(all.size)
+
+        for (r in all) {
+            val ab = r.abbreviation.trim().uppercase()
+            if (ab.isBlank()) continue
+            abbrs.add(ab)
+            val fn = r.fullName.trim().lowercase().replace(".", "")
+            if (fn.isNotBlank()) {
+                fullMap[fn] = ab
+                val words = fn.split(Regex("\\s+")).filter { it.isNotBlank() }
+                if (words.isNotEmpty()) {
+                    val w0 = words[0]
+                    if (w0.length >= 4) {
+                        firstCounts.getOrPut(w0) { mutableListOf() }.add(ab)
+                        prefixes.add(w0 to ab)
+                    }
+                    if (words.size >= 2) {
+                        fullMap["${words[0]} ${words[1]}"] = ab
+                    }
+                }
+            }
+        }
+        val firstUnique = HashMap<String, String>()
+        for ((w, list) in firstCounts) {
+            if (list.size == 1) {
+                firstUnique[w] = list[0]
+            } else {
+                // Prefer shortest canonical polychrest abbr when multiple salts share first word
+                firstUnique[w] = list.minByOrNull { it.length } ?: list[0]
+            }
+        }
+        dbAbbrSet = abbrs
+        dbFullNameMap = fullMap
+        dbFirstWordMap = firstUnique
+        dbWordPairs = prefixes.sortedBy { it.first.length }
+    }
 
     private val classicalTable: Map<String, RemedyRelationshipSet> = mapOf(
         "ACON" to RemedyRelationshipSet("ACON", complementary = listOf("COFF", "SULPH"), followsWell = listOf("ARN", "BELL", "BRY", "PULS", "SPONG", "SULPH"), antidotes = listOf("ACET-AC", "BELL", "CHAM", "NUX-V"), compare = listOf("BELL", "FERR-P", "GELS")),
@@ -287,6 +409,7 @@ object RemedyRelationshipRepository {
     }
 
     fun getStaticRelationships(remedyAbbr: String): RemedyRelationshipSet {
+        ensureDbRemediesLoaded(materiaMedicaRepository)
         val canon = normalizeAbbr(remedyAbbr)
         if (canon.isBlank()) return RemedyRelationshipSet("")
         return classicalTable[canon]?.copy(
@@ -298,6 +421,7 @@ object RemedyRelationshipRepository {
         remedyAbbr: String,
         materiaMedicaRepository: MateriaMedicaRepository?
     ): RemedyRelationshipSet = withContext(Dispatchers.IO) {
+        ensureDbRemediesLoaded(materiaMedicaRepository)
         val canon = normalizeAbbr(remedyAbbr)
         if (canon.isBlank()) return@withContext RemedyRelationshipSet("")
 
@@ -360,11 +484,11 @@ object RemedyRelationshipRepository {
 
         RemedyRelationshipSet(
             remedyAbbreviation = canon,
-            complementary = mergedComp.take(10),
-            followsWell = mergedFollows.take(12),
-            antidotes = mergedAntidotes.take(10),
-            inimical = mergedInimical.take(8),
-            compare = mergedCompare.take(12),
+            complementary = mergedComp,
+            followsWell = mergedFollows,
+            antidotes = mergedAntidotes,
+            inimical = mergedInimical,
+            compare = mergedCompare,
             durationInfo = getDurationForRemedy(canon),
             sourceLabel = contributingNames.joinToString(" · "),
             bySource = perBookList
@@ -432,38 +556,91 @@ object RemedyRelationshipRepository {
         }
     }
 
+    private val dottedTwoWordNorm = listOf(
+        Regex("""(?i)\b(Acet|Nit|Sulph?|Sul|Phos?|Ph|Pic|Mur|Fl|Ox|Benz|Sal|Succin?)\.\s*ac\.?""") to "$1 ac",
+        Regex("""(?i)\bFerr,\s*phos\.?""") to "Ferr phos",
+        Regex("""(?i)\b(Nat|Calc|Kali|Mag|Bar|Am|Merc|Carb|Ant|Arg|Ars|Chi|Allium|Ver|Arum|Lil|Act)\.\s*([a-z]{1,6})\.?""") to "$1 $2",
+        Regex("""(?i)\bK\.\s*(bi|ca|m|i|s|p|n)\.?""") to "K $1"
+    )
+
+    private fun resolveTokenCandidate(rawFirstTwo: String, rawFirstOne: String): String? {
+        if (rawFirstTwo.isNotBlank()) {
+            aliasMap[rawFirstTwo]?.let { return it }
+            dbFullNameMap[rawFirstTwo]?.let { return it }
+        }
+        val firstLower = rawFirstOne.lowercase()
+        val firstUpper = rawFirstOne.uppercase()
+        if (firstUpper in nonRemedyNoiseWords || firstLower.length < 2) return null
+
+        aliasMap[firstLower]?.let { return it }
+        if (firstUpper in dbAbbrSet || firstUpper in validKnownRemedies) return firstUpper
+        dbFullNameMap[firstLower]?.let { return it }
+        dbFirstWordMap[firstLower]?.let { return it }
+
+        if (firstLower.length >= 5) {
+            val matches = dbWordPairs.filter { it.first.startsWith(firstLower) }
+            if (matches.isNotEmpty()) {
+                return matches.minByOrNull { it.first.length }?.second
+            }
+        }
+        return null
+    }
+
     private fun extractRemedyTokens(segment: String, selfCanon: String): List<String> {
         if (segment.isBlank()) return emptyList()
-        val cleaned = segment
-            .replace("\\([^)]*\\)".toRegex(), " ")
+        var cleaned = segment
+            .replace(Regex("""\([^)]*\)""", RegexOption.DOT_MATCHES_ALL), " ")
             .replace("*", " ")
+            .replace("--", ", ")
+            .replace("—", ", ")
             .replace("&", ";")
             .replace(" and ", "; ", ignoreCase = true)
-        val parts = cleaned.split(';', ',', '.', '\n')
+            .replace(" also ", "; ", ignoreCase = true)
+
+        for ((rx, rep) in dottedTwoWordNorm) {
+            cleaned = cleaned.replace(rx, rep)
+        }
+        // Split period-separated abbreviations ("Bell. Cham. Cof.") while keeping hyphenated keys ("Sul-ac. Ver-a.") intact
+        cleaned = cleaned.replace(Regex("""\.(\s+|\n|$)"""), "; ")
+
+        val parts = cleaned.split(';', ',', '\n')
         val out = mutableListOf<String>()
         for (rawPart in parts) {
-            val trimmed = rawPart.trim()
+            val trimmed = rawPart.trim(' ', '.', ':', '-')
             if (trimmed.isBlank()) continue
             val words = trimmed.split("\\s+".toRegex())
                 .filter { it.isNotBlank() }
-                .dropWhile { it.uppercase() in nonRemedyNoiseWords }
+                .dropWhile { it.replace("[^a-zA-Z-]".toRegex(), "").uppercase() in nonRemedyNoiseWords }
             if (words.isEmpty()) continue
 
             val firstTwo = words.take(2).joinToString(" ").replace("[^a-zA-Z-]".toRegex(), " ").trim().lowercase()
             val firstOneRaw = words[0].replace("[^a-zA-Z-]".toRegex(), "").trim()
             if (firstOneRaw.isBlank()) continue
-            val firstOneLower = firstOneRaw.lowercase()
-            val candUpper = firstOneRaw.uppercase()
 
-            val resolved = aliasMap[firstTwo]
-                ?: aliasMap[firstOneLower]
-                ?: if (candUpper in validKnownRemedies) candUpper else null
-
+            val resolved = resolveTokenCandidate(firstTwo, firstOneRaw)
             if (resolved != null && resolved != selfCanon && resolved !in nonRemedyNoiseWords) {
                 out.add(resolved)
             }
         }
         return out.distinct()
+    }
+
+    private fun splitInlineRelationshipClauses(rawBlock: String): String {
+        val cleaned = rawBlock
+            .replace(Regex("""\([^)]*\)""", RegexOption.DOT_MATCHES_ALL), " ")
+            .replace("Complemenatary", "Complementary", ignoreCase = true)
+            .replace("Follows, and is followed by,", "\nFollows well:", ignoreCase = true)
+            .replace("Similar to,", "\nCompare:", ignoreCase = true)
+            .replace(Regex("""(?i)\*?(Compare|Complementary|Antidotes?|Antidoted by|Antidote to|It is antidoted by|It antidotes|Follows well|Followed well by|Followed by|Compatible|Incompatible|Inimical|Similar|Related)(?:\s+(?:in|to|with)\s+[^:;\n]{2,28})?\s*[:;]""")) { m ->
+                "\n" + m.value.trimStart('*').trimEnd(';', ':') + ":"
+            }
+            .replace(Regex("""(?i)\bCompare\s+\*([^*]+)\*""")) { m ->
+                "\nCompare: " + m.groupValues[1]
+            }
+            .replace(Regex("""(?i)\*(\w+)\*\s+often follows(?:\s+it)?""")) { m ->
+                "\nFollows well: " + m.groupValues[1]
+            }
+        return cleaned
     }
 
     private fun parseTaggedLines(
@@ -479,9 +656,9 @@ object RemedyRelationshipRepository {
         val compare = mutableListOf<String>()
 
         var currentBucket: MutableList<String>? = null
-        val lines = textBlock.split('\n')
+        val lines = splitInlineRelationshipClauses(textBlock).split('\n')
         for (rawLine in lines) {
-            val line = rawLine.trim()
+            val line = rawLine.trim().trimStart('*')
             if (line.isBlank()) continue
             if (line.equals("SYMPTOMS.", ignoreCase = true) || line.startsWith("Aggravation", ignoreCase = true) || line.startsWith("Amelioration", ignoreCase = true)) {
                 currentBucket = null
@@ -489,26 +666,30 @@ object RemedyRelationshipRepository {
             }
             val lower = line.lowercase()
             val hasLabel = when {
-                lower.startsWith("complementary") || lower.contains("complementary:") -> {
+                lower.startsWith("complementary") -> {
                     currentBucket = complementary; true
                 }
-                lower.startsWith("inimical") || lower.startsWith("incompatible") || lower.contains("inimical:") || lower.contains("incompatible:") -> {
+                lower.startsWith("inimical") || lower.startsWith("incompatible") -> {
                     currentBucket = inimical; true
                 }
-                lower.startsWith("antidote") || lower.contains("antidotes:") || lower.contains("antidote:") || lower.startsWith("antidoted by") -> {
+                lower.startsWith("antidote") || lower.startsWith("it is antidoted") || lower.startsWith("it antidotes") -> {
                     currentBucket = antidotes; true
                 }
-                lower.startsWith("follows") || lower.startsWith("followed") || lower.startsWith("compatible") || lower.contains("follows well") -> {
+                lower.startsWith("follows") || lower.startsWith("followed") || lower.startsWith("compatible") -> {
                     currentBucket = followsWell; true
                 }
-                lower.startsWith("compare") || lower.startsWith("similar") || lower.startsWith("related") || lower.contains("compare:") -> {
+                lower.startsWith("compare") || lower.startsWith("similar") || lower.startsWith("related") -> {
                     currentBucket = compare; true
                 }
                 else -> false
             }
 
-            val payload = if (hasLabel) {
-                line.substringAfter(':', line.substringAfter(';', "")).trim()
+            val payload = if (hasLabel && line.contains(':')) {
+                line.substringAfter(':').trim()
+            } else if (hasLabel && line.contains(';')) {
+                line.substringAfter(';').trim()
+            } else if (hasLabel) {
+                line.replace(Regex("""^(?i)(Compare|Complementary|Antidotes?|Follows well|Inimical|Incompatible|Similar|Related)\b"""), "").trim()
             } else {
                 line
             }
@@ -719,6 +900,7 @@ object RemedyRelationshipRepository {
     )
 
     fun matchesPolarityFilter(remedyAbbr: String, filterKey: String): Boolean {
+        ensureDbRemediesLoaded(materiaMedicaRepository)
         val canon = normalizeAbbr(remedyAbbr)
         if (canon.isBlank()) return false
         return when (filterKey.uppercase()) {

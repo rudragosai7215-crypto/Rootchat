@@ -264,13 +264,7 @@ object ClassicalRepertoryCatalog {
         allDbChapters: List<String>,
         repertoryType: String = RepertoryRepository.REPERTORY_ORIGINAL_KENT
     ): Pair<List<BrowseChapterItem>, List<BrowseChapterItem>> {
-        if (repertoryType in setOf(
-                RepertoryRepository.REPERTORY_BOERICKE,
-                RepertoryRepository.REPERTORY_BOGER,
-                RepertoryRepository.REPERTORY_ROBERTS,
-                RepertoryRepository.REPERTORY_NASH
-            )
-        ) {
+        if (repertoryType == RepertoryRepository.REPERTORY_BOERICKE) {
             val directItems = allDbChapters.distinct().sorted().mapIndexed { idx, raw ->
                 BrowseChapterItem(
                     id = "book_${raw.lowercase().replace(" ", "_")}",

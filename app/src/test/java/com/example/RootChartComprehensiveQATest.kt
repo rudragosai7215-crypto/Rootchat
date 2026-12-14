@@ -1024,39 +1024,32 @@ class RootChartComprehensiveQATest {
         val refCount = db.referenceBookDao().getTotalCount()
         val organonSections = db.referenceBookDao().getSectionsByBook("ORGANON_6")
         val boerickeRepHits = repertoryRepo.searchRubrics("brain", RepertoryRepository.REPERTORY_BOERICKE)
-        val bogerRepHits = repertoryRepo.searchRubrics("night", RepertoryRepository.REPERTORY_BOGER)
-        val bogerScopedChHits = repertoryRepo.searchRubricsInChapters(
-            chapters = listOf("MIND", "FEVER", "SKIN"),
-            query = "night",
+        val boerickeChHits = repertoryRepo.searchRubricsInChapters(
+            chapters = listOf("HEAD", "MODALITIES"),
+            query = "cold",
             limit = 20,
-            repertoryType = RepertoryRepository.REPERTORY_BOGER
+            repertoryType = RepertoryRepository.REPERTORY_BOERICKE
         )
-        assertTrue("Boger chapter-scoped search must strictly return Boger source only",
-            bogerScopedChHits.all { it.source.equals("Boger", ignoreCase = true) }
+        assertTrue("Boericke chapter-scoped search must strictly return Boericke source only",
+            boerickeChHits.all { it.source.equals("Boericke", ignoreCase = true) }
         )
-        val robertsRepHits = repertoryRepo.searchRubrics("band", RepertoryRepository.REPERTORY_ROBERTS)
         val origRemCount = repertoryRepo.getRemedyCountForType(RepertoryRepository.REPERTORY_ORIGINAL_KENT)
-        val bogerRemCount = repertoryRepo.getRemedyCountForType(RepertoryRepository.REPERTORY_BOGER)
-        val nashRemCount = repertoryRepo.getRemedyCountForType(RepertoryRepository.REPERTORY_NASH)
-        assertTrue("Original Kent remedy count (~652) must differ from Nash (~146)", origRemCount > 600 && nashRemCount in 100..200)
-        assertTrue("Boger remedy count (~492) must differ from Kent", bogerRemCount in 450..550 && bogerRemCount != origRemCount)
+        val boerickeRemCount = repertoryRepo.getRemedyCountForType(RepertoryRepository.REPERTORY_BOERICKE)
+        assertTrue("Original Kent remedy count (~652) must exceed 600", origRemCount > 600)
+        assertTrue("Boericke remedy count (~585) must be 500..650", boerickeRemCount in 500..650)
         assertTrue("MM sections must exceed 20,000 (actual: $mmSections)", mmSections > 20000)
         assertTrue("MM summaries must not be empty", mmSummaries.isNotEmpty())
         assertTrue("Reference sections must be >= 580 for Organon 5th & 6th (actual: $refCount)", refCount >= 580)
         assertTrue("Organon 6th must have 291 sections", organonSections.size >= 290)
         assertTrue("Boericke Clinical Rep search must return hits", boerickeRepHits.isNotEmpty())
-        assertTrue("Boger BBCR search must return hits", bogerRepHits.isNotEmpty())
-        assertTrue("Roberts Sensations search must return hits", robertsRepHits.isNotEmpty())
     }
 
     @Test
-    fun testMultiRepertoryAiRubricSuggesterAcrossAll5Books() = runBlocking {
+    fun testMultiRepertoryAiRubricSuggesterAcrossVerifiedBooks() = runBlocking {
         val suggester = AiRubricSuggester(repertoryRepo)
 
-        // 1. Verify chapter mapping across all non-Kent repertories
+        // 1. Verify chapter mapping for Boericke
         assertTrue(suggester.mapChaptersForRepertory(listOf("EXTREMITIES"), RepertoryRepository.REPERTORY_BOERICKE).contains("LOCOMOTOR SYSTEM"))
-        assertTrue(suggester.mapChaptersForRepertory(listOf("EXTREMITIES"), RepertoryRepository.REPERTORY_BOGER).contains("UPPEREXTREMITIES"))
-        assertTrue(suggester.mapChaptersForRepertory(listOf("COUGH"), RepertoryRepository.REPERTORY_NASH).contains("RESPIRAT"))
 
         // 2. Boericke Clinical: headache / brain symptom strictly returns Boericke rubrics
         val boerickeGroup = suggester.generateCandidatesForSymptom(
@@ -1070,45 +1063,9 @@ class RootChartComprehensiveQATest {
             boerickeGroup.candidates.all { it.rubric.source.equals("Boericke", ignoreCase = true) }
         )
 
-        // 3. Boger BBCR: cold air worse / rheumatism must return Boger source only
-        val bogerGroup = suggester.generateCandidatesForSymptom(
-            symptomIndex = 2,
-            symptomText = "pain knee cold air worse",
-            repertoryType = RepertoryRepository.REPERTORY_BOGER,
-            category = "Physical Particular"
-        )
-        assertTrue("Boger AI must suggest >= 1 verified rubric", bogerGroup.candidates.isNotEmpty())
-        assertTrue("Boger AI must return only Boger source",
-            bogerGroup.candidates.all { it.rubric.source.equals("Boger", ignoreCase = true) }
-        )
-
-        // 4. Roberts Sensations: band around head / bursting sensation must return Roberts source only
-        val robertsGroup = suggester.generateCandidatesForSymptom(
-            symptomIndex = 3,
-            symptomText = "band around head bursting sensation",
-            repertoryType = RepertoryRepository.REPERTORY_ROBERTS,
-            category = "Physical Particular"
-        )
-        assertTrue("Roberts AI must suggest >= 1 verified rubric", robertsGroup.candidates.isNotEmpty())
-        assertTrue("Roberts AI must return only Roberts source",
-            robertsGroup.candidates.all { it.rubric.source.equals("Roberts", ignoreCase = true) }
-        )
-
-        // 5. Nash Regional Leaders: cough / abdominal weakness must return Nash source only
-        val nashGroup = suggester.generateCandidatesForSymptom(
-            symptomIndex = 4,
-            symptomText = "weakness in abdomen worse lying right side",
-            repertoryType = RepertoryRepository.REPERTORY_NASH,
-            category = "Physical Particular"
-        )
-        assertTrue("Nash AI must suggest >= 1 verified rubric", nashGroup.candidates.isNotEmpty())
-        assertTrue("Nash AI must return only Nash source",
-            nashGroup.candidates.all { it.rubric.source.equals("Nash", ignoreCase = true) }
-        )
-
-        // 6. Original Kent guardrails preserved (desire ice cream & hard stool)
+        // 3. Original Kent guardrails preserved (desire ice cream & hard stool)
         val kentIceCream = suggester.generateCandidatesForSymptom(
-            symptomIndex = 5,
+            symptomIndex = 2,
             symptomText = "desire for ice cream",
             repertoryType = RepertoryRepository.REPERTORY_ORIGINAL_KENT
         )
@@ -1163,13 +1120,30 @@ class RootChartComprehensiveQATest {
             }
         )
 
-        // 4. Multi-book Remedy Relationships with real book source attribution
+        // 4. Multi-book Remedy Relationships with real book source attribution & complete Boericke/Clarke recovery
         val sulphRels = RemedyRelationshipRepository.getRelationshipsForRemedy("SULPH", mmRepo)
         assertTrue("Sulphur must attribute multiple real MM sources (got '${sulphRels.sourceLabel}')",
             sulphRels.bySource.size >= 2 && sulphRels.sourceLabel.contains("Classical")
         )
         assertTrue("Sulphur must include Clarke/Allen/Boger/Boericke relations",
             sulphRels.bySource.any { it.bookSource in setOf("Allen", "Clarke", "Boger", "Boericke") }
+        )
+        val aloeRels = RemedyRelationshipRepository.getRelationshipsForRemedy("ALOE", mmRepo)
+        val aloeBoericke = aloeRels.bySource.firstOrNull { it.bookSource == "Boericke" }
+        assertTrue("Boericke Aloe Compare must capture Kali-bi, Lyc, All-s (got ${aloeBoericke?.compare})",
+            aloeBoericke != null && "KALI-BI" in aloeBoericke.compare && "LYC" in aloeBoericke.compare && "ALL-S" in aloeBoericke.compare
+        )
+        assertTrue("Boericke Aloe Antidotes must capture Op & Sulph (got ${aloeBoericke?.antidotes})",
+            aloeBoericke != null && "OP" in aloeBoericke.antidotes && "SULPH" in aloeBoericke.antidotes
+        )
+        val aconRels = RemedyRelationshipRepository.getRelationshipsForRemedy("ACON", mmRepo)
+        val aconClarke = aconRels.bySource.firstOrNull { it.bookSource == "Clarke" }
+        assertTrue("Clarke Aconite Antidotes must capture Acet-ac (not false ACON!) & Bell/Cham",
+            aconClarke != null && "ACET-AC" in aconClarke.antidotes && "BELL" in aconClarke.antidotes && "ACON" !in aconClarke.antidotes
+        )
+        val aconBoericke = aconRels.bySource.firstOrNull { it.bookSource == "Boericke" }
+        assertTrue("Boericke Aconite Compare must capture Bell, Cham, Coff, Ferr-p",
+            aconBoericke != null && "BELL" in aconBoericke.compare && "FERR-P" in aconBoericke.compare
         )
 
         // 5. Kent parent rubric ranking & Roberts prefixed chapter accuracy
