@@ -64,7 +64,7 @@ import com.example.data.KentObservationsCatalog
 import com.example.data.PatientHistoryHelper
 import com.example.data.SymptomAnalysisItem
 import com.example.data.SymptomEvaluationItem
-import com.example.ui.components.CaseAttachmentsSection
+import com.example.ui.components.rememberFieldAttachmentController
 import com.example.ui.components.PatientHistoryDialog
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvoryText
@@ -1114,6 +1114,12 @@ fun GeneralPhysicalExamStep(
     isDark: Boolean,
     caseId: String = "draft"
 ) {
+    val photoCtrl = rememberFieldAttachmentController(
+        caseId = caseId,
+        attachments = formData.attachments,
+        onAttachmentsChanged = { onUpdateForm(formData.copy(attachments = it)) },
+        isDark = isDark
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         IosSectionHeader(title = "General Physical Examination (G.P.E.)", isDark = isDark)
         IosGroupedBox(isDark = isDark) {
@@ -1126,7 +1132,11 @@ fun GeneralPhysicalExamStep(
                         options = listOf("Alert & Oriented", "Drowsy", "Lethargic", "Stuporous", "Unconscious"),
                         onSelect = { onUpdateForm(formData.copy(consciousness = it)) },
                         testTag = "input_gpe_consciousness",
-                        isDark = isDark
+                        isDark = isDark,
+                        onAttachClick = { photoCtrl.openMenu("Consciousness") },
+                        hasAttachment = photoCtrl.hasPhotos("Consciousness"),
+                        onPreviewAttachment = { photoCtrl.openPreview("Consciousness") },
+                        attachMenuContent = { photoCtrl.AttachPopup("Consciousness") }
                     )
                 },
                 rightContent = {
@@ -1136,7 +1146,11 @@ fun GeneralPhysicalExamStep(
                         options = listOf("Moderate", "Lean / Asthenic", "Stout / Obese", "Emaciated"),
                         onSelect = { onUpdateForm(formData.copy(built = it)) },
                         testTag = "input_gpe_built",
-                        isDark = isDark
+                        isDark = isDark,
+                        onAttachClick = { photoCtrl.openMenu("Built") },
+                        hasAttachment = photoCtrl.hasPhotos("Built"),
+                        onPreviewAttachment = { photoCtrl.openPreview("Built") },
+                        attachMenuContent = { photoCtrl.AttachPopup("Built") }
                     )
                 }
             )
@@ -1152,7 +1166,11 @@ fun GeneralPhysicalExamStep(
                         placeholder = "e.g. 172",
                         suffixText = "cm",
                         testTag = "input_gpe_height",
-                        isDark = isDark
+                        isDark = isDark,
+                        onAttachClick = { photoCtrl.openMenu("Height") },
+                        hasAttachment = photoCtrl.hasPhotos("Height"),
+                        onPreviewAttachment = { photoCtrl.openPreview("Height") },
+                        attachMenuContent = { photoCtrl.AttachPopup("Height") }
                     )
                 },
                 rightContent = {
@@ -1163,7 +1181,11 @@ fun GeneralPhysicalExamStep(
                         placeholder = "e.g. 68",
                         suffixText = "kg",
                         testTag = "input_gpe_weight",
-                        isDark = isDark
+                        isDark = isDark,
+                        onAttachClick = { photoCtrl.openMenu("Weight") },
+                        hasAttachment = photoCtrl.hasPhotos("Weight"),
+                        onPreviewAttachment = { photoCtrl.openPreview("Weight") },
+                        attachMenuContent = { photoCtrl.AttachPopup("Weight") }
                     )
                 }
             )
@@ -1179,7 +1201,11 @@ fun GeneralPhysicalExamStep(
                         placeholder = "Dry, moist, pale",
                         quickSuggestions = listOf("Normal", "Dry", "Moist", "Pale", "Flushed"),
                         testTag = "input_gpe_skin",
-                        isDark = isDark
+                        isDark = isDark,
+                        onAttachClick = { photoCtrl.openMenu("Skin") },
+                        hasAttachment = photoCtrl.hasPhotos("Skin"),
+                        onPreviewAttachment = { photoCtrl.openPreview("Skin") },
+                        attachMenuContent = { photoCtrl.AttachPopup("Skin") }
                     )
                 },
                 rightContent = {
@@ -1189,7 +1215,11 @@ fun GeneralPhysicalExamStep(
                         options = listOf("Pink / Normal", "Pale (Pallor)", "Icteric (Yellow)", "Congested", "Cyanotic"),
                         onSelect = { onUpdateForm(formData.copy(conjunctiva = it)) },
                         testTag = "input_gpe_conjunctiva",
-                        isDark = isDark
+                        isDark = isDark,
+                        onAttachClick = { photoCtrl.openMenu("Conjunctiva") },
+                        hasAttachment = photoCtrl.hasPhotos("Conjunctiva"),
+                        onPreviewAttachment = { photoCtrl.openPreview("Conjunctiva") },
+                        attachMenuContent = { photoCtrl.AttachPopup("Conjunctiva") }
                     )
                 }
             )
@@ -1205,7 +1235,11 @@ fun GeneralPhysicalExamStep(
                         placeholder = "Normal, brittle",
                         quickSuggestions = listOf("Normal", "Pale", "Brittle", "Clubbing"),
                         testTag = "input_gpe_nails",
-                        isDark = isDark
+                        isDark = isDark,
+                        onAttachClick = { photoCtrl.openMenu("Nails") },
+                        hasAttachment = photoCtrl.hasPhotos("Nails"),
+                        onPreviewAttachment = { photoCtrl.openPreview("Nails") },
+                        attachMenuContent = { photoCtrl.AttachPopup("Nails") }
                     )
                 },
                 rightContent = {
@@ -1216,7 +1250,11 @@ fun GeneralPhysicalExamStep(
                         placeholder = "Clean, coated",
                         quickSuggestions = listOf("Clean moist", "White coated", "Yellow coated", "Dry", "Mapped"),
                         testTag = "input_gpe_tongue",
-                        isDark = isDark
+                        isDark = isDark,
+                        onAttachClick = { photoCtrl.openMenu("Tongue") },
+                        hasAttachment = photoCtrl.hasPhotos("Tongue"),
+                        onPreviewAttachment = { photoCtrl.openPreview("Tongue") },
+                        attachMenuContent = { photoCtrl.AttachPopup("Tongue") }
                     )
                 }
             )
@@ -1232,7 +1270,11 @@ fun GeneralPhysicalExamStep(
                         placeholder = "Intact, caries",
                         quickSuggestions = listOf("Intact", "Caries", "Bleeding gums", "Dentures"),
                         testTag = "input_gpe_teeth",
-                        isDark = isDark
+                        isDark = isDark,
+                        onAttachClick = { photoCtrl.openMenu("Teeth") },
+                        hasAttachment = photoCtrl.hasPhotos("Teeth"),
+                        onPreviewAttachment = { photoCtrl.openPreview("Teeth") },
+                        attachMenuContent = { photoCtrl.AttachPopup("Teeth") }
                     )
                 },
                 rightContent = {
@@ -1242,21 +1284,15 @@ fun GeneralPhysicalExamStep(
                         options = listOf("Non-palpable", "Cervical Enlarged", "Axillary Enlarged", "Inguinal Enlarged", "Generalized"),
                         onSelect = { onUpdateForm(formData.copy(lymphNodes = it)) },
                         testTag = "input_gpe_lymph",
-                        isDark = isDark
+                        isDark = isDark,
+                        onAttachClick = { photoCtrl.openMenu("Lymph Nodes") },
+                        hasAttachment = photoCtrl.hasPhotos("Lymph Nodes"),
+                        onPreviewAttachment = { photoCtrl.openPreview("Lymph Nodes") },
+                        attachMenuContent = { photoCtrl.AttachPopup("Lymph Nodes") }
                     )
                 }
             )
         }
-
-        Spacer(modifier = Modifier.height(6.dp))
-        CaseAttachmentsSection(
-            caseId = caseId,
-            attachments = formData.attachments,
-            onAttachmentsChanged = { onUpdateForm(formData.copy(attachments = it)) },
-            isDark = isDark,
-            defaultCategory = "Skin / Lesion",
-            defaultStage = "Before"
-        )
     }
 }
 
@@ -1267,8 +1303,15 @@ fun GeneralPhysicalExamStep(
 fun SystemicExamStep(
     formData: ClinicalFormData,
     onUpdateForm: (ClinicalFormData) -> Unit,
-    isDark: Boolean
+    isDark: Boolean,
+    caseId: String = "draft"
 ) {
+    val photoCtrl = rememberFieldAttachmentController(
+        caseId = caseId,
+        attachments = formData.attachments,
+        onAttachmentsChanged = { onUpdateForm(formData.copy(attachments = it)) },
+        isDark = isDark
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         IosSectionHeader(title = "Systemic Examination", isDark = isDark)
         IosGroupedBox(isDark = isDark) {
@@ -1279,7 +1322,11 @@ fun SystemicExamStep(
                 placeholder = "e.g. Vesicular breath sounds bilaterally, wheeze / rhonchi in right base...",
                 minLines = 2,
                 testTag = "input_sys_rs",
-                isDark = isDark
+                isDark = isDark,
+                onAttachClick = { photoCtrl.openMenu("Respiratory") },
+                hasAttachment = photoCtrl.hasPhotos("Respiratory"),
+                onPreviewAttachment = { photoCtrl.openPreview("Respiratory") },
+                attachMenuContent = { photoCtrl.AttachPopup("Respiratory") }
             )
             IosHairlineDivider(isDark)
             IosGroupedTextCell(
@@ -1289,7 +1336,11 @@ fun SystemicExamStep(
                 placeholder = "e.g. S1 S2 heard, no murmurs / gallop...",
                 minLines = 2,
                 testTag = "input_sys_cvs",
-                isDark = isDark
+                isDark = isDark,
+                onAttachClick = { photoCtrl.openMenu("Cardiovascular") },
+                hasAttachment = photoCtrl.hasPhotos("Cardiovascular"),
+                onPreviewAttachment = { photoCtrl.openPreview("Cardiovascular") },
+                attachMenuContent = { photoCtrl.AttachPopup("Cardiovascular") }
             )
             IosHairlineDivider(isDark)
             IosGroupedTextCell(
@@ -1299,7 +1350,11 @@ fun SystemicExamStep(
                 placeholder = "e.g. Soft, non-tender, no hepatosplenomegaly, normal bowel sounds...",
                 minLines = 2,
                 testTag = "input_sys_gis",
-                isDark = isDark
+                isDark = isDark,
+                onAttachClick = { photoCtrl.openMenu("Gastrointestinal") },
+                hasAttachment = photoCtrl.hasPhotos("Gastrointestinal"),
+                onPreviewAttachment = { photoCtrl.openPreview("Gastrointestinal") },
+                attachMenuContent = { photoCtrl.AttachPopup("Gastrointestinal") }
             )
             IosHairlineDivider(isDark)
             IosGroupedTextCell(
@@ -1309,7 +1364,11 @@ fun SystemicExamStep(
                 placeholder = "e.g. Higher functions intact, cranial nerves normal, reflexes 2+...",
                 minLines = 2,
                 testTag = "input_sys_cns",
-                isDark = isDark
+                isDark = isDark,
+                onAttachClick = { photoCtrl.openMenu("CNS") },
+                hasAttachment = photoCtrl.hasPhotos("CNS"),
+                onPreviewAttachment = { photoCtrl.openPreview("CNS") },
+                attachMenuContent = { photoCtrl.AttachPopup("CNS") }
             )
         }
     }
@@ -1325,6 +1384,12 @@ fun InvestigationStep(
     isDark: Boolean,
     caseId: String = "draft"
 ) {
+    val photoCtrl = rememberFieldAttachmentController(
+        caseId = caseId,
+        attachments = formData.attachments,
+        onAttachmentsChanged = { onUpdateForm(formData.copy(attachments = it)) },
+        isDark = isDark
+    )
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         IosSectionHeader(title = "Clinical Investigations & Laboratory Findings", isDark = isDark)
         IosGroupedBox(isDark = isDark) {
@@ -1335,7 +1400,11 @@ fun InvestigationStep(
                 placeholder = "e.g. Hb: 12.4 gm%, TLC: 8,400, ESR: 18 mm/hr, Fasting Blood Sugar: 94 mg/dl...",
                 minLines = 3,
                 testTag = "input_inv_blood",
-                isDark = isDark
+                isDark = isDark,
+                onAttachClick = { photoCtrl.openMenu("Blood") },
+                hasAttachment = photoCtrl.hasPhotos("Blood"),
+                onPreviewAttachment = { photoCtrl.openPreview("Blood") },
+                attachMenuContent = { photoCtrl.AttachPopup("Blood") }
             )
             IosHairlineDivider(isDark)
             IosGroupedTextCell(
@@ -1345,7 +1414,11 @@ fun InvestigationStep(
                 placeholder = "e.g. Routine: Albumin nil, Sugar nil, Pus cells 1-2 / hpf...",
                 minLines = 2,
                 testTag = "input_inv_urine",
-                isDark = isDark
+                isDark = isDark,
+                onAttachClick = { photoCtrl.openMenu("Urine") },
+                hasAttachment = photoCtrl.hasPhotos("Urine"),
+                onPreviewAttachment = { photoCtrl.openPreview("Urine") },
+                attachMenuContent = { photoCtrl.AttachPopup("Urine") }
             )
             IosHairlineDivider(isDark)
             IosGroupedTextCell(
@@ -1355,7 +1428,11 @@ fun InvestigationStep(
                 placeholder = "e.g. Chest X-Ray PA: Clear lung fields, USG Abdomen: Normal liver...",
                 minLines = 3,
                 testTag = "input_inv_radiology",
-                isDark = isDark
+                isDark = isDark,
+                onAttachClick = { photoCtrl.openMenu("Radiology") },
+                hasAttachment = photoCtrl.hasPhotos("Radiology"),
+                onPreviewAttachment = { photoCtrl.openPreview("Radiology") },
+                attachMenuContent = { photoCtrl.AttachPopup("Radiology") }
             )
             IosHairlineDivider(isDark)
             IosGroupedTextCell(
@@ -1365,19 +1442,13 @@ fun InvestigationStep(
                 placeholder = "e.g. 12-lead ECG normal sinus rhythm...",
                 minLines = 2,
                 testTag = "input_inv_other",
-                isDark = isDark
+                isDark = isDark,
+                onAttachClick = { photoCtrl.openMenu("Other Lab") },
+                hasAttachment = photoCtrl.hasPhotos("Other Lab"),
+                onPreviewAttachment = { photoCtrl.openPreview("Other Lab") },
+                attachMenuContent = { photoCtrl.AttachPopup("Other Lab") }
             )
         }
-
-        Spacer(modifier = Modifier.height(6.dp))
-        CaseAttachmentsSection(
-            caseId = caseId,
-            attachments = formData.attachments,
-            onAttachmentsChanged = { onUpdateForm(formData.copy(attachments = it)) },
-            isDark = isDark,
-            defaultCategory = "Lab Report",
-            defaultStage = "Lab"
-        )
     }
 }
 

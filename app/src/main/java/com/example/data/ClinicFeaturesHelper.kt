@@ -249,12 +249,11 @@ object WhatsAppShareHelper {
         clinicDetails: ClinicProfileDetails,
         clinicianName: String
     ): String {
-        val drName = clinicianName.ifBlank { caseEntity.clinicianName }.ifBlank { "Homoeopathic Physician" }
+        val drName = clinicianName.ifBlank { caseEntity.clinicianName }.ifBlank { "Physician" }
         val drLine = buildString {
             append(if (drName.startsWith("Dr", ignoreCase = true)) drName else "Dr. $drName")
             if (clinicDetails.qualification.isNotBlank()) append(" (${clinicDetails.qualification})")
         }
-        val clinicHeader = clinicDetails.clinicName.ifBlank { "RootChart Homoeopathic Clinic" }
         val patientLine = buildString {
             append(form.name.ifBlank { caseEntity.patientName }.ifBlank { "Patient" })
             val ageSex = listOf(form.age.ifBlank { caseEntity.patientAge }, form.sex.ifBlank { caseEntity.patientGender })
@@ -271,36 +270,24 @@ object WhatsAppShareHelper {
         val inst = form.instructions.ifBlank { caseEntity.instructions }
         val advice = form.managementAdvices
         val nextDate = form.followUpDate.ifBlank { caseEntity.followUpDate }
-        val diag = form.finalDiagnosis.ifBlank { form.provisionalDiagnosis }.ifBlank { caseEntity.clinicalDiagnosis }
+        val caseDate = form.date.ifBlank { caseEntity.caseDate }.ifBlank { KentObservationsCatalog.todayDateFormatted() }
 
         return buildString {
-            appendLine("*$clinicHeader*")
-            appendLine(drLine)
-            if (clinicDetails.regNo.isNotBlank()) appendLine("Reg No: ${clinicDetails.regNo}")
-            appendLine("────────────────────")
-            appendLine("*Patient:* $patientLine")
-            appendLine("*Date:* ${form.date.ifBlank { caseEntity.caseDate }.ifBlank { KentObservationsCatalog.todayDateFormatted() }}")
-            if (diag.isNotBlank()) appendLine("*Diagnosis:* $diag")
-            appendLine()
-            appendLine("*Rx (Homoeopathic Medicine):*")
-            appendLine("• *${remName.trim()} ${pot.trim()}*".trim())
-            if (dose.isNotBlank() || rep.isNotBlank()) {
-                appendLine("• Dose: ${listOf(dose, rep).filter { it.isNotBlank() }.joinToString(" · ")}")
+            if (clinicDetails.clinicName.isNotBlank()) {
+                appendLine("*${clinicDetails.clinicName.trim()}*")
+                appendLine("$drLine · $caseDate")
+            } else {
+                appendLine("*$drLine* · $caseDate")
             }
-            if (inst.isNotBlank()) {
-                appendLine("• Instructions: $inst")
-            }
-            appendLine()
-            appendLine("*Precautions:* Take 15 min before/after food. Avoid coffee, mint, camphor, raw onion/garlic near doses.")
-            if (advice.isNotBlank()) {
-                appendLine("*Advice:* $advice")
-            }
-            if (nextDate.isNotBlank()) {
-                appendLine("*Next Follow-Up:* $nextDate")
-            }
-            if (clinicDetails.clinicPhone.isNotBlank()) {
-                appendLine("Clinic Contact: ${clinicDetails.clinicPhone}")
-            }
+            appendLine("Patient: $patientLine")
+            appendLine("*Medicine:* ${listOf(remName.trim(), pot.trim()).filter { it.isNotBlank() }.joinToString(" ")}")
+            val dosage = listOf(dose, rep).filter { it.isNotBlank() }.joinToString(" · ")
+            if (dosage.isNotBlank()) appendLine("*Dose:* $dosage")
+            if (inst.isNotBlank()) appendLine("*Instructions:* $inst")
+            appendLine("*Avoid:* Coffee, mint, camphor, raw onion/garlic (15 min gap)")
+            if (advice.isNotBlank()) appendLine("*Advice:* $advice")
+            if (nextDate.isNotBlank()) appendLine("*Next Visit:* $nextDate")
+            if (clinicDetails.clinicPhone.isNotBlank()) appendLine("Contact: ${clinicDetails.clinicPhone}")
         }.trim()
     }
 
@@ -312,16 +299,16 @@ object WhatsAppShareHelper {
     ): String {
         val drName = clinicianName.ifBlank { caseEntity.clinicianName }.ifBlank { "Doctor" }
         val drLine = if (drName.startsWith("Dr", ignoreCase = true)) drName else "Dr. $drName"
-        val clinic = clinicDetails.clinicName.ifBlank { "RootChart Homoeopathic Clinic" }
         val patient = caseEntity.patientName.ifBlank { "Patient" }
         val rx = listOf(caseEntity.prescribedRemedyFullName.ifBlank { caseEntity.prescribedRemedy }, caseEntity.potency)
             .filter { it.isNotBlank() }
             .joinToString(" ")
+        val sender = if (clinicDetails.clinicName.isNotBlank()) "${clinicDetails.clinicName.trim()} ($drLine)" else drLine
+        val rxPart = if (rx.isNotBlank()) " ($rx)" else ""
         return buildString {
             appendLine("Hello $patient,")
-            appendLine("Reminder from *$clinic* ($drLine) regarding your homoeopathic follow-up scheduled for *$dueDate*.")
-            if (rx.isNotBlank()) appendLine("Last Rx: $rx")
-            append("Please share your symptom progress or visit the clinic.")
+            appendLine("Your follow-up with *$sender* is on *$dueDate*$rxPart.")
+            append("Please reply with your progress or visit the clinic.")
         }
     }
 

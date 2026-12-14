@@ -51,6 +51,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
@@ -403,7 +404,11 @@ fun IosGroupedTextCell(
     quickSuggestions: List<String> = emptyList(),
     imeAction: ImeAction = if (minLines > 1) ImeAction.Default else ImeAction.Next,
     keyboardType: KeyboardType = KeyboardType.Text,
-    trailingIcon: (@Composable () -> Unit)? = null
+    trailingIcon: (@Composable () -> Unit)? = null,
+    onAttachClick: (() -> Unit)? = null,
+    hasAttachment: Boolean = false,
+    onPreviewAttachment: (() -> Unit)? = null,
+    attachMenuContent: (@Composable () -> Unit)? = null
 ) {
     val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
     val labelColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
@@ -465,14 +470,36 @@ fun IosGroupedTextCell(
                         )
                     }
                 }
-                if (minLines >= 2 && value.isNotEmpty() && isFocused && trailingIcon == null) {
-                    Text(
-                        text = "Clear",
-                        fontSize = 10.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = labelColor,
-                        modifier = Modifier.clickable { onValueChange("") }
-                    )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    if (minLines >= 2 && value.isNotEmpty() && isFocused && trailingIcon == null) {
+                        Text(
+                            text = "Clear",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = labelColor,
+                            modifier = Modifier.clickable { onValueChange("") }
+                        )
+                    }
+                    if (onAttachClick != null) {
+                        Box(
+                            modifier = Modifier
+                                .size(22.dp)
+                                .clip(CircleShape)
+                                .clickable { onAttachClick() },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = "Add attachment",
+                                tint = labelColor,
+                                modifier = Modifier.size(15.dp)
+                            )
+                            attachMenuContent?.invoke()
+                        }
+                    }
                 }
             }
             Spacer(modifier = Modifier.height(3.dp))
@@ -534,6 +561,23 @@ fun IosGroupedTextCell(
                         maxLines = 1
                     )
                 }
+                if (hasAttachment && onPreviewAttachment != null) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .clickable { onPreviewAttachment() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Visibility,
+                            contentDescription = "View photos",
+                            tint = labelColor,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                }
                 if (trailingIcon != null) {
                     trailingIcon()
                 }
@@ -589,7 +633,11 @@ fun IosGroupedDropdownCell(
     onSelect: (String) -> Unit,
     isDark: Boolean,
     modifier: Modifier = Modifier,
-    testTag: String = ""
+    testTag: String = "",
+    onAttachClick: (() -> Unit)? = null,
+    hasAttachment: Boolean = false,
+    onPreviewAttachment: (() -> Unit)? = null,
+    attachMenuContent: (@Composable () -> Unit)? = null
 ) {
     var expanded by remember { mutableStateOf(false) }
     val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
@@ -607,15 +655,39 @@ fun IosGroupedDropdownCell(
                 .fillMaxWidth()
                 .padding(horizontal = 13.dp, vertical = 9.dp)
         ) {
-            Text(
-                text = label.toClinicalTitle(),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                color = labelColor,
-                fontFamily = InterFontFamily,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = label.toClinicalTitle(),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    color = labelColor,
+                    fontFamily = InterFontFamily,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                if (onAttachClick != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .clickable { onAttachClick() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = "Add attachment",
+                            tint = labelColor,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        attachMenuContent?.invoke()
+                    }
+                }
+            }
             Spacer(modifier = Modifier.height(3.dp))
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -631,6 +703,24 @@ fun IosGroupedDropdownCell(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+                if (hasAttachment && onPreviewAttachment != null) {
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Box(
+                        modifier = Modifier
+                            .size(22.dp)
+                            .clip(CircleShape)
+                            .clickable { onPreviewAttachment() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Visibility,
+                            contentDescription = "View photos",
+                            tint = labelColor,
+                            modifier = Modifier.size(15.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(8.dp))
+                }
                 Icon(
                     imageVector = Icons.Default.KeyboardArrowDown,
                     contentDescription = null,

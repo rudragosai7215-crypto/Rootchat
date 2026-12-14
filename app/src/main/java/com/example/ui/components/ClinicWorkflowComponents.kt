@@ -5,6 +5,14 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -32,8 +40,10 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AddAPhoto
 import androidx.compose.material.icons.filled.Check
@@ -44,6 +54,8 @@ import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.PhotoLibrary
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.outlined.PhotoCamera
+import androidx.compose.material.icons.outlined.PhotoLibrary
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -56,6 +68,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -67,19 +80,26 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import com.example.data.CaseAttachment
 import com.example.data.CaseEntity
 import com.example.data.CasePhotoStorage
@@ -548,6 +568,8 @@ fun ZoomablePhotoDialog(
 fun BeforeAfterCompareDialog(
     attachments: List<CaseAttachment>,
     isDark: Boolean,
+    title: String = "Before vs After",
+    onAttachmentsChanged: ((List<CaseAttachment>) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val bg = if (isDark) DarkBgBase else LightBgBase
@@ -557,6 +579,7 @@ fun BeforeAfterCompareDialog(
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
     val accent = if (isDark) TerracottaLight else TerracottaPrimary
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
+    val pillBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
 
     val defaultLeft = remember(attachments) {
         attachments.firstOrNull { it.stage == "Before" } ?: attachments.first()
@@ -566,16 +589,21 @@ fun BeforeAfterCompareDialog(
             ?: attachments.lastOrNull { it.id != defaultLeft.id }
             ?: attachments.last()
     }
-    var leftAtt by remember { mutableStateOf(defaultLeft) }
-    var rightAtt by remember { mutableStateOf(defaultRight) }
+    var leftId by remember { mutableStateOf(defaultLeft.id) }
+    var rightId by remember { mutableStateOf(defaultRight.id) }
+    val leftAtt = attachments.firstOrNull { it.id == leftId } ?: defaultLeft
+    val rightAtt = attachments.firstOrNull { it.id == rightId } ?: defaultRight
+
+    var stackedMode by remember { mutableStateOf(false) }
+    var zoomedAtt by remember { mutableStateOf<CaseAttachment?>(null) }
 
     var leftBmp by remember(leftAtt.filePath) { mutableStateOf<Bitmap?>(null) }
     var rightBmp by remember(rightAtt.filePath) { mutableStateOf<Bitmap?>(null) }
     LaunchedEffect(leftAtt.filePath) {
-        leftBmp = withContext(Dispatchers.IO) { CasePhotoStorage.decodeScaledBitmap(leftAtt.filePath, 900) }
+        leftBmp = withContext(Dispatchers.IO) { CasePhotoStorage.decodeScaledBitmap(leftAtt.filePath, 1080) }
     }
     LaunchedEffect(rightAtt.filePath) {
-        rightBmp = withContext(Dispatchers.IO) { CasePhotoStorage.decodeScaledBitmap(rightAtt.filePath, 900) }
+        rightBmp = withContext(Dispatchers.IO) { CasePhotoStorage.decodeScaledBitmap(rightAtt.filePath, 1080) }
     }
 
     Dialog(
@@ -585,64 +613,76 @@ fun BeforeAfterCompareDialog(
         Surface(
             modifier = Modifier
                 .fillMaxWidth(0.96f)
-                .fillMaxHeight(0.84f)
-                .clip(RoundedCornerShape(18.dp))
-                .border(0.9.dp, borderColor, RoundedCornerShape(18.dp)),
+                .fillMaxHeight(0.88f)
+                .clip(RoundedCornerShape(20.dp))
+                .border(0.9.dp, borderColor, RoundedCornerShape(20.dp)),
             color = bg
         ) {
-            Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(modifier = Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
-                        Text(
-                            text = "Before vs After Comparison",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = textColor
-                        )
-                        Text(
-                            text = "Compare clinical lesion or report progress",
-                            fontSize = 11.5.sp,
-                            color = subtextColor
-                        )
+                    Text(
+                        text = title,
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        color = textColor,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(9.dp))
+                            .background(pillBg)
+                            .padding(2.dp),
+                        horizontalArrangement = Arrangement.spacedBy(2.dp)
+                    ) {
+                        listOf(false to "Side", true to "Stacked").forEach { (isStacked, lbl) ->
+                            val active = stackedMode == isStacked
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(7.dp))
+                                    .background(if (active) cardBg else Color.Transparent)
+                                    .clickable { stackedMode = isStacked }
+                                    .padding(horizontal = 9.dp, vertical = 4.dp)
+                            ) {
+                                Text(
+                                    text = lbl,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = if (active) textColor else subtextColor
+                                )
+                            }
+                        }
                     }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = subtextColor)
+                    Spacer(modifier = Modifier.width(4.dp))
+                    IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = subtextColor, modifier = Modifier.size(18.dp))
                     }
                 }
 
-                Row(
-                    modifier = Modifier.weight(1f).fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    listOf(
-                        Triple("BEFORE / LEFT", leftAtt, accent) to { next: CaseAttachment -> leftAtt = next },
-                        Triple("AFTER / RIGHT", rightAtt, accentSage) to { next: CaseAttachment -> rightAtt = next }
-                    ).forEach { (meta, onPick) ->
-                        val (label, att, col) = meta
-                        val bmp = if (label.startsWith("BEFORE")) leftBmp else rightBmp
+                val renderSlot: @Composable (String, CaseAttachment, Bitmap?, Color, (CaseAttachment) -> Unit, Modifier) -> Unit =
+                    { badge, att, bmp, col, onPick, slotMod ->
                         Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight()
-                                .clip(RoundedCornerShape(12.dp))
-                                .border(1.dp, col.copy(alpha = 0.65f), RoundedCornerShape(12.dp)),
+                            modifier = slotMod
+                                .clip(RoundedCornerShape(14.dp))
+                                .border(0.9.dp, col.copy(alpha = 0.5f), RoundedCornerShape(14.dp)),
                             color = cardBg
                         ) {
                             Column(modifier = Modifier.fillMaxSize()) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .background(col.copy(alpha = 0.12f))
-                                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                                        .background(col.copy(alpha = 0.11f))
+                                        .padding(horizontal = 10.dp, vertical = 6.dp),
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(label, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = col)
+                                    Text(badge, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = col)
                                     if (attachments.size > 2) {
                                         Text(
                                             text = "Switch",
@@ -651,28 +691,555 @@ fun BeforeAfterCompareDialog(
                                             color = col,
                                             modifier = Modifier.clickable {
                                                 val idx = attachments.indexOfFirst { it.id == att.id }
-                                                val next = attachments[(idx + 1) % attachments.size]
-                                                onPick(next)
+                                                onPick(attachments[(idx + 1) % attachments.size])
                                             }
                                         )
                                     }
                                 }
                                 Box(
-                                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .fillMaxWidth()
+                                        .clickable { zoomedAtt = att },
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (bmp != null) {
                                         Image(
                                             bitmap = bmp.asImageBitmap(),
-                                            contentDescription = label,
-                                            contentScale = ContentScale.Fit,
-                                            modifier = Modifier.fillMaxSize().padding(4.dp)
+                                            contentDescription = badge,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
                                         )
                                     }
                                 }
-                                Column(modifier = Modifier.padding(8.dp)) {
-                                    Text(att.note.ifBlank { att.category }, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = textColor, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                                    Text(att.capturedDate, fontSize = 10.sp, color = subtextColor)
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(horizontal = 8.dp, vertical = 8.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        text = att.capturedDate,
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = subtextColor,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
+                                    if (onAttachmentsChanged != null) {
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .background(if (isDark) Color(0xFF232326) else Color(0xFFF3F2EE))
+                                                .padding(horizontal = 8.dp, vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            if (att.note.isEmpty()) {
+                                                Text(
+                                                    text = "Add note...",
+                                                    fontSize = 11.5.sp,
+                                                    color = subtextColor.copy(alpha = 0.6f),
+                                                    textAlign = TextAlign.Center
+                                                )
+                                            }
+                                            BasicTextField(
+                                                value = att.note,
+                                                onValueChange = { updatedNote ->
+                                                    onAttachmentsChanged(
+                                                        attachments.map { item ->
+                                                            if (item.id == att.id) item.copy(note = updatedNote) else item
+                                                        }
+                                                    )
+                                                },
+                                                textStyle = TextStyle(
+                                                    fontSize = 11.5.sp,
+                                                    fontWeight = FontWeight.Medium,
+                                                    color = textColor,
+                                                    textAlign = TextAlign.Center,
+                                                    fontFamily = InterFontFamily
+                                                ),
+                                                cursorBrush = SolidColor(col),
+                                                maxLines = 2,
+                                                modifier = Modifier.fillMaxWidth()
+                                            )
+                                        }
+                                    } else if (att.note.isNotBlank()) {
+                                        Text(
+                                            text = att.note,
+                                            fontSize = 11.5.sp,
+                                            color = textColor,
+                                            textAlign = TextAlign.Center,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                if (stackedMode) {
+                    Column(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        renderSlot("FIRST", leftAtt, leftBmp, accent, { leftId = it.id }, Modifier.weight(1f).fillMaxWidth())
+                        renderSlot("LATEST", rightAtt, rightBmp, accentSage, { rightId = it.id }, Modifier.weight(1f).fillMaxWidth())
+                    }
+                } else {
+                    Row(
+                        modifier = Modifier.weight(1f).fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        renderSlot("FIRST", leftAtt, leftBmp, accent, { leftId = it.id }, Modifier.weight(1f).fillMaxHeight())
+                        renderSlot("LATEST", rightAtt, rightBmp, accentSage, { rightId = it.id }, Modifier.weight(1f).fillMaxHeight())
+                    }
+                }
+            }
+        }
+    }
+
+    zoomedAtt?.let { att ->
+        ZoomablePhotoDialog(attachment = att, isDark = isDark, onDismiss = { zoomedAtt = null })
+    }
+}
+
+@Stable
+class FieldAttachmentController(
+    private val attachmentsProvider: () -> List<CaseAttachment>,
+    private val onAttachmentsChanged: (List<CaseAttachment>) -> Unit,
+    private val isDark: Boolean,
+    private val onOpenCameraFor: (String) -> Unit,
+    private val onOpenGalleryFor: (String) -> Unit,
+    private val onRequestMenu: (String?) -> Unit,
+    private val activeMenuProvider: () -> String?,
+    private val onRequestPreview: (String?) -> Unit
+) {
+    fun photosFor(fieldKey: String): List<CaseAttachment> {
+        val normalized = fieldKey.lowercase().trim()
+        return attachmentsProvider().filter { att ->
+            val cat = att.category.lowercase().trim()
+            cat == normalized ||
+                (normalized == "skin" && cat.contains("skin")) ||
+                (normalized == "tongue" && cat.contains("tongue")) ||
+                (normalized.contains("blood") && cat.contains("lab"))
+        }
+    }
+
+    fun hasPhotos(fieldKey: String): Boolean = photosFor(fieldKey).isNotEmpty()
+
+    fun openMenu(fieldKey: String) {
+        onRequestMenu(if (activeMenuProvider() == fieldKey) null else fieldKey)
+    }
+
+    fun openPreview(fieldKey: String) {
+        onRequestMenu(null)
+        onRequestPreview(fieldKey)
+    }
+
+    @Composable
+    fun AttachPopup(fieldKey: String) {
+        if (activeMenuProvider() != fieldKey) return
+        val visibleState = remember(fieldKey) {
+            MutableTransitionState(false).apply { targetState = true }
+        }
+        val surfaceBg = if (isDark) Color(0xEA2B2B30) else Color(0xF5FFFFFF)
+        val borderCol = if (isDark) Color(0x30FFFFFF) else Color(0x18141413)
+        val textColor = if (isDark) CreamIvoryText else DarkBrownText
+        val accent = if (isDark) TerracottaLight else TerracottaPrimary
+        val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
+
+        Popup(
+            alignment = Alignment.TopEnd,
+            offset = IntOffset(0, 56),
+            onDismissRequest = { onRequestMenu(null) },
+            properties = PopupProperties(focusable = true)
+        ) {
+            AnimatedVisibility(
+                visibleState = visibleState,
+                enter = scaleIn(
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow
+                    ),
+                    transformOrigin = TransformOrigin(1f, 0f)
+                ) + fadeIn(),
+                exit = scaleOut(transformOrigin = TransformOrigin(1f, 0f)) + fadeOut()
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(14.dp),
+                    color = surfaceBg,
+                    shadowElevation = 14.dp,
+                    modifier = Modifier
+                        .width(156.dp)
+                        .border(0.8.dp, borderCol, RoundedCornerShape(14.dp))
+                ) {
+                    Column(modifier = Modifier.padding(4.dp)) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    onRequestMenu(null)
+                                    onOpenCameraFor(fieldKey)
+                                }
+                                .padding(horizontal = 11.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoCamera,
+                                contentDescription = null,
+                                tint = accent,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = "Camera",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = textColor
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 8.dp)
+                                .height(0.6.dp)
+                                .background(borderCol)
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    onRequestMenu(null)
+                                    onOpenGalleryFor(fieldKey)
+                                }
+                                .padding(horizontal = 11.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PhotoLibrary,
+                                contentDescription = null,
+                                tint = accentSage,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Text(
+                                text = "Photos",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = textColor
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun rememberFieldAttachmentController(
+    caseId: String,
+    attachments: List<CaseAttachment>,
+    onAttachmentsChanged: (List<CaseAttachment>) -> Unit,
+    isDark: Boolean
+): FieldAttachmentController {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var activeMenuField by remember { mutableStateOf<String?>(null) }
+    var previewField by remember { mutableStateOf<String?>(null) }
+    var compareField by remember { mutableStateOf<String?>(null) }
+    var pendingFieldKey by remember { mutableStateOf("Clinical") }
+    var pendingCameraFile by remember { mutableStateOf<java.io.File?>(null) }
+
+    val galleryLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val targetField = pendingFieldKey
+            scope.launch {
+                val savedPath = withContext(Dispatchers.IO) { CasePhotoStorage.saveImageFromUri(context, caseId, uri) }
+                if (savedPath != null) {
+                    val stage = if (attachments.any { it.category.equals(targetField, ignoreCase = true) }) "Follow-up" else "Before"
+                    val item = CaseAttachment(
+                        id = "att_${System.currentTimeMillis()}",
+                        filePath = savedPath,
+                        category = targetField,
+                        stage = stage,
+                        note = "",
+                        capturedDate = KentObservationsCatalog.todayDateFormatted()
+                    )
+                    onAttachmentsChanged(attachments + item)
+                    Toast.makeText(context, "$targetField photo added", Toast.LENGTH_SHORT).show()
+                }
+            }
+        }
+    }
+
+    val cameraLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.TakePicture()
+    ) { success ->
+        val file = pendingCameraFile
+        if (success && file != null && file.exists()) {
+            val targetField = pendingFieldKey
+            val stage = if (attachments.any { it.category.equals(targetField, ignoreCase = true) }) "Follow-up" else "Before"
+            val item = CaseAttachment(
+                id = "att_${System.currentTimeMillis()}",
+                filePath = file.absolutePath,
+                category = targetField,
+                stage = stage,
+                note = "",
+                capturedDate = KentObservationsCatalog.todayDateFormatted()
+            )
+            onAttachmentsChanged(attachments + item)
+            Toast.makeText(context, "$targetField photo captured", Toast.LENGTH_SHORT).show()
+        } else {
+            runCatching { file?.delete() }
+        }
+        pendingCameraFile = null
+    }
+
+    val controller = remember(caseId, attachments, isDark) {
+        FieldAttachmentController(
+            attachmentsProvider = { attachments },
+            onAttachmentsChanged = onAttachmentsChanged,
+            isDark = isDark,
+            onOpenCameraFor = { fieldKey ->
+                pendingFieldKey = fieldKey
+                runCatching {
+                    val (file, uri) = CasePhotoStorage.createCameraOutputUri(context, caseId)
+                    pendingCameraFile = file
+                    cameraLauncher.launch(uri)
+                }.onFailure {
+                    Toast.makeText(context, "Camera unavailable on this device", Toast.LENGTH_SHORT).show()
+                }
+            },
+            onOpenGalleryFor = { fieldKey ->
+                pendingFieldKey = fieldKey
+                galleryLauncher.launch("image/*")
+            },
+            onRequestMenu = { activeMenuField = it },
+            activeMenuProvider = { activeMenuField },
+            onRequestPreview = { previewField = it }
+        )
+    }
+
+    previewField?.let { fieldKey ->
+        val fieldPhotos = controller.photosFor(fieldKey)
+        if (fieldPhotos.isEmpty()) {
+            previewField = null
+        } else {
+            FieldPhotoPreviewDialog(
+                fieldTitle = fieldKey,
+                photos = fieldPhotos,
+                allAttachments = attachments,
+                onAttachmentsChanged = onAttachmentsChanged,
+                isDark = isDark,
+                onOpenCompare = {
+                    previewField = null
+                    compareField = fieldKey
+                },
+                onDismiss = { previewField = null }
+            )
+        }
+    }
+
+    compareField?.let { fieldKey ->
+        val fieldPhotos = controller.photosFor(fieldKey)
+        if (fieldPhotos.size >= 2) {
+            BeforeAfterCompareDialog(
+                attachments = fieldPhotos,
+                isDark = isDark,
+                title = "$fieldKey · Compare",
+                onAttachmentsChanged = { updatedFieldList ->
+                    val map = updatedFieldList.associateBy { it.id }
+                    onAttachmentsChanged(attachments.map { map[it.id] ?: it })
+                },
+                onDismiss = { compareField = null }
+            )
+        } else {
+            compareField = null
+        }
+    }
+
+    return controller
+}
+
+@Composable
+fun FieldPhotoPreviewDialog(
+    fieldTitle: String,
+    photos: List<CaseAttachment>,
+    allAttachments: List<CaseAttachment>,
+    onAttachmentsChanged: (List<CaseAttachment>) -> Unit,
+    isDark: Boolean,
+    onOpenCompare: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val bg = if (isDark) DarkBgBase else LightBgBase
+    val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
+    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+    val textColor = if (isDark) CreamIvoryText else DarkBrownText
+    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
+    val accent = if (isDark) TerracottaLight else TerracottaPrimary
+    var zoomedAtt by remember { mutableStateOf<CaseAttachment?>(null) }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .fillMaxHeight(0.84f)
+                .clip(RoundedCornerShape(20.dp))
+                .border(0.9.dp, borderColor, RoundedCornerShape(20.dp)),
+            color = bg
+        ) {
+            Column(modifier = Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "$fieldTitle Photos",
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.5.sp,
+                        color = textColor,
+                        modifier = Modifier.weight(1f),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (photos.size >= 2) {
+                            Surface(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(9.dp))
+                                    .clickable { onOpenCompare() },
+                                color = accent.copy(alpha = 0.14f)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(Icons.Default.Compare, contentDescription = null, tint = accent, modifier = Modifier.size(14.dp))
+                                    Text("Compare", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = accent)
+                                }
+                            }
+                        }
+                        IconButton(onClick = onDismiss, modifier = Modifier.size(32.dp)) {
+                            Icon(Icons.Default.Close, contentDescription = "Close", tint = subtextColor, modifier = Modifier.size(18.dp))
+                        }
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier.weight(1f).fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    itemsIndexed(photos, key = { _, att -> att.id }) { _, att ->
+                        var bmp by remember(att.filePath) { mutableStateOf<Bitmap?>(null) }
+                        LaunchedEffect(att.filePath) {
+                            bmp = withContext(Dispatchers.IO) { CasePhotoStorage.decodeScaledBitmap(att.filePath, 960) }
+                        }
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = cardBg,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .border(0.8.dp, borderColor, RoundedCornerShape(14.dp))
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .heightIn(min = 170.dp, max = 240.dp)
+                                        .clip(RoundedCornerShape(10.dp))
+                                        .background(if (isDark) Color(0xFF1F1F22) else Color(0xFFEBEAE6))
+                                        .clickable { zoomedAtt = att },
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (bmp != null) {
+                                        Image(
+                                            bitmap = bmp!!.asImageBitmap(),
+                                            contentDescription = fieldTitle,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Box(
+                                        modifier = Modifier
+                                            .align(Alignment.TopEnd)
+                                            .padding(8.dp)
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(Color.Black.copy(alpha = 0.56f))
+                                            .clickable {
+                                                CasePhotoStorage.deleteAttachmentFile(att.filePath)
+                                                onAttachmentsChanged(allAttachments.filterNot { it.id == att.id })
+                                            },
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Default.Close, contentDescription = "Delete photo", tint = Color.White, modifier = Modifier.size(14.dp))
+                                    }
+                                }
+
+                                Text(
+                                    text = att.capturedDate,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = subtextColor,
+                                    textAlign = TextAlign.Center,
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(if (isDark) Color(0xFF232326) else Color(0xFFF3F2EE))
+                                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (att.note.isEmpty()) {
+                                        Text(
+                                            text = "Add note...",
+                                            fontSize = 12.sp,
+                                            color = subtextColor.copy(alpha = 0.6f),
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                    BasicTextField(
+                                        value = att.note,
+                                        onValueChange = { updatedNote ->
+                                            onAttachmentsChanged(
+                                                allAttachments.map { item ->
+                                                    if (item.id == att.id) item.copy(note = updatedNote) else item
+                                                }
+                                            )
+                                        },
+                                        textStyle = TextStyle(
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = textColor,
+                                            textAlign = TextAlign.Center,
+                                            fontFamily = InterFontFamily
+                                        ),
+                                        cursorBrush = SolidColor(accent),
+                                        maxLines = 3,
+                                        modifier = Modifier.fillMaxWidth()
+                                    )
                                 }
                             }
                         }
@@ -680,6 +1247,10 @@ fun BeforeAfterCompareDialog(
                 }
             }
         }
+    }
+
+    zoomedAtt?.let { att ->
+        ZoomablePhotoDialog(attachment = att, isDark = isDark, onDismiss = { zoomedAtt = null })
     }
 }
 
@@ -913,9 +1484,9 @@ fun PatientRxShareDialog(
     ) {
         Surface(
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .clip(RoundedCornerShape(18.dp))
-                .border(0.9.dp, borderColor, RoundedCornerShape(18.dp)),
+                .fillMaxWidth(0.93f)
+                .clip(RoundedCornerShape(22.dp))
+                .border(0.8.dp, borderColor, RoundedCornerShape(22.dp)),
             color = bg
         ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -924,28 +1495,31 @@ fun PatientRxShareDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isPostCompletion) "Case Saved & Completed" else "Patient Rx & Share",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 17.sp,
-                            color = textColor
-                        )
-                        Text(
-                            text = "Send prescription directly to patient's WhatsApp or export PDF",
-                            fontSize = 11.5.sp,
-                            color = subtextColor
-                        )
-                    }
-                    IconButton(onClick = onDismiss) {
-                        Icon(Icons.Default.Close, contentDescription = "Close", tint = subtextColor)
+                    Text(
+                        text = if (isPostCompletion) "Case Completed" else "Patient Rx & Share",
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 18.sp,
+                        color = textColor
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(30.dp)
+                            .clip(CircleShape)
+                            .background(if (isDark) Color(0xFF2C2C2E) else Color(0xFFECEAE4))
+                            .clickable { onDismiss() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(Icons.Default.Close, contentDescription = "Close", tint = subtextColor, modifier = Modifier.size(16.dp))
                     }
                 }
 
-                // Rx Preview Card
+                // Single iOS Grouped Inset card combining Rx summary + inline phone cell
                 IosGroupedBox(isDark = isDark) {
-                    Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -953,120 +1527,169 @@ fun PatientRxShareDialog(
                         ) {
                             Text(
                                 text = formData.name.ifBlank { caseEntity.patientName }.ifBlank { "Patient" },
-                                fontSize = 14.sp,
+                                fontSize = 15.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = textColor
                             )
                             Text(
                                 text = formData.date.ifBlank { caseEntity.caseDate },
-                                fontSize = 11.sp,
+                                fontSize = 11.5.sp,
                                 color = subtextColor
                             )
                         }
-                        Text(text = "Rx: $remDisplay", fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = accent)
+                        Text(text = remDisplay, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold, color = accent)
                         val dosage = listOf(formData.dose.ifBlank { caseEntity.dose }, formData.repetition.ifBlank { caseEntity.repetition })
                             .filter { it.isNotBlank() }.joinToString(" · ")
-                        if (dosage.isNotBlank()) {
-                            Text(text = "Dosage: $dosage", fontSize = 12.sp, color = subtextColor)
-                        }
                         val nextDate = formData.followUpDate.ifBlank { caseEntity.followUpDate }
-                        if (nextDate.isNotBlank()) {
-                            Text(text = "Next Follow-up: $nextDate", fontSize = 11.5.sp, fontWeight = FontWeight.Medium, color = accentSage)
+                        if (dosage.isNotBlank() || nextDate.isNotBlank()) {
+                            Text(
+                                text = listOfNotNull(
+                                    dosage.ifBlank { null },
+                                    if (nextDate.isNotBlank()) "Follow-up: $nextDate" else null
+                                ).joinToString("  ·  "),
+                                fontSize = 11.5.sp,
+                                color = accentSage
+                            )
+                        }
+                    }
+                    IosHairlineDivider(isDark)
+                    Column(
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            text = "PATIENT WHATSAPP",
+                            fontSize = 10.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            letterSpacing = 0.4.sp,
+                            color = subtextColor
+                        )
+                        Box(modifier = Modifier.fillMaxWidth()) {
+                            if (phoneInput.isEmpty()) {
+                                Text(
+                                    text = "Enter phone or +91 number",
+                                    fontSize = 14.sp,
+                                    color = subtextColor.copy(alpha = 0.55f)
+                                )
+                            }
+                            BasicTextField(
+                                value = phoneInput,
+                                onValueChange = {
+                                    phoneInput = it
+                                    onPhoneUpdated?.invoke(it)
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                                textStyle = TextStyle(
+                                    fontSize = 14.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = textColor,
+                                    fontFamily = InterFontFamily
+                                ),
+                                cursorBrush = SolidColor(waGreen),
+                                modifier = Modifier.fillMaxWidth().testTag("input_share_whatsapp_phone")
+                            )
                         }
                     }
                 }
 
-                OutlinedTextField(
-                    value = phoneInput,
-                    onValueChange = {
-                        phoneInput = it
-                        onPhoneUpdated?.invoke(it)
-                    },
-                    label = { Text("Patient WhatsApp / Phone No.", fontSize = 12.sp) },
-                    placeholder = { Text("e.g. 9876543210 or +91...", fontSize = 12.sp) },
-                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                    singleLine = true,
-                    shape = RoundedCornerShape(10.dp),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = waGreen,
-                        unfocusedBorderColor = borderColor,
-                        focusedTextColor = textColor,
-                        unfocusedTextColor = textColor
-                    ),
-                    modifier = Modifier.fillMaxWidth().testTag("input_share_whatsapp_phone")
-                )
-
-                // Direct Free WhatsApp Text Rx Button
-                Button(
-                    onClick = {
-                        val effectiveForm = formData.copy(phone = phoneInput.trim())
-                        val msg = WhatsAppShareHelper.buildPatientRxWhatsAppText(
-                            caseEntity = caseEntity,
-                            form = effectiveForm,
-                            clinicDetails = clinicDetails,
-                            clinicianName = caseEntity.clinicianName
-                        )
-                        WhatsAppShareHelper.openWhatsAppChat(context, phoneInput, msg)
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = waGreen),
-                    shape = RoundedCornerShape(11.dp),
-                    modifier = Modifier.fillMaxWidth().height(46.dp).testTag("btn_share_whatsapp_direct")
-                ) {
-                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = if (phoneInput.isNotBlank()) "WhatsApp Rx to ${phoneInput.trim()}" else "WhatsApp Patient Rx",
-                        fontWeight = FontWeight.SemiBold,
-                        color = Color.White,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedButton(
-                        onClick = {
-                            val effectiveForm = formData.copy(phone = phoneInput.trim())
-                            val pdf = PdfExporter.exportPatientRxPdf(context, caseEntity, effectiveForm, clinicDetails)
-                            if (pdf != null) PdfExporter.sharePdfToWhatsApp(context, pdf)
-                        },
-                        shape = RoundedCornerShape(11.dp),
-                        modifier = Modifier.weight(1f).height(44.dp).testTag("btn_share_1page_rx_pdf")
+                // Separate iOS Grouped Action List
+                IosGroupedBox(isDark = isDark) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val effectiveForm = formData.copy(phone = phoneInput.trim())
+                                val msg = WhatsAppShareHelper.buildPatientRxWhatsAppText(
+                                    caseEntity = caseEntity,
+                                    form = effectiveForm,
+                                    clinicDetails = clinicDetails,
+                                    clinicianName = caseEntity.clinicianName
+                                )
+                                WhatsAppShareHelper.openWhatsAppChat(context, phoneInput, msg)
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag("btn_share_whatsapp_direct"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text("1-Page Rx PDF", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textColor, maxLines = 1)
+                        Box(
+                            modifier = Modifier.size(34.dp).clip(CircleShape).background(waGreen.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = waGreen, modifier = Modifier.size(16.dp))
+                        }
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("Send WhatsApp Rx", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+                            if (phoneInput.isNotBlank()) {
+                                Text(phoneInput.trim(), fontSize = 11.5.sp, color = waGreen)
+                            }
+                        }
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = subtextColor, modifier = Modifier.size(18.dp))
                     }
 
-                    OutlinedButton(
-                        onClick = {
-                            scope.launch {
-                                val rubrics = RepertoryRepository.parseSelectedRubrics(caseEntity.selectedRubricsJson)
-                                val scores = repertoryRepository?.computeRepertorization(rubrics) ?: emptyList()
-                                val file = PdfExporter.exportCaseToPdf(context, caseEntity, rubrics, scores)
-                                if (file != null) PdfExporter.sharePdf(context, file)
+                    IosHairlineDivider(isDark)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                val effectiveForm = formData.copy(phone = phoneInput.trim())
+                                val pdf = PdfExporter.exportPatientRxPdf(context, caseEntity, effectiveForm, clinicDetails)
+                                if (pdf != null) PdfExporter.sharePdfToWhatsApp(context, pdf)
                             }
-                        },
-                        shape = RoundedCornerShape(11.dp),
-                        modifier = Modifier.weight(1f).height(44.dp).testTag("btn_share_full_dossier_pdf")
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag("btn_share_1page_rx_pdf"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Default.Share, contentDescription = null, tint = accentSage, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(5.dp))
-                        Text("Full Case PDF", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textColor, maxLines = 1)
+                        Box(
+                            modifier = Modifier.size(34.dp).clip(CircleShape).background(accent.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = accent, modifier = Modifier.size(16.dp))
+                        }
+                        Text("Share 1-Page Rx PDF", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = textColor, modifier = Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = subtextColor, modifier = Modifier.size(18.dp))
+                    }
+
+                    IosHairlineDivider(isDark)
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable {
+                                scope.launch {
+                                    val rubrics = RepertoryRepository.parseSelectedRubrics(caseEntity.selectedRubricsJson)
+                                    val scores = repertoryRepository?.computeRepertorization(rubrics) ?: emptyList()
+                                    val file = PdfExporter.exportCaseToPdf(context, caseEntity, rubrics, scores)
+                                    if (file != null) PdfExporter.sharePdf(context, file)
+                                }
+                            }
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
+                            .testTag("btn_share_full_dossier_pdf"),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        Box(
+                            modifier = Modifier.size(34.dp).clip(CircleShape).background(accentSage.copy(alpha = 0.14f)),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = null, tint = accentSage, modifier = Modifier.size(16.dp))
+                        }
+                        Text("Full Case Dossier PDF", fontSize = 14.sp, fontWeight = FontWeight.SemiBold, color = textColor, modifier = Modifier.weight(1f))
+                        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null, tint = subtextColor, modifier = Modifier.size(18.dp))
                     }
                 }
 
                 if (isPostCompletion) {
-                    TextButton(
+                    Button(
                         onClick = onDismiss,
-                        modifier = Modifier.align(Alignment.End)
+                        colors = ButtonDefaults.buttonColors(containerColor = accent),
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier.fillMaxWidth().height(46.dp)
                     ) {
-                        Icon(Icons.Default.Check, contentDescription = null, tint = accent, modifier = Modifier.size(15.dp))
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Text("Done", color = accent, fontWeight = FontWeight.SemiBold)
+                        Text("Done", fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
                     }
                 }
             }

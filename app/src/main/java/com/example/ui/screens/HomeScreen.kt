@@ -1,5 +1,16 @@
 package com.example.ui.screens
 
+import android.app.DatePickerDialog
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.MutableTransitionState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -57,7 +68,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,6 +100,7 @@ import com.example.ui.theme.TABULAR_NUMS
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 
@@ -158,9 +174,20 @@ fun HomeScreen(
         }
     }
 
+    var openDatePopoverCaseId by remember { mutableStateOf<String?>(null) }
+    var recentDoneBackup by remember { mutableStateOf<Triple<String, String, String>?>(null) }
+
+    androidx.compose.runtime.LaunchedEffect(recentDoneBackup) {
+        if (recentDoneBackup != null) {
+            kotlinx.coroutines.delay(5000)
+            recentDoneBackup = null
+        }
+    }
+
+    Box(modifier = modifier.fillMaxSize()) {
     LazyColumn(
-        modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 28.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = if (recentDoneBackup != null) 84.dp else 28.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         // Editorial Header Row
@@ -338,14 +365,16 @@ fun HomeScreen(
             }
         }
 
-        // Today's / Upcoming Follow-Up Queue
-        if (followUpQueue.isNotEmpty() && searchQuery.isBlank()) {
+        // Follow-up Queue (replaces Recent Consultations when search is blank)
+        if (searchQuery.isBlank()) {
             item {
                 val waGreen = if (isDark) Color(0xFF34D399) else Color(0xFF1F8A4C)
                 val redColor = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+                val amberColor = if (isDark) Color(0xFFFBBF24) else Color(0xFFB45309)
                 val pillBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+                val summaryBoxBg = if (isDark) Color(0xFF222225) else Color(0xFFF3F2EE)
 
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
@@ -359,12 +388,20 @@ fun HomeScreen(
                             letterSpacing = (-0.25).sp,
                             color = textColor
                         )
-                        Text(
-                            text = "${followUpQueue.size} scheduled",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = accentTerracotta
-                        )
+                        if (caseList.isNotEmpty()) {
+                            Text(
+                                text = "See all (${caseList.size})",
+                                fontFamily = InterFontFamily,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentTerracotta,
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .clickable { onViewAllLibrary() }
+                                    .padding(horizontal = 6.dp, vertical = 4.dp)
+                                    .testTag("btn_view_all_library")
+                            )
+                        }
                     }
 
                     // Clean Segmented Pills (Today / Missed / Upcoming)
@@ -387,7 +424,10 @@ fun HomeScreen(
                                     .weight(1f)
                                     .clip(RoundedCornerShape(8.dp))
                                     .background(if (active) cardSurface else Color.Transparent)
-                                    .clickable { selectedFuTab = idx }
+                                    .clickable {
+                                        openDatePopoverCaseId = null
+                                        selectedFuTab = idx
+                                    }
                                     .padding(vertical = 7.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -402,12 +442,12 @@ fun HomeScreen(
                         }
                     }
 
-                    GlassPanel(
-                        modifier = Modifier.fillMaxWidth(),
-                        isDark = isDark,
-                        shape = RoundedCornerShape(16.dp)
-                    ) {
-                        if (visibleFollowUps.isEmpty()) {
+                    if (visibleFollowUps.isEmpty()) {
+                        GlassPanel(
+                            modifier = Modifier.fillMaxWidth(),
+                            isDark = isDark,
+                            shape = RoundedCornerShape(16.dp)
+                        ) {
                             Text(
                                 text = when (selectedFuTab) {
                                     0 -> "No follow-ups due today"
@@ -416,61 +456,261 @@ fun HomeScreen(
                                 },
                                 fontSize = 12.5.sp,
                                 color = subtextColor,
-                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 16.dp)
                             )
-                        } else {
-                            Column(modifier = Modifier.fillMaxWidth()) {
-                                visibleFollowUps.forEachIndexed { idx, fu ->
-                                    val badgeColor = when (fu.bucket) {
-                                        FollowUpBucket.TODAY -> accentTerracotta
-                                        FollowUpBucket.OVERDUE -> redColor
-                                        FollowUpBucket.UPCOMING -> accentSage
-                                    }
-                                    val badgeText = when (fu.bucket) {
-                                        FollowUpBucket.TODAY -> "Today"
-                                        FollowUpBucket.OVERDUE -> "Due ${fu.dueDateStr}"
-                                        FollowUpBucket.UPCOMING -> fu.dueDateStr
-                                    }
+                        }
+                    } else {
+                        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            visibleFollowUps.forEach { fu ->
+                                val isAcute = fu.caseEntity.caseType.equals("ACUTE", ignoreCase = true)
+                                val typeCol = if (isAcute) accentTerracotta else accentSage
+                                val badgeColor = when (fu.bucket) {
+                                    FollowUpBucket.TODAY -> amberColor
+                                    FollowUpBucket.OVERDUE -> redColor
+                                    FollowUpBucket.UPCOMING -> accentSage
+                                }
+                                val badgeText = when (fu.bucket) {
+                                    FollowUpBucket.TODAY -> "Today"
+                                    FollowUpBucket.OVERDUE -> "Due ${fu.dueDateStr}"
+                                    FollowUpBucket.UPCOMING -> fu.dueDateStr
+                                }
+                                val diagnosisText = fu.form.finalDiagnosis
+                                    .ifBlank { fu.form.provisionalDiagnosis }
+                                    .ifBlank { fu.caseEntity.clinicalDiagnosis }
+                                    .ifBlank { "Not specified" }
+                                val remedyText = listOf(
+                                    fu.form.prescribedRemedyFullName
+                                        .ifBlank { fu.caseEntity.prescribedRemedyFullName }
+                                        .ifBlank { fu.form.prescribedRemedy.ifBlank { fu.caseEntity.prescribedRemedy } },
+                                    fu.form.potency.ifBlank { fu.caseEntity.potency }
+                                ).filter { it.isNotBlank() }.joinToString(" ").ifBlank { "Pending Similimum" }
+
+                                GlassPanel(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    isDark = isDark,
+                                    shape = RoundedCornerShape(16.dp)
+                                ) {
                                     Column(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable { onOpenCase(fu.caseEntity.id) }
-                                            .padding(horizontal = 14.dp, vertical = 11.dp),
-                                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                                            .padding(horizontal = 13.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
                                     ) {
+                                        // Top Row: A/C Badge + Patient Name (tap opens case) + Tappable Date Pill
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Text(
-                                                text = fu.caseEntity.patientName.ifBlank { "Unnamed Patient" },
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.SemiBold,
-                                                color = textColor,
-                                                maxLines = 1,
-                                                overflow = TextOverflow.Ellipsis,
-                                                modifier = Modifier.weight(1f).padding(end = 8.dp)
-                                            )
-                                            Box(
+                                            Row(
                                                 modifier = Modifier
-                                                    .clip(RoundedCornerShape(6.dp))
-                                                    .background(badgeColor.copy(alpha = 0.13f))
-                                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                                    .weight(1f)
+                                                    .padding(end = 8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
                                             ) {
-                                                Text(badgeText, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = badgeColor)
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(34.dp)
+                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .background(typeCol.copy(alpha = 0.13f)),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = if (isAcute) "A" else "C",
+                                                        fontFamily = InterFontFamily,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        fontSize = 13.5.sp,
+                                                        color = typeCol
+                                                    )
+                                                }
+                                                Text(
+                                                    text = fu.caseEntity.patientName.ifBlank { "Unnamed Patient" },
+                                                    fontFamily = InterFontFamily,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = textColor,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+
+                                            // Tappable Date Pill + Animated Frosted Date Popover
+                                            Box {
+                                                Surface(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(999.dp))
+                                                        .border(0.7.dp, badgeColor.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
+                                                        .clickable {
+                                                            openDatePopoverCaseId = if (openDatePopoverCaseId == fu.caseEntity.id) null else fu.caseEntity.id
+                                                        },
+                                                    color = badgeColor.copy(alpha = 0.12f)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                        verticalAlignment = Alignment.CenterVertically,
+                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    ) {
+                                                        Icon(
+                                                            imageVector = Icons.Default.CalendarToday,
+                                                            contentDescription = "Change date",
+                                                            tint = badgeColor,
+                                                            modifier = Modifier.size(11.dp)
+                                                        )
+                                                        Text(
+                                                            text = badgeText,
+                                                            fontSize = 11.sp,
+                                                            fontWeight = FontWeight.Bold,
+                                                            color = badgeColor
+                                                        )
+                                                    }
+                                                }
+
+                                                if (openDatePopoverCaseId == fu.caseEntity.id) {
+                                                    val popVisible = remember(fu.caseEntity.id) {
+                                                        MutableTransitionState(false).apply { targetState = true }
+                                                    }
+                                                    val popBg = if (isDark) Color(0xEA2B2B30) else Color(0xF6FFFFFF)
+                                                    val popBorder = if (isDark) Color(0x30FFFFFF) else Color(0x18141413)
+                                                    Popup(
+                                                        alignment = Alignment.TopEnd,
+                                                        offset = IntOffset(0, 74),
+                                                        onDismissRequest = { openDatePopoverCaseId = null },
+                                                        properties = PopupProperties(focusable = true)
+                                                    ) {
+                                                        AnimatedVisibility(
+                                                            visibleState = popVisible,
+                                                            enter = scaleIn(
+                                                                animationSpec = spring(
+                                                                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                                                                    stiffness = Spring.StiffnessMediumLow
+                                                                ),
+                                                                transformOrigin = TransformOrigin(1f, 0f)
+                                                            ) + fadeIn(),
+                                                            exit = scaleOut(transformOrigin = TransformOrigin(1f, 0f)) + fadeOut()
+                                                        ) {
+                                                            Surface(
+                                                                shape = RoundedCornerShape(14.dp),
+                                                                color = popBg,
+                                                                shadowElevation = 14.dp,
+                                                                modifier = Modifier
+                                                                    .width(172.dp)
+                                                                    .border(0.8.dp, popBorder, RoundedCornerShape(14.dp))
+                                                            ) {
+                                                                Column(modifier = Modifier.padding(4.dp)) {
+                                                                    listOf(
+                                                                        "Today" to FollowUpQueueHelper.addDaysFormatted(0),
+                                                                        "+3 Days" to FollowUpQueueHelper.addDaysFormatted(3),
+                                                                        "+7 Days" to FollowUpQueueHelper.addDaysFormatted(7),
+                                                                        "+15 Days" to FollowUpQueueHelper.addDaysFormatted(15)
+                                                                    ).forEach { (lbl, dateVal) ->
+                                                                        Row(
+                                                                            modifier = Modifier
+                                                                                .fillMaxWidth()
+                                                                                .clip(RoundedCornerShape(9.dp))
+                                                                                .clickable {
+                                                                                    openDatePopoverCaseId = null
+                                                                                    onRescheduleFollowUp(fu.caseEntity.id, dateVal)
+                                                                                }
+                                                                                .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                                                            verticalAlignment = Alignment.CenterVertically
+                                                                        ) {
+                                                                            Text(lbl, fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+                                                                            Text(dateVal.substringBeforeLast("/"), fontSize = 11.sp, color = subtextColor)
+                                                                        }
+                                                                    }
+                                                                    Box(
+                                                                        modifier = Modifier
+                                                                            .fillMaxWidth()
+                                                                            .padding(horizontal = 8.dp, vertical = 2.dp)
+                                                                            .height(0.7.dp)
+                                                                            .background(popBorder)
+                                                                    )
+                                                                    Row(
+                                                                        modifier = Modifier
+                                                                            .fillMaxWidth()
+                                                                            .clip(RoundedCornerShape(9.dp))
+                                                                            .clickable {
+                                                                                openDatePopoverCaseId = null
+                                                                                val cal = Calendar.getInstance()
+                                                                                DatePickerDialog(
+                                                                                    context,
+                                                                                    { _, year, month, dayOfMonth ->
+                                                                                        val picked = String.format(Locale.getDefault(), "%02d/%02d/%04d", dayOfMonth, month + 1, year)
+                                                                                        onRescheduleFollowUp(fu.caseEntity.id, picked)
+                                                                                    },
+                                                                                    cal.get(Calendar.YEAR),
+                                                                                    cal.get(Calendar.MONTH),
+                                                                                    cal.get(Calendar.DAY_OF_MONTH)
+                                                                                ).show()
+                                                                            }
+                                                                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                                                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                                                        verticalAlignment = Alignment.CenterVertically
+                                                                    ) {
+                                                                        Text("Calendar...", fontSize = 12.5.sp, fontWeight = FontWeight.SemiBold, color = accentTerracotta)
+                                                                        Icon(Icons.Default.CalendarToday, contentDescription = null, tint = accentTerracotta, modifier = Modifier.size(13.dp))
+                                                                    }
+                                                                }
+                                                            }
+                                                        }
+                                                    }
+                                                }
                                             }
                                         }
-                                        Text(
-                                            text = fu.subtitle,
-                                            fontSize = 12.sp,
-                                            color = subtextColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+
+                                        // Middle Rounded Summary Box (Diagnosis + Remedy)
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(11.dp))
+                                                .background(summaryBoxBg)
+                                                .padding(horizontal = 11.dp, vertical = 9.dp),
+                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            Row(modifier = Modifier.fillMaxWidth()) {
+                                                Text(
+                                                    text = "Diagnosis:",
+                                                    fontSize = 12.sp,
+                                                    color = subtextColor,
+                                                    modifier = Modifier.width(72.dp)
+                                                )
+                                                Text(
+                                                    text = diagnosisText,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = textColor,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                            Row(modifier = Modifier.fillMaxWidth()) {
+                                                Text(
+                                                    text = "Remedy:",
+                                                    fontSize = 12.sp,
+                                                    color = subtextColor,
+                                                    modifier = Modifier.width(72.dp)
+                                                )
+                                                Text(
+                                                    text = remedyText,
+                                                    fontSize = 12.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = accentTerracotta,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.weight(1f)
+                                                )
+                                            }
+                                        }
+
+                                        // Bottom Actions Row: Remind (left) & Done (right) with exact original icons
                                         Row(
-                                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
                                         ) {
                                             Surface(
                                                 modifier = Modifier
@@ -488,28 +728,12 @@ fun HomeScreen(
                                                 color = waGreen.copy(alpha = 0.13f)
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                                 ) {
                                                     Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = waGreen, modifier = Modifier.size(12.dp))
-                                                    Text("Remind", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = waGreen)
-                                                }
-                                            }
-
-                                            Surface(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .clickable { onMarkFollowUpDone(fu.caseEntity.id) },
-                                                color = accentSage.copy(alpha = 0.13f)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Icon(Icons.Default.Check, contentDescription = null, tint = accentSage, modifier = Modifier.size(12.dp))
-                                                    Text("Done", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = accentSage)
+                                                    Text("Remind", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = waGreen)
                                                 }
                                             }
 
@@ -517,38 +741,26 @@ fun HomeScreen(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
                                                     .clickable {
-                                                        onRescheduleFollowUp(fu.caseEntity.id, FollowUpQueueHelper.addDaysFormatted(7))
+                                                        openDatePopoverCaseId = null
+                                                        recentDoneBackup = Triple(
+                                                            fu.caseEntity.id,
+                                                            fu.caseEntity.patientName.ifBlank { "Patient" },
+                                                            fu.dueDateStr
+                                                        )
+                                                        onMarkFollowUpDone(fu.caseEntity.id)
                                                     },
-                                                color = pillBg
+                                                color = accentSage.copy(alpha = 0.13f)
                                             ) {
                                                 Row(
-                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
                                                     verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                                                 ) {
-                                                    Icon(Icons.Default.CalendarToday, contentDescription = null, tint = textColor, modifier = Modifier.size(11.dp))
-                                                    Text("+7d", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+                                                    Icon(Icons.Default.Check, contentDescription = null, tint = accentSage, modifier = Modifier.size(12.dp))
+                                                    Text("Done", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = accentSage)
                                                 }
                                             }
-
-                                            Surface(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .clickable { onOpenCase(fu.caseEntity.id) },
-                                                color = pillBg
-                                            ) {
-                                                Text(
-                                                    text = "Open",
-                                                    fontSize = 11.sp,
-                                                    fontWeight = FontWeight.SemiBold,
-                                                    color = textColor,
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
-                                                )
-                                            }
                                         }
-                                    }
-                                    if (idx < visibleFollowUps.lastIndex) {
-                                        HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
                                     }
                                 }
                             }
@@ -556,25 +768,22 @@ fun HomeScreen(
                     }
                 }
             }
-        }
-
-        // Recent Consultations Header
-        item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text(
-                    text = "Recent Consultations",
-                    fontFamily = InterFontFamily,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 15.5.sp,
-                    letterSpacing = (-0.25).sp,
-                    color = textColor
-                )
-
-                if (caseList.isNotEmpty()) {
+        } else {
+            // Search results view when user types in top search bar
+            item {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Matching Cases (${filteredCases.size})",
+                        fontFamily = InterFontFamily,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 15.5.sp,
+                        letterSpacing = (-0.25).sp,
+                        color = textColor
+                    )
                     Text(
                         text = "See all (${caseList.size})",
                         fontFamily = InterFontFamily,
@@ -585,71 +794,69 @@ fun HomeScreen(
                             .clip(RoundedCornerShape(8.dp))
                             .clickable { onViewAllLibrary() }
                             .padding(horizontal = 6.dp, vertical = 4.dp)
-                            .testTag("btn_view_all_library")
                     )
                 }
             }
-        }
 
-        // Clean Grouped List or Empty State
-        if (filteredCases.isEmpty()) {
-            item {
-                GlassPanel(
-                    modifier = Modifier.fillMaxWidth(),
-                    isDark = isDark
-                ) {
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(28.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.Center
+            if (filteredCases.isEmpty()) {
+                item {
+                    GlassPanel(
+                        modifier = Modifier.fillMaxWidth(),
+                        isDark = isDark
                     ) {
-                        Box(
+                        Column(
                             modifier = Modifier
-                                .size(44.dp)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(accentTerracotta.copy(alpha = 0.12f)),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.MedicalServices,
-                                contentDescription = null,
-                                tint = accentTerracotta,
-                                modifier = Modifier.size(22.dp)
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(accentTerracotta.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.MedicalServices,
+                                    contentDescription = null,
+                                    tint = accentTerracotta,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.height(10.dp))
+                            Text(
+                                text = "No matching cases",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.5.sp,
+                                color = textColor
                             )
                         }
-                        Spacer(modifier = Modifier.height(10.dp))
-                        Text(
-                            text = if (searchQuery.isNotEmpty()) "No matching cases" else "No consultations yet",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.5.sp,
-                            color = textColor
-                        )
                     }
                 }
-            }
-        } else {
-            item {
-                GlassPanel(
-                    modifier = Modifier.fillMaxWidth(),
-                    isDark = isDark,
-                    shape = RoundedCornerShape(16.dp)
-                ) {
-                    Column(modifier = Modifier.fillMaxWidth()) {
-                        filteredCases.forEachIndexed { index, caseItem ->
-                            HomeCaseRow(
-                                caseEntity = caseItem,
-                                isDark = isDark,
-                                onClick = { onOpenCase(caseItem.id) }
-                            )
-                            if (index < filteredCases.lastIndex) {
-                                HorizontalDivider(
-                                    thickness = 0.8.dp,
-                                    color = dividerColor,
-                                    modifier = Modifier.padding(start = 62.dp)
+            } else {
+                item {
+                    GlassPanel(
+                        modifier = Modifier.fillMaxWidth(),
+                        isDark = isDark,
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            filteredCases.forEachIndexed { index, caseItem ->
+                                HomeCaseRow(
+                                    caseEntity = caseItem,
+                                    isDark = isDark,
+                                    onClick = { onOpenCase(caseItem.id) }
                                 )
+                                if (index < filteredCases.lastIndex) {
+                                    HorizontalDivider(
+                                        thickness = 0.8.dp,
+                                        color = dividerColor,
+                                        modifier = Modifier.padding(start = 62.dp)
+                                    )
+                                }
                             }
                         }
                     }
@@ -660,6 +867,67 @@ fun HomeScreen(
         item {
             Spacer(modifier = Modifier.height(8.dp))
         }
+    }
+
+    // Floating 5-sec Undo Bar when a follow-up is marked Done
+    AnimatedVisibility(
+        visible = recentDoneBackup != null,
+        enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
+        exit = slideOutVertically(targetOffsetY = { it }) + fadeOut(),
+        modifier = Modifier
+            .align(Alignment.BottomCenter)
+            .padding(horizontal = 16.dp, vertical = 12.dp)
+    ) {
+        val backup = recentDoneBackup
+        if (backup != null) {
+            Surface(
+                shape = RoundedCornerShape(14.dp),
+                color = if (isDark) Color(0xFF28282C) else Color(0xFF1C1C1E),
+                shadowElevation = 10.dp,
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 10.dp)) {
+                        Text(
+                            text = "${backup.second} marked done",
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = "Case stays saved in Cases tab",
+                            fontSize = 11.sp,
+                            color = Color(0xFFA1A1AA)
+                        )
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(999.dp),
+                        color = accentTerracotta,
+                        modifier = Modifier.clickable {
+                            onRescheduleFollowUp(backup.first, backup.third)
+                            recentDoneBackup = null
+                        }
+                    ) {
+                        Text(
+                            text = "Undo",
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
     }
 }
 
