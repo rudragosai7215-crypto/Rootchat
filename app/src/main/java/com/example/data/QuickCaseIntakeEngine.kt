@@ -399,7 +399,7 @@ object QuickCaseIntakeEngine {
         val groundedObs = if (obsRaw.isNotBlank() && isTextGrounded(obsRaw)) obsRaw else ""
         val mindRaw = obj.optString("mentalLifeSpan", "").trim()
         val groundedMind = if (mindRaw.isNotBlank() && !isDemographicOnlySegment(mindRaw) && isTextGrounded(mindRaw)) mindRaw else ""
-        val extractedPhoneFromRaw = Regex("(?:\\+?\\d{1,3}[-\\s]?)?(?:0)?[6-9]\\d{9}").find(rawText)?.value?.trim().orEmpty()
+        val extractedPhoneFromRaw = Regex("(?:\\+?\\d{1,3}[-\\s]?)?(?:0)?[6-9]\\d{9}").find(rawNarrative)?.value?.trim().orEmpty()
         val phoneVal = obj.optString("phone", "").trim().ifBlank { extractedPhoneFromRaw }
 
         val updated = base.copy(

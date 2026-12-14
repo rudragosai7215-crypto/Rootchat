@@ -488,7 +488,7 @@ fun CaseIdentificationStep(
                                         desire = formData.desire.ifBlank { latestPrevForm.desire },
                                         aversion = formData.aversion.ifBlank { latestPrevForm.aversion },
                                         pastHistoryRows = if (formData.pastHistoryRows.all { it.disease.isBlank() } && latestPrevForm.pastHistoryRows.any { it.disease.isNotBlank() }) latestPrevForm.pastHistoryRows else formData.pastHistoryRows,
-                                        familyHistoryRows = if (formData.familyHistoryRows.all { it.disease.isBlank() } && latestPrevForm.familyHistoryRows.any { it.disease.isNotBlank() }) latestPrevForm.familyHistoryRows else formData.familyHistoryRows
+                                        familyHistoryRows = if (formData.familyHistoryRows.all { it.healthIllness.isBlank() && it.relationship.isBlank() } && latestPrevForm.familyHistoryRows.any { it.healthIllness.isNotBlank() || it.relationship.isNotBlank() }) latestPrevForm.familyHistoryRows else formData.familyHistoryRows
                                     )
                                 )
                             },
