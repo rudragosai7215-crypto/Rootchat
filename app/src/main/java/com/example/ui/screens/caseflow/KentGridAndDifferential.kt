@@ -606,14 +606,8 @@ fun RemedyDifferentiationDialog(
     val surfaceBg = if (isDark) DarkBgBase else LightBgBase
     val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
 
-    val slotColors = remember(isDark) {
-        listOf(
-            if (isDark) TerracottaLight else TerracottaPrimary,
-            if (isDark) SageGreenLight else SageGreenPrimary,
-            if (isDark) Color(0xFF409CFF) else Color(0xFF007AFF),
-            if (isDark) Color(0xFFA78BFA) else Color(0xFF6D28D9)
-        )
-    }
+    val cardSurface = if (isDark) DarkGlassSurface else LightGlassSurface
+    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
     val slotLabels = remember { listOf("REMEDY A", "REMEDY B", "REMEDY C", "REMEDY D") }
 
     val scrollState = rememberScrollState()
@@ -723,11 +717,10 @@ fun RemedyDifferentiationDialog(
                                         it.abbreviation.equals(cand.abbreviation, ignoreCase = true)
                                     }
                                     val isSelected = slotIdx >= 0
-                                    val sColor = if (isSelected) slotColors[slotIdx.coerceIn(0, 3)] else tableBorderColor
                                     Surface(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .border(if (isSelected) 1.dp else 0.7.dp, sColor, RoundedCornerShape(8.dp))
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .border(0.8.dp, if (isSelected) Color.Transparent else tableBorderColor, RoundedCornerShape(9.dp))
                                             .clickable {
                                                 if (isSelected) {
                                                     if (selectedRemedies.size <= 2) {
@@ -753,14 +746,14 @@ fun RemedyDifferentiationDialog(
                                                     }
                                                 }
                                             }
-                                            .padding(horizontal = 8.dp, vertical = 5.dp),
-                                        color = if (isSelected) sColor.copy(alpha = 0.14f) else Color.Transparent
+                                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                                        color = if (isSelected) textColor else cardSurface
                                     ) {
                                         Text(
                                             text = "${cand.abbreviation.uppercase()} (${cand.score}p)",
                                             fontSize = 11.5.sp,
-                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                            color = if (isSelected) sColor else textColor
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = if (isSelected) surfaceBg else textColor
                                         )
                                     }
                                 }
@@ -777,14 +770,18 @@ fun RemedyDifferentiationDialog(
                             ) {
                                 pair.forEachIndexed { colIdx, rem ->
                                     val slotIdx = (rowIdx * 2 + colIdx).coerceIn(0, 3)
-                                    val sColor = slotColors[slotIdx]
+                                    val isPrimarySlot = slotIdx == 0
                                     val leads = leadsCounts.getOrElse(rowIdx * 2 + colIdx) { 0 }
                                     Surface(
                                         modifier = Modifier
                                             .weight(1f)
-                                            .clip(RoundedCornerShape(13.dp))
-                                            .border(1.dp, sColor.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
-                                        color = sColor.copy(alpha = 0.08f)
+                                            .clip(RoundedCornerShape(14.dp))
+                                            .border(
+                                                width = if (isPrimarySlot) 1.dp else 0.8.dp,
+                                                color = if (isPrimarySlot) accentTerracotta.copy(alpha = 0.5f) else tableBorderColor,
+                                                shape = RoundedCornerShape(14.dp)
+                                            ),
+                                        color = cardSurface
                                     ) {
                                         Column(modifier = Modifier.padding(11.dp)) {
                                             Row(
@@ -792,12 +789,19 @@ fun RemedyDifferentiationDialog(
                                                 horizontalArrangement = Arrangement.SpaceBetween,
                                                 verticalAlignment = Alignment.CenterVertically
                                             ) {
-                                                Text(
-                                                    text = slotLabels[slotIdx],
-                                                    fontSize = 10.sp,
-                                                    fontWeight = FontWeight.Bold,
-                                                    color = sColor
-                                                )
+                                                Box(
+                                                    modifier = Modifier
+                                                        .clip(RoundedCornerShape(5.dp))
+                                                        .background(if (isPrimarySlot) accentTerracotta.copy(alpha = 0.12f) else pillBg)
+                                                        .padding(horizontal = 6.dp, vertical = 2.dp)
+                                                ) {
+                                                    Text(
+                                                        text = slotLabels[slotIdx],
+                                                        fontSize = 9.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = if (isPrimarySlot) accentTerracotta else subtextColor
+                                                    )
+                                                }
                                                 Text(
                                                     text = "$leads lead${if (leads == 1) "" else "s"}",
                                                     fontSize = 10.sp,
@@ -805,7 +809,7 @@ fun RemedyDifferentiationDialog(
                                                     color = subtextColor
                                                 )
                                             }
-                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Spacer(modifier = Modifier.height(5.dp))
                                             Text(
                                                 text = rem.abbreviation.uppercase(),
                                                 fontFamily = InterFontFamily,
@@ -820,32 +824,32 @@ fun RemedyDifferentiationDialog(
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
-                                            Spacer(modifier = Modifier.height(5.dp))
+                                            Spacer(modifier = Modifier.height(6.dp))
                                             Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                                 Text(
-                                                    text = "${rem.score} PTS",
+                                                    text = "${rem.score} pts",
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 11.5.sp,
-                                                    color = sColor
+                                                    color = if (isPrimarySlot) accentTerracotta else textColor
                                                 )
                                                 Text(
-                                                    text = "• ${rem.coverage}/${selectedRubrics.size} cov",
+                                                    text = "· ${rem.coverage}/${selectedRubrics.size} cov",
                                                     fontSize = 11.sp,
                                                     color = subtextColor
                                                 )
                                             }
-                                            Spacer(modifier = Modifier.height(7.dp))
+                                            Spacer(modifier = Modifier.height(8.dp))
                                             Surface(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .clip(RoundedCornerShape(7.dp))
-                                                    .border(0.8.dp, sColor.copy(alpha = 0.45f), RoundedCornerShape(7.dp))
+                                                    .clip(RoundedCornerShape(9.dp))
+                                                    .border(0.8.dp, tableBorderColor, RoundedCornerShape(9.dp))
                                                     .clickable {
                                                         viewingMateriaMedicaRemedy = rem.abbreviation
                                                         viewingMateriaMedicaFullName = rem.fullName
                                                     }
-                                                    .padding(vertical = 4.dp, horizontal = 6.dp),
-                                                color = sColor.copy(alpha = 0.1f)
+                                                    .padding(vertical = 6.dp, horizontal = 8.dp),
+                                                color = pillBg
                                             ) {
                                                 Row(
                                                     modifier = Modifier.fillMaxWidth(),
@@ -855,15 +859,15 @@ fun RemedyDifferentiationDialog(
                                                     Icon(
                                                         imageVector = Icons.Filled.AutoStories,
                                                         contentDescription = null,
-                                                        tint = sColor,
+                                                        tint = textColor,
                                                         modifier = Modifier.size(12.dp)
                                                     )
-                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Spacer(modifier = Modifier.width(5.dp))
                                                     Text(
                                                         text = "View MM",
                                                         fontSize = 11.sp,
-                                                        fontWeight = FontWeight.Bold,
-                                                        color = sColor
+                                                        fontWeight = FontWeight.SemiBold,
+                                                        color = textColor
                                                     )
                                                 }
                                             }
@@ -899,25 +903,25 @@ fun RemedyDifferentiationDialog(
                                     RoundedCornerShape(999.dp)
                                 )
                                 .clickable { showDifferencesOnly = !showDifferencesOnly },
-                            color = if (showDifferencesOnly) slotColors[0].copy(alpha = 0.14f) else pillBg
+                            color = if (showDifferencesOnly) accentTerracotta.copy(alpha = 0.14f) else pillBg
                         ) {
                             Text(
                                 text = "Differences Only",
                                 fontSize = 11.sp,
                                 fontWeight = FontWeight.SemiBold,
-                                color = if (showDifferencesOnly) slotColors[0] else subtextColor,
+                                color = if (showDifferencesOnly) accentTerracotta else subtextColor,
                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
                             )
                         }
                     }
 
-                    // Side-by-Side Matrix (Pinned Left Rubric + Horizontally Scrollable Columns for 2-4 Remedies)
+                    // Side-by-Side Matrix (Neutral iPhone Table for 2-4 Remedies)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .border(0.8.dp, tableBorderColor, RoundedCornerShape(12.dp)),
-                        color = Color.Transparent
+                            .clip(RoundedCornerShape(14.dp))
+                            .border(0.8.dp, tableBorderColor, RoundedCornerShape(14.dp)),
+                        color = cardSurface
                     ) {
                         if (displayedRubrics.isEmpty()) {
                             Text(
@@ -928,12 +932,12 @@ fun RemedyDifferentiationDialog(
                             )
                         } else {
                             val cellRowHeight = 56.dp
-                            val colWidth = 66.dp
+                            val colWidth = if (selectedRemedies.size >= 4) 52.dp else 62.dp
                             Row(modifier = Modifier.fillMaxWidth()) {
                                 // Fixed Left Rubric Column
                                 Column(
                                     modifier = Modifier
-                                        .width(142.dp)
+                                        .width(130.dp)
                                         .border(0.7.dp, tableBorderColor)
                                 ) {
                                     Box(
@@ -948,7 +952,7 @@ fun RemedyDifferentiationDialog(
                                             text = "Rubric (${displayedRubrics.size})",
                                             fontSize = 11.sp,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = textColor
+                                            color = subtextColor
                                         )
                                     }
                                     displayedRubrics.forEachIndexed { rIdx, rubric ->
@@ -956,7 +960,7 @@ fun RemedyDifferentiationDialog(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .height(cellRowHeight)
-                                                .background(if (rIdx % 2 == 1) pillBg.copy(alpha = 0.4f) else Color.Transparent)
+                                                .background(if (rIdx % 2 == 1) pillBg.copy(alpha = 0.35f) else Color.Transparent)
                                                 .padding(horizontal = 9.dp, vertical = 5.dp),
                                             verticalArrangement = Arrangement.Center
                                         ) {
@@ -979,44 +983,38 @@ fun RemedyDifferentiationDialog(
                                     }
                                 }
 
-                                // Scrollable Remedy Grade Columns
+                                // Scrollable Neutral Remedy Grade Columns
                                 Row(
                                     modifier = Modifier
                                         .weight(1f)
                                         .horizontalScroll(matrixHorizScroll)
                                 ) {
                                     selectedRemedies.forEachIndexed { sIdx, rem ->
-                                        val sColor = slotColors[sIdx.coerceIn(0, 3)]
+                                        val isPrimary = sIdx == 0
                                         Column(modifier = Modifier.width(colWidth)) {
                                             Box(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
                                                     .height(40.dp)
-                                                    .background(sColor.copy(alpha = 0.12f)),
+                                                    .background(pillBg),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Text(
                                                     text = rem.abbreviation.uppercase(),
-                                                    fontSize = 11.sp,
+                                                    fontSize = 10.5.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = sColor,
+                                                    color = if (isPrimary) accentTerracotta else textColor,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
                                             }
                                             displayedRubrics.forEachIndexed { rIdx, rubric ->
                                                 val g = rem.gradeBreakdown[rubric.id] ?: 0
-                                                val maxGrade = selectedRemedies.maxOfOrNull { it.gradeBreakdown[rubric.id] ?: 0 } ?: 0
-                                                val isBest = g > 0 && g == maxGrade
                                                 Box(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
                                                         .height(cellRowHeight)
-                                                        .background(
-                                                            if (isBest) sColor.copy(alpha = 0.11f)
-                                                            else if (rIdx % 2 == 1) pillBg.copy(alpha = 0.4f)
-                                                            else Color.Transparent
-                                                        ),
+                                                        .background(if (rIdx % 2 == 1) pillBg.copy(alpha = 0.35f) else Color.Transparent),
                                                     contentAlignment = Alignment.Center
                                                 ) {
                                                     Box(
@@ -1024,11 +1022,14 @@ fun RemedyDifferentiationDialog(
                                                             .clip(RoundedCornerShape(6.dp))
                                                             .background(
                                                                 when {
-                                                                    g >= 3 -> sColor
-                                                                    g == 2 -> sColor.copy(alpha = 0.18f)
-                                                                    g == 1 -> pillBg
+                                                                    g >= 3 -> accentTerracotta
+                                                                    g == 2 -> pillBg
                                                                     else -> Color.Transparent
                                                                 }
+                                                            )
+                                                            .then(
+                                                                if (g == 2) Modifier.border(0.7.dp, tableBorderColor, RoundedCornerShape(6.dp))
+                                                                else Modifier
                                                             )
                                                             .padding(horizontal = 8.dp, vertical = 3.dp),
                                                         contentAlignment = Alignment.Center
@@ -1039,9 +1040,9 @@ fun RemedyDifferentiationDialog(
                                                             fontWeight = if (g > 0) FontWeight.Bold else FontWeight.Normal,
                                                             color = when {
                                                                 g >= 3 -> Color.White
-                                                                g == 2 -> sColor
-                                                                g == 1 -> textColor
-                                                                else -> subtextColor
+                                                                g == 2 -> textColor
+                                                                g == 1 -> subtextColor
+                                                                else -> subtextColor.copy(alpha = 0.55f)
                                                             }
                                                         )
                                                     }

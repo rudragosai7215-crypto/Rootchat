@@ -568,7 +568,7 @@ fun ZoomablePhotoDialog(
 fun BeforeAfterCompareDialog(
     attachments: List<CaseAttachment>,
     isDark: Boolean,
-    title: String = "Before vs After",
+    title: String = "Compare",
     onAttachmentsChanged: ((List<CaseAttachment>) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
@@ -700,14 +700,16 @@ fun BeforeAfterCompareDialog(
                                     modifier = Modifier
                                         .weight(1f)
                                         .fillMaxWidth()
-                                        .clickable { zoomedAtt = att },
+                                        .background(if (isDark) Color(0xFF0E0E10) else Color(0xFFECEAE4))
+                                        .clickable { zoomedAtt = att }
+                                        .padding(6.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     if (bmp != null) {
                                         Image(
                                             bitmap = bmp.asImageBitmap(),
                                             contentDescription = badge,
-                                            contentScale = ContentScale.Crop,
+                                            contentScale = ContentScale.Fit,
                                             modifier = Modifier.fillMaxSize()
                                         )
                                     }
@@ -1044,7 +1046,7 @@ fun rememberFieldAttachmentController(
             BeforeAfterCompareDialog(
                 attachments = fieldPhotos,
                 isDark = isDark,
-                title = "$fieldKey · Compare",
+                title = "Compare",
                 onAttachmentsChanged = { updatedFieldList ->
                     val map = updatedFieldList.associateBy { it.id }
                     onAttachmentsChanged(attachments.map { map[it.id] ?: it })
@@ -1163,8 +1165,8 @@ fun FieldPhotoPreviewDialog(
                                         Image(
                                             bitmap = bmp!!.asImageBitmap(),
                                             contentDescription = fieldTitle,
-                                            contentScale = ContentScale.Crop,
-                                            modifier = Modifier.fillMaxSize()
+                                            contentScale = ContentScale.Fit,
+                                            modifier = Modifier.fillMaxSize().padding(4.dp)
                                         )
                                     }
                                     Box(

@@ -579,22 +579,22 @@ fun MateriaMedicaViewerDialog(
                                             }
 
                                             if (activeRels.durationInfo != null) {
-                                                Row(
+                                                Column(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                                    verticalAlignment = Alignment.CenterVertically
+                                                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                                                    verticalArrangement = Arrangement.spacedBy(4.dp)
                                                 ) {
                                                     Text(
-                                                        text = "Duration of Action",
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = FontWeight.SemiBold,
+                                                        text = "DURATION OF ACTION",
+                                                        fontSize = 10.5.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        letterSpacing = 0.35.sp,
                                                         color = subtextColor
                                                     )
                                                     Text(
                                                         text = "${activeRels.durationInfo.durationLabel} · ${activeRels.durationInfo.actionCategory}",
-                                                        fontSize = 12.sp,
+                                                        fontSize = 13.sp,
                                                         fontWeight = FontWeight.SemiBold,
                                                         color = accentSage
                                                     )
@@ -604,10 +604,15 @@ fun MateriaMedicaViewerDialog(
 
                                             var needsDivider = false
                                             if (displayComp.isNotEmpty()) {
+                                                val compBySrc = if (selectedSourceEntry != null) emptyList() else activeRels.bySource.mapNotNull { s ->
+                                                    if (s.complementary.isNotEmpty()) s.bookSource to s.complementary else null
+                                                }
                                                 RelationshipPillGroup(
                                                     title = "Complementary",
                                                     remedies = displayComp,
+                                                    sourceRows = compBySrc,
                                                     tintColor = accentSage,
+                                                    subtextColor = subtextColor,
                                                     chipBg = chipBg,
                                                     onTapRemedy = ::openRelated
                                                 )
@@ -615,10 +620,15 @@ fun MateriaMedicaViewerDialog(
                                             }
                                             if (displayFollows.isNotEmpty()) {
                                                 if (needsDivider) IosHairlineDivider(isDark)
+                                                val fwBySrc = if (selectedSourceEntry != null) emptyList() else activeRels.bySource.mapNotNull { s ->
+                                                    if (s.followsWell.isNotEmpty()) s.bookSource to s.followsWell else null
+                                                }
                                                 RelationshipPillGroup(
                                                     title = "Follows Well",
                                                     remedies = displayFollows,
+                                                    sourceRows = fwBySrc,
                                                     tintColor = accentTerracotta,
+                                                    subtextColor = subtextColor,
                                                     chipBg = chipBg,
                                                     onTapRemedy = ::openRelated
                                                 )
@@ -626,10 +636,15 @@ fun MateriaMedicaViewerDialog(
                                             }
                                             if (displayAnt.isNotEmpty()) {
                                                 if (needsDivider) IosHairlineDivider(isDark)
+                                                val antBySrc = if (selectedSourceEntry != null) emptyList() else activeRels.bySource.mapNotNull { s ->
+                                                    if (s.antidotes.isNotEmpty()) s.bookSource to s.antidotes else null
+                                                }
                                                 RelationshipPillGroup(
                                                     title = "Antidotes",
                                                     remedies = displayAnt,
+                                                    sourceRows = antBySrc,
                                                     tintColor = if (isDark) Color(0xFFFFB74D) else Color(0xFFB76E00),
+                                                    subtextColor = subtextColor,
                                                     chipBg = chipBg,
                                                     onTapRemedy = ::openRelated
                                                 )
@@ -637,10 +652,15 @@ fun MateriaMedicaViewerDialog(
                                             }
                                             if (displayInim.isNotEmpty()) {
                                                 if (needsDivider) IosHairlineDivider(isDark)
+                                                val inimBySrc = if (selectedSourceEntry != null) emptyList() else activeRels.bySource.mapNotNull { s ->
+                                                    if (s.inimical.isNotEmpty()) s.bookSource to s.inimical else null
+                                                }
                                                 RelationshipPillGroup(
                                                     title = "Inimical (Avoid Sequence)",
                                                     remedies = displayInim,
+                                                    sourceRows = inimBySrc,
                                                     tintColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828),
+                                                    subtextColor = subtextColor,
                                                     chipBg = chipBg,
                                                     onTapRemedy = ::openRelated
                                                 )
@@ -648,10 +668,15 @@ fun MateriaMedicaViewerDialog(
                                             }
                                             if (displayCmp.isNotEmpty()) {
                                                 if (needsDivider) IosHairlineDivider(isDark)
+                                                val cmpBySrc = if (selectedSourceEntry != null) emptyList() else activeRels.bySource.mapNotNull { s ->
+                                                    if (s.compare.isNotEmpty()) s.bookSource to s.compare else null
+                                                }
                                                 RelationshipPillGroup(
                                                     title = "Compare / Similar",
                                                     remedies = displayCmp,
+                                                    sourceRows = cmpBySrc,
                                                     tintColor = subtextColor,
+                                                    subtextColor = subtextColor,
                                                     chipBg = chipBg,
                                                     onTapRemedy = ::openRelated
                                                 )
@@ -760,41 +785,90 @@ private fun SectionChip(
 private fun RelationshipPillGroup(
     title: String,
     remedies: List<String>,
+    sourceRows: List<Pair<String, List<String>>> = emptyList(),
     tintColor: Color,
+    subtextColor: Color,
     chipBg: Color,
     onTapRemedy: (String) -> Unit
 ) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+            .padding(horizontal = 14.dp, vertical = 11.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Text(
             text = title,
-            fontSize = 11.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
             color = tintColor
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            remedies.forEach { abbr ->
-                Box(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(8.dp))
-                        .background(chipBg)
-                        .clickable { onTapRemedy(abbr) }
-                        .padding(horizontal = 10.dp, vertical = 5.dp)
-                ) {
-                    Text(
-                        text = abbr.uppercase(),
-                        fontSize = 11.5.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = tintColor,
-                        maxLines = 1
-                    )
+        if (sourceRows.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                sourceRows.forEach { (bookName, list) ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.Top,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = bookName,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = subtextColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .width(66.dp)
+                                .padding(top = 6.dp)
+                        )
+                        FlowRow(
+                            modifier = Modifier.weight(1f),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            list.forEach { abbr ->
+                                Box(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(chipBg)
+                                        .clickable { onTapRemedy(abbr) }
+                                        .padding(horizontal = 9.dp, vertical = 5.dp)
+                                ) {
+                                    Text(
+                                        text = abbr.uppercase(),
+                                        fontSize = 11.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = tintColor,
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                remedies.forEach { abbr ->
+                    Box(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(8.dp))
+                            .background(chipBg)
+                            .clickable { onTapRemedy(abbr) }
+                            .padding(horizontal = 10.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = abbr.uppercase(),
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = tintColor,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
         }

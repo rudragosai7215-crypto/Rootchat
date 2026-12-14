@@ -46,6 +46,7 @@ import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.platform.LocalContext
 import com.example.data.ClinicProfileStore
@@ -494,10 +495,10 @@ fun HomeScreen(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clickable { onOpenCase(fu.caseEntity.id) }
-                                            .padding(horizontal = 13.dp, vertical = 12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                            .padding(start = 15.dp, end = 15.dp, top = 15.dp, bottom = 13.dp),
+                                        verticalArrangement = Arrangement.spacedBy(12.dp)
                                     ) {
-                                        // Top Row: A/C Badge + Patient Name (tap opens case) + Tappable Date Pill
+                                        // Top Row: Larger A/C Badge + Patient Name (tap opens case) + Clean Date Pill
                                         Row(
                                             modifier = Modifier.fillMaxWidth(),
                                             horizontalArrangement = Arrangement.SpaceBetween,
@@ -506,14 +507,14 @@ fun HomeScreen(
                                             Row(
                                                 modifier = Modifier
                                                     .weight(1f)
-                                                    .padding(end = 8.dp),
+                                                    .padding(end = 10.dp),
                                                 verticalAlignment = Alignment.CenterVertically,
-                                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                                                horizontalArrangement = Arrangement.spacedBy(12.dp)
                                             ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(34.dp)
-                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .size(40.dp)
+                                                        .clip(RoundedCornerShape(11.dp))
                                                         .background(typeCol.copy(alpha = 0.13f)),
                                                     contentAlignment = Alignment.Center
                                                 ) {
@@ -521,14 +522,14 @@ fun HomeScreen(
                                                         text = if (isAcute) "A" else "C",
                                                         fontFamily = InterFontFamily,
                                                         fontWeight = FontWeight.ExtraBold,
-                                                        fontSize = 13.5.sp,
+                                                        fontSize = 17.sp,
                                                         color = typeCol
                                                     )
                                                 }
                                                 Text(
                                                     text = fu.caseEntity.patientName.ifBlank { "Unnamed Patient" },
                                                     fontFamily = InterFontFamily,
-                                                    fontSize = 15.sp,
+                                                    fontSize = 16.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = textColor,
                                                     maxLines = 1,
@@ -540,28 +541,27 @@ fun HomeScreen(
                                             Box {
                                                 Surface(
                                                     modifier = Modifier
-                                                        .clip(RoundedCornerShape(999.dp))
-                                                        .border(0.7.dp, badgeColor.copy(alpha = 0.25f), RoundedCornerShape(999.dp))
+                                                        .clip(RoundedCornerShape(9.dp))
                                                         .clickable {
                                                             openDatePopoverCaseId = if (openDatePopoverCaseId == fu.caseEntity.id) null else fu.caseEntity.id
                                                         },
                                                     color = badgeColor.copy(alpha = 0.12f)
                                                 ) {
                                                     Row(
-                                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
                                                         verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Default.CalendarToday,
                                                             contentDescription = "Change date",
                                                             tint = badgeColor,
-                                                            modifier = Modifier.size(11.dp)
+                                                            modifier = Modifier.size(12.dp)
                                                         )
                                                         Text(
                                                             text = badgeText,
-                                                            fontSize = 11.sp,
-                                                            fontWeight = FontWeight.Bold,
+                                                            fontSize = 12.sp,
+                                                            fontWeight = FontWeight.SemiBold,
                                                             color = badgeColor
                                                         )
                                                     }
@@ -665,21 +665,21 @@ fun HomeScreen(
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxWidth()
-                                                .clip(RoundedCornerShape(11.dp))
+                                                .clip(RoundedCornerShape(12.dp))
                                                 .background(summaryBoxBg)
-                                                .padding(horizontal = 11.dp, vertical = 9.dp),
-                                            verticalArrangement = Arrangement.spacedBy(5.dp)
+                                                .padding(horizontal = 13.dp, vertical = 11.dp),
+                                            verticalArrangement = Arrangement.spacedBy(7.dp)
                                         ) {
                                             Row(modifier = Modifier.fillMaxWidth()) {
                                                 Text(
                                                     text = "Diagnosis:",
-                                                    fontSize = 12.sp,
+                                                    fontSize = 12.5.sp,
                                                     color = subtextColor,
-                                                    modifier = Modifier.width(72.dp)
+                                                    modifier = Modifier.width(78.dp)
                                                 )
                                                 Text(
                                                     text = diagnosisText,
-                                                    fontSize = 12.sp,
+                                                    fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.SemiBold,
                                                     color = textColor,
                                                     maxLines = 1,
@@ -690,13 +690,13 @@ fun HomeScreen(
                                             Row(modifier = Modifier.fillMaxWidth()) {
                                                 Text(
                                                     text = "Remedy:",
-                                                    fontSize = 12.sp,
+                                                    fontSize = 12.5.sp,
                                                     color = subtextColor,
-                                                    modifier = Modifier.width(72.dp)
+                                                    modifier = Modifier.width(78.dp)
                                                 )
                                                 Text(
                                                     text = remedyText,
-                                                    fontSize = 12.sp,
+                                                    fontSize = 12.5.sp,
                                                     fontWeight = FontWeight.Bold,
                                                     color = accentTerracotta,
                                                     maxLines = 1,
@@ -706,13 +706,15 @@ fun HomeScreen(
                                             }
                                         }
 
-                                        // Bottom Actions Row: Remind (left) & Done (right) with exact original icons
+                                        // Bottom Actions Row: Borderless clean Chat Bubble Remind (left) & Terracotta Done (right)
                                         Row(
-                                            modifier = Modifier.fillMaxWidth(),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 2.dp),
                                             horizontalArrangement = Arrangement.SpaceBetween,
                                             verticalAlignment = Alignment.CenterVertically
                                         ) {
-                                            Surface(
+                                            Row(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
                                                     .clickable {
@@ -724,20 +726,26 @@ fun HomeScreen(
                                                             clinicianName = clinicianName
                                                         )
                                                         WhatsAppShareHelper.openWhatsAppChat(context, fu.phone, msg)
-                                                    },
-                                                color = waGreen.copy(alpha = 0.13f)
+                                                    }
+                                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp)
                                             ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                                ) {
-                                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = waGreen, modifier = Modifier.size(12.dp))
-                                                    Text("Remind", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = waGreen)
-                                                }
+                                                Icon(
+                                                    imageVector = Icons.Outlined.ChatBubbleOutline,
+                                                    contentDescription = "Remind on WhatsApp",
+                                                    tint = waGreen,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                                Text(
+                                                    text = "Remind",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = waGreen
+                                                )
                                             }
 
-                                            Surface(
+                                            Row(
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(8.dp))
                                                     .clickable {
@@ -748,17 +756,23 @@ fun HomeScreen(
                                                             fu.dueDateStr
                                                         )
                                                         onMarkFollowUpDone(fu.caseEntity.id)
-                                                    },
-                                                color = accentSage.copy(alpha = 0.13f)
+                                                    }
+                                                    .padding(horizontal = 4.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(5.dp)
                                             ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                                ) {
-                                                    Icon(Icons.Default.Check, contentDescription = null, tint = accentSage, modifier = Modifier.size(12.dp))
-                                                    Text("Done", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = accentSage)
-                                                }
+                                                Icon(
+                                                    imageVector = Icons.Default.Check,
+                                                    contentDescription = "Mark Done",
+                                                    tint = accentTerracotta,
+                                                    modifier = Modifier.size(15.dp)
+                                                )
+                                                Text(
+                                                    text = "Done",
+                                                    fontSize = 13.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = accentTerracotta
+                                                )
                                             }
                                         }
                                     }
