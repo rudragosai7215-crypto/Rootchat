@@ -20,16 +20,27 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CalendarToday
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.MenuBook
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.Timeline
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.platform.LocalContext
+import com.example.data.ClinicProfileStore
+import com.example.data.FollowUpBucket
+import com.example.data.FollowUpQueueHelper
+import com.example.data.WhatsAppShareHelper
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -91,9 +102,12 @@ fun HomeScreen(
     onViewAllLibrary: () -> Unit,
     onNavigateToReports: (() -> Unit)? = null,
     onNavigateToProfile: (() -> Unit)? = null,
+    onMarkFollowUpDone: (String) -> Unit = {},
+    onRescheduleFollowUp: (String, String) -> Unit = { _, _ -> },
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var searchQuery by remember { mutableStateOf("") }
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
@@ -104,6 +118,30 @@ fun HomeScreen(
     val dividerColor = if (isDark) EditorialDividerDark else EditorialDividerLight
     val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
+
+    val followUpQueue = remember(caseList) {
+        FollowUpQueueHelper.buildFollowUpQueue(caseList)
+    }
+    val todayFuCount = remember(followUpQueue) { followUpQueue.count { it.bucket == FollowUpBucket.TODAY } }
+    val overdueFuCount = remember(followUpQueue) { followUpQueue.count { it.bucket == FollowUpBucket.OVERDUE } }
+    val upcomingFuCount = remember(followUpQueue) { followUpQueue.count { it.bucket == FollowUpBucket.UPCOMING } }
+    var selectedFuTab by remember(todayFuCount, overdueFuCount, upcomingFuCount) {
+        mutableIntStateOf(
+            when {
+                todayFuCount > 0 -> 0
+                overdueFuCount > 0 -> 1
+                else -> 2
+            }
+        )
+    }
+    val visibleFollowUps = remember(followUpQueue, selectedFuTab) {
+        val targetBucket = when (selectedFuTab) {
+            0 -> FollowUpBucket.TODAY
+            1 -> FollowUpBucket.OVERDUE
+            else -> FollowUpBucket.UPCOMING
+        }
+        followUpQueue.filter { it.bucket == targetBucket }.take(6)
+    }
 
     val filteredCases = remember(caseList, searchQuery) {
         if (searchQuery.isBlank()) {
@@ -296,6 +334,226 @@ fun HomeScreen(
                         subtextColor = subtextColor,
                         modifier = Modifier.weight(1f)
                     )
+                }
+            }
+        }
+
+        // Today's / Upcoming Follow-Up Queue
+        if (followUpQueue.isNotEmpty() && searchQuery.isBlank()) {
+            item {
+                val waGreen = if (isDark) Color(0xFF34D399) else Color(0xFF1F8A4C)
+                val redColor = if (isDark) Color(0xFFF87171) else Color(0xFFDC2626)
+                val pillBg = if (isDark) Color(0xFF2C2C2E) else Color(0xFFE5E5EA)
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Follow-up Queue",
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.5.sp,
+                            letterSpacing = (-0.25).sp,
+                            color = textColor
+                        )
+                        Text(
+                            text = "${followUpQueue.size} scheduled",
+                            fontSize = 11.5.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            color = accentTerracotta
+                        )
+                    }
+
+                    // Clean Segmented Pills (Today / Missed / Upcoming)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(pillBg)
+                            .padding(3.dp),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        listOf(
+                            Triple(0, "Today ($todayFuCount)", accentTerracotta),
+                            Triple(1, "Missed ($overdueFuCount)", redColor),
+                            Triple(2, "Upcoming ($upcomingFuCount)", accentSage)
+                        ).forEach { (idx, label, col) ->
+                            val active = selectedFuTab == idx
+                            Box(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (active) cardSurface else Color.Transparent)
+                                    .clickable { selectedFuTab = idx }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = label,
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = if (active) col else subtextColor,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+
+                    GlassPanel(
+                        modifier = Modifier.fillMaxWidth(),
+                        isDark = isDark,
+                        shape = RoundedCornerShape(16.dp)
+                    ) {
+                        if (visibleFollowUps.isEmpty()) {
+                            Text(
+                                text = when (selectedFuTab) {
+                                    0 -> "No follow-ups due today"
+                                    1 -> "No missed follow-ups"
+                                    else -> "No upcoming follow-ups scheduled"
+                                },
+                                fontSize = 12.5.sp,
+                                color = subtextColor,
+                                modifier = Modifier.padding(horizontal = 14.dp, vertical = 14.dp)
+                            )
+                        } else {
+                            Column(modifier = Modifier.fillMaxWidth()) {
+                                visibleFollowUps.forEachIndexed { idx, fu ->
+                                    val badgeColor = when (fu.bucket) {
+                                        FollowUpBucket.TODAY -> accentTerracotta
+                                        FollowUpBucket.OVERDUE -> redColor
+                                        FollowUpBucket.UPCOMING -> accentSage
+                                    }
+                                    val badgeText = when (fu.bucket) {
+                                        FollowUpBucket.TODAY -> "Today"
+                                        FollowUpBucket.OVERDUE -> "Due ${fu.dueDateStr}"
+                                        FollowUpBucket.UPCOMING -> fu.dueDateStr
+                                    }
+                                    Column(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable { onOpenCase(fu.caseEntity.id) }
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                                    ) {
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth(),
+                                            horizontalArrangement = Arrangement.SpaceBetween,
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Text(
+                                                text = fu.caseEntity.patientName.ifBlank { "Unnamed Patient" },
+                                                fontSize = 14.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = textColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                                modifier = Modifier.weight(1f).padding(end = 8.dp)
+                                            )
+                                            Box(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(6.dp))
+                                                    .background(badgeColor.copy(alpha = 0.13f))
+                                                    .padding(horizontal = 7.dp, vertical = 2.dp)
+                                            ) {
+                                                Text(badgeText, fontSize = 10.5.sp, fontWeight = FontWeight.Bold, color = badgeColor)
+                                            }
+                                        }
+                                        Text(
+                                            text = fu.subtitle,
+                                            fontSize = 12.sp,
+                                            color = subtextColor,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Row(
+                                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Surface(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable {
+                                                        val clinic = ClinicProfileStore.load(context, fu.caseEntity.workspaceId)
+                                                        val msg = WhatsAppShareHelper.buildFollowUpReminderText(
+                                                            caseEntity = fu.caseEntity,
+                                                            dueDate = fu.dueDateStr,
+                                                            clinicDetails = clinic,
+                                                            clinicianName = clinicianName
+                                                        )
+                                                        WhatsAppShareHelper.openWhatsAppChat(context, fu.phone, msg)
+                                                    },
+                                                color = waGreen.copy(alpha = 0.13f)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = waGreen, modifier = Modifier.size(12.dp))
+                                                    Text("Remind", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = waGreen)
+                                                }
+                                            }
+
+                                            Surface(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onMarkFollowUpDone(fu.caseEntity.id) },
+                                                color = accentSage.copy(alpha = 0.13f)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(Icons.Default.Check, contentDescription = null, tint = accentSage, modifier = Modifier.size(12.dp))
+                                                    Text("Done", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = accentSage)
+                                                }
+                                            }
+
+                                            Surface(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable {
+                                                        onRescheduleFollowUp(fu.caseEntity.id, FollowUpQueueHelper.addDaysFormatted(7))
+                                                    },
+                                                color = pillBg
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                                    verticalAlignment = Alignment.CenterVertically,
+                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                                ) {
+                                                    Icon(Icons.Default.CalendarToday, contentDescription = null, tint = textColor, modifier = Modifier.size(11.dp))
+                                                    Text("+7d", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+                                                }
+                                            }
+
+                                            Surface(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable { onOpenCase(fu.caseEntity.id) },
+                                                color = pillBg
+                                            ) {
+                                                Text(
+                                                    text = "Open",
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = textColor,
+                                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (idx < visibleFollowUps.lastIndex) {
+                                        HorizontalDivider(thickness = 0.8.dp, color = dividerColor)
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

@@ -34,12 +34,14 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Assessment
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.AutoStories
+import androidx.compose.material.icons.filled.CalendarToday
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
@@ -50,6 +52,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.ListAlt
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Warning
@@ -94,11 +97,14 @@ import com.example.data.AiRubricSuggester
 import com.example.data.AiSourceMode
 import com.example.data.CandidateRubricSuggestion
 import com.example.data.CaseEntity
+import com.example.data.ClinicProfileStore
 import com.example.data.ClinicalFormData
+import com.example.data.FollowUpQueueHelper
 import com.example.data.FollowUpVisitItem
 import com.example.data.KentHierarchyHelper
 import com.example.data.KentObservationsCatalog
 import com.example.data.MateriaMedicaRepository
+import com.example.data.PdfExporter
 import com.example.data.RemedyRelationshipRepository
 import com.example.data.RemedyRelationshipSet
 import com.example.data.RepertorizationScore
@@ -106,6 +112,8 @@ import com.example.data.RepertoryRepository
 import com.example.data.RubricEntity
 import com.example.data.SelectedRubric
 import com.example.data.SymptomRubricGroup
+import com.example.data.WhatsAppShareHelper
+import com.example.ui.components.PatientRxShareDialog
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -151,8 +159,11 @@ fun PrescriptionStep(
     repertorizationResults: List<RepertorizationScore>,
     isDark: Boolean,
     isAcute: Boolean,
-    materiaMedicaRepository: MateriaMedicaRepository? = null
+    materiaMedicaRepository: MateriaMedicaRepository? = null,
+    caseEntity: CaseEntity? = null
 ) {
+    val context = LocalContext.current
+    var showPatientRxDialog by remember { mutableStateOf(false) }
     val top3 = remember(repertorizationResults) { repertorizationResults.take(3) }
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
@@ -423,6 +434,68 @@ fun PrescriptionStep(
                 }
             }
         }
+
+        // Quick Patient Rx Share Card
+        val previewCase = remember(caseEntity, formData) {
+            formData.toCaseEntity(caseEntity ?: CaseEntity(caseType = if (isAcute) "ACUTE" else "CHRONIC"))
+        }
+        if (showPatientRxDialog) {
+            PatientRxShareDialog(
+                caseEntity = previewCase,
+                formData = formData,
+                isDark = isDark,
+                isPostCompletion = false,
+                onPhoneUpdated = { p -> onUpdateForm(formData.copy(phone = p)) },
+                onDismiss = { showPatientRxDialog = false }
+            )
+        }
+        IosSectionHeader(title = "Patient Prescription & WhatsApp", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            val waGreen = if (isDark) Color(0xFF34D399) else Color(0xFF1F8A4C)
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = if (formData.phone.isNotBlank()) "Direct share ready for ${formData.phone}" else "Share 1-page prescription slip or direct WhatsApp message",
+                    fontSize = 12.sp,
+                    color = subtextColor
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val clinicDetails = ClinicProfileStore.load(context, previewCase.workspaceId)
+                            val msg = WhatsAppShareHelper.buildPatientRxWhatsAppText(
+                                caseEntity = previewCase,
+                                form = formData,
+                                clinicDetails = clinicDetails,
+                                clinicianName = previewCase.clinicianName
+                            )
+                            WhatsAppShareHelper.openWhatsAppChat(context, formData.phone, msg)
+                        },
+                        colors = ButtonDefaults.buttonColors(containerColor = waGreen),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).testTag("btn_rx_whatsapp_step")
+                    ) {
+                        Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("WhatsApp Rx", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1)
+                    }
+                    OutlinedButton(
+                        onClick = { showPatientRxDialog = true },
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.weight(1f).testTag("btn_rx_slip_options")
+                    ) {
+                        Icon(Icons.Default.PictureAsPdf, contentDescription = null, tint = accentTerracotta, modifier = Modifier.size(15.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("1-Page Rx PDF", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textColor, maxLines = 1)
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -506,6 +579,7 @@ fun FollowUpStep(
     val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
+    val context = LocalContext.current
     val fmt = remember { SimpleDateFormat("dd MMM yyyy", Locale.getDefault()) }
     var draftVisitDate by remember { mutableStateOf(fmt.format(Date())) }
     var draftVisitSymptoms by remember { mutableStateOf("") }
@@ -538,6 +612,82 @@ fun FollowUpStep(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        IosSectionHeader(title = "Next Follow-Up Appointment", isDark = isDark)
+        IosGroupedBox(isDark = isDark) {
+            Column(
+                modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    text = "Schedule for Home Follow-up Queue",
+                    fontSize = 11.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    color = subtextColor
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    listOf("+3 days" to 3, "+5 days" to 5, "+7 days" to 7, "+15 days" to 15, "+1 month" to 30).forEach { (lbl, days) ->
+                        val target = FollowUpQueueHelper.addDaysFormatted(days)
+                        val active = formData.followUpDate == target
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .border(0.8.dp, if (active) accentTerracotta else borderColor, RoundedCornerShape(8.dp))
+                                .clickable {
+                                    onUpdateForm(formData.copy(followUpDate = target, followUpCompleted = false))
+                                },
+                            color = if (active) accentTerracotta.copy(alpha = 0.14f) else pillBg,
+                            shape = RoundedCornerShape(8.dp)
+                        ) {
+                            Text(
+                                text = lbl,
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (active) accentTerracotta else textColor,
+                                modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                            )
+                        }
+                    }
+                }
+            }
+            IosHairlineDivider(isDark)
+            IosGroupedTextCell(
+                label = "NEXT FOLLOW-UP DATE (DD/MM/YYYY)",
+                value = formData.followUpDate,
+                onValueChange = { onUpdateForm(formData.copy(followUpDate = it, followUpCompleted = false)) },
+                placeholder = "e.g. 21/12/2026",
+                testTag = "input_next_follow_up_date",
+                isDark = isDark,
+                trailingIcon = {
+                    IconButton(
+                        onClick = {
+                            val cal = Calendar.getInstance()
+                            android.app.DatePickerDialog(
+                                context,
+                                { _, y, m, d ->
+                                    val formatted = String.format(Locale.getDefault(), "%02d/%02d/%04d", d, m + 1, y)
+                                    onUpdateForm(formData.copy(followUpDate = formatted, followUpCompleted = false))
+                                },
+                                cal.get(Calendar.YEAR),
+                                cal.get(Calendar.MONTH),
+                                cal.get(Calendar.DAY_OF_MONTH)
+                            ).show()
+                        },
+                        modifier = Modifier.size(30.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.CalendarToday,
+                            contentDescription = "Pick next follow-up date",
+                            tint = accentTerracotta,
+                            modifier = Modifier.size(16.dp)
+                        )
+                    }
+                }
+            )
+        }
+
         IosSectionHeader(title = "Follow-Up Status", isDark = isDark)
         IosGroupedBox(isDark = isDark) {
             IosGroupedToggleRow(
@@ -931,8 +1081,8 @@ fun FollowUpStep(
             IosGroupedTextCell(
                 label = "SCHEDULED FOLLOW-UP DATE",
                 value = formData.followUpDate,
-                onValueChange = { onUpdateForm(formData.copy(followUpDate = it)) },
-                placeholder = "e.g. In 7 days / In 14 days / In 1 month",
+                onValueChange = { onUpdateForm(formData.copy(followUpDate = it, followUpCompleted = false)) },
+                placeholder = "e.g. 21/12/2026",
                 testTag = "input_follow_up_date",
                 isDark = isDark
             )

@@ -794,6 +794,337 @@ private fun buildFallbackReport(
     return sb.toString()
 }
 
+    fun exportPatientRxPdf(
+        context: Context,
+        case: CaseEntity,
+        form: ClinicalFormData = ClinicalFormData.fromCaseEntity(case),
+        clinicDetails: ClinicProfileDetails = ClinicProfileStore.load(context, case.workspaceId),
+        clinicianName: String = case.clinicianName
+    ): File? {
+        val safeName = form.name.ifBlank { case.patientName }.ifBlank { "Patient" }
+            .replace("\\s+".toRegex(), "_")
+        val filename = "RootChart_Rx_${safeName}_${System.currentTimeMillis()}.pdf"
+        val pdfDir = File(context.cacheDir, "case_reports").apply { mkdirs() }
+        val file = File(pdfDir, filename)
+
+        var pdfDocument: PdfDocument? = null
+        try {
+            val doc = PdfDocument()
+            pdfDocument = doc
+            val pageWidth = 595
+            val pageHeight = 842
+            val pageInfo = PdfDocument.PageInfo.Builder(pageWidth, pageHeight, 1).create()
+            val page = doc.startPage(pageInfo)
+            val canvas = page.canvas
+
+            val paint = Paint().apply { isAntiAlias = true }
+            val left = 40f
+            val right = 555f
+            val contentWidth = right - left
+            val isAcute = case.caseType.equals("ACUTE", ignoreCase = true)
+            val accent = if (isAcute) 0xFFC96442.toInt() else 0xFF347855.toInt()
+
+            val drRaw = clinicianName.ifBlank { case.clinicianName }.trim()
+            val drDisplay = when {
+                drRaw.isBlank() -> "Dr. Clinician"
+                drRaw.startsWith("Dr.", ignoreCase = true) || drRaw.startsWith("Dr ", ignoreCase = true) -> drRaw
+                else -> "Dr. $drRaw"
+            }
+
+            fun wrapLines(text: String, maxW: Float, textSize: Float, typeface: Typeface): List<String> {
+                paint.textSize = textSize
+                paint.typeface = typeface
+                val out = mutableListOf<String>()
+                for (para in text.split("\n")) {
+                    val words = para.split(Regex("\\s+")).filter { it.isNotEmpty() }
+                    if (words.isEmpty()) {
+                        out.add("")
+                        continue
+                    }
+                    var line = ""
+                    for (w in words) {
+                        val cand = if (line.isEmpty()) w else "$line $w"
+                        if (paint.measureText(cand) <= maxW) {
+                            line = cand
+                        } else {
+                            if (line.isNotEmpty()) out.add(line)
+                            line = w
+                        }
+                    }
+                    if (line.isNotEmpty()) out.add(line)
+                }
+                return out
+            }
+
+            var y = 38f
+
+            // Top Clinic Banner Card
+            val bannerHeight = 84f
+            paint.color = 0xFFF2F2F7.toInt()
+            canvas.drawRoundRect(RectF(left, y, right, y + bannerHeight), 12f, 12f, paint)
+            paint.color = accent
+            canvas.drawRoundRect(RectF(left, y, left + 5f, y + bannerHeight), 3f, 3f, paint)
+
+            val clinicTitle = clinicDetails.clinicName.ifBlank { "RootChart Homoeopathic Clinic" }
+            paint.color = 0xFF1C1C1E.toInt()
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            paint.textSize = 15.5f
+            canvas.drawText(clinicTitle, left + 16f, y + 24f, paint)
+
+            val drLine = buildString {
+                append(drDisplay)
+                if (clinicDetails.qualification.isNotBlank()) append("  •  ${clinicDetails.qualification}")
+                if (clinicDetails.regNo.isNotBlank()) append("  •  Reg: ${clinicDetails.regNo}")
+            }
+            paint.color = accent
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            paint.textSize = 10.5f
+            canvas.drawText(drLine, left + 16f, y + 43f, paint)
+
+            val contactLine = listOf(clinicDetails.clinicPhone, clinicDetails.clinicAddress)
+                .filter { it.isNotBlank() }
+                .joinToString("  |  ")
+                .ifBlank { "Classical Homoeopathic Consultation & Prescription" }
+            paint.color = 0xFF6E6E73.toInt()
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            paint.textSize = 9f
+            canvas.drawText(contactLine, left + 16f, y + 60f, paint)
+
+            // Right Rx Emblem
+            paint.color = accent
+            paint.typeface = Typeface.create(Typeface.SERIF, Typeface.BOLD)
+            paint.textSize = 26f
+            paint.textAlign = Paint.Align.RIGHT
+            canvas.drawText("Rx", right - 16f, y + 40f, paint)
+            paint.textAlign = Paint.Align.LEFT
+
+            y += bannerHeight + 16f
+
+            // Patient Info Box
+            val infoBoxHeight = 64f
+            paint.color = 0xFFFFFFFF.toInt()
+            canvas.drawRoundRect(RectF(left, y, right, y + infoBoxHeight), 10f, 10f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 0.8f
+            paint.color = 0xFFDCDCE2.toInt()
+            canvas.drawRoundRect(RectF(left, y, right, y + infoBoxHeight), 10f, 10f, paint)
+            paint.style = Paint.Style.FILL
+
+            val pName = form.name.ifBlank { case.patientName }.ifBlank { "Patient" }
+            val pAgeSex = listOf(form.age.ifBlank { case.patientAge }, form.sex.ifBlank { case.patientGender })
+                .filter { it.isNotBlank() }
+                .joinToString(" / ")
+            val pPhone = form.phone.ifBlank { WhatsAppShareHelper.extractPhoneCandidate(form, case) }
+            val pDate = form.date.ifBlank { case.caseDate }.ifBlank { KentObservationsCatalog.todayDateFormatted() }
+
+            paint.color = 0xFF6E6E73.toInt()
+            paint.textSize = 8.5f
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            canvas.drawText("PATIENT", left + 14f, y + 18f, paint)
+            canvas.drawText("DATE", right - 150f, y + 18f, paint)
+
+            paint.color = 0xFF1C1C1E.toInt()
+            paint.textSize = 12f
+            canvas.drawText(if (pAgeSex.isNotBlank()) "$pName ($pAgeSex)" else pName, left + 14f, y + 34f, paint)
+            canvas.drawText(pDate, right - 150f, y + 34f, paint)
+
+            val subMeta = listOfNotNull(
+                pPhone.takeIf { it.isNotBlank() }?.let { "Phone: $it" },
+                form.opdCaseNo.takeIf { it.isNotBlank() }?.let { "OPD: $it" },
+                if (isAcute) "Acute Consultation" else "Chronic Consultation"
+            ).joinToString("   •   ")
+            paint.color = 0xFF6E6E73.toInt()
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            paint.textSize = 9.5f
+            canvas.drawText(subMeta, left + 14f, y + 52f, paint)
+
+            y += infoBoxHeight + 16f
+
+            // Diagnosis (optional)
+            val diag = form.finalDiagnosis.ifBlank { form.provisionalDiagnosis }.ifBlank { case.clinicalDiagnosis }
+            if (diag.isNotBlank()) {
+                paint.color = 0xFF6E6E73.toInt()
+                paint.textSize = 9f
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                canvas.drawText("DIAGNOSIS / CLINICAL IMPRESSION", left, y, paint)
+                y += 14f
+                val diagLines = wrapLines(diag, contentWidth, 11f, Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL))
+                paint.color = 0xFF1C1C1E.toInt()
+                for (ln in diagLines) {
+                    canvas.drawText(ln, left, y, paint)
+                    y += 15f
+                }
+                y += 10f
+            }
+
+            // Highlighted Rx Card
+            val rxName = form.prescribedRemedyFullName.ifBlank { case.prescribedRemedyFullName }
+                .ifBlank { form.prescribedRemedy.ifBlank { case.prescribedRemedy } }
+                .ifBlank { "Pending Similimum" }
+            val rxPot = form.potency.ifBlank { case.potency }
+            val rxDose = form.dose.ifBlank { case.dose }
+            val rxRep = form.repetition.ifBlank { case.repetition }
+            val rxInst = form.instructions.ifBlank { case.instructions }
+
+            val instLines = if (rxInst.isNotBlank()) {
+                wrapLines("Instructions: $rxInst", contentWidth - 32f, 10.5f, Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL))
+            } else emptyList()
+            val rxBoxH = 82f + (if (rxDose.isNotBlank() || rxRep.isNotBlank()) 18f else 0f) + (instLines.size * 15f)
+
+            paint.color = 0xFFFAF9F7.toInt()
+            canvas.drawRoundRect(RectF(left, y, right, y + rxBoxH), 12f, 12f, paint)
+            paint.style = Paint.Style.STROKE
+            paint.strokeWidth = 1.2f
+            paint.color = accent
+            canvas.drawRoundRect(RectF(left, y, right, y + rxBoxH), 12f, 12f, paint)
+            paint.style = Paint.Style.FILL
+
+            paint.color = accent
+            paint.textSize = 9.5f
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            canvas.drawText("PRESCRIBED HOMOEOPATHIC MEDICINE (Rx)", left + 16f, y + 20f, paint)
+
+            paint.color = 0xFF1C1C1E.toInt()
+            paint.textSize = 17f
+            canvas.drawText(listOf(rxName, rxPot).filter { it.isNotBlank() }.joinToString("  "), left + 16f, y + 44f, paint)
+
+            var ry = y + 64f
+            if (rxDose.isNotBlank() || rxRep.isNotBlank()) {
+                paint.color = 0xFF3A3A3C.toInt()
+                paint.textSize = 11f
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                canvas.drawText(
+                    "Dosage: ${listOf(rxDose, rxRep).filter { it.isNotBlank() }.joinToString("   •   ")}",
+                    left + 16f,
+                    ry,
+                    paint
+                )
+                ry += 18f
+            }
+            paint.color = 0xFF48484A.toInt()
+            paint.textSize = 10.5f
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            for (ln in instLines) {
+                canvas.drawText(ln, left + 16f, ry, paint)
+                ry += 15f
+            }
+
+            y += rxBoxH + 18f
+
+            // Diet, Precautions & Advices
+            paint.color = 0xFF6E6E73.toInt()
+            paint.textSize = 9f
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            canvas.drawText("HOMOEOPATHIC REGIMEN & PRECAUTIONS", left, y, paint)
+            y += 15f
+
+            val regimenLines = wrapLines(
+                "• Take globules / drops on a clean tongue 15 minutes before or after food.\n" +
+                    "• Avoid raw onion, raw garlic, strong coffee, mint, camphor, and strong perfumes close to doses.\n" +
+                    "• Store medicines in a cool, dry place away from direct sunlight.",
+                contentWidth,
+                10f,
+                Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            )
+            paint.color = 0xFF3A3A3C.toInt()
+            for (ln in regimenLines) {
+                canvas.drawText(ln, left, y, paint)
+                y += 15f
+            }
+
+            if (form.managementAdvices.isNotBlank()) {
+                y += 10f
+                paint.color = 0xFF6E6E73.toInt()
+                paint.textSize = 9f
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                canvas.drawText("CLINICAL ADVICE", left, y, paint)
+                y += 15f
+                val advLines = wrapLines(form.managementAdvices, contentWidth, 10.5f, Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL))
+                paint.color = 0xFF1C1C1E.toInt()
+                for (ln in advLines) {
+                    canvas.drawText(ln, left, y, paint)
+                    y += 15f
+                }
+            }
+
+            val nextDate = form.followUpDate.ifBlank { case.followUpDate }
+            if (nextDate.isNotBlank()) {
+                y += 14f
+                paint.color = 0xFFEAF4EE.toInt()
+                canvas.drawRoundRect(RectF(left, y, right, y + 36f), 8f, 8f, paint)
+                paint.color = 0xFF2E6B4A.toInt()
+                paint.textSize = 11f
+                paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+                canvas.drawText("Next Scheduled Follow-Up: $nextDate", left + 14f, y + 22f, paint)
+            }
+
+            // Bottom Signature Footer
+            val footerY = pageHeight - 36f
+            paint.color = 0xFFE0E0E6.toInt()
+            paint.strokeWidth = 0.8f
+            canvas.drawLine(left, footerY - 30f, right, footerY - 30f, paint)
+
+            paint.color = 0xFF1C1C1E.toInt()
+            paint.textSize = 10f
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            paint.textAlign = Paint.Align.RIGHT
+            canvas.drawText(drDisplay, right, footerY - 10f, paint)
+            paint.color = 0xFF6E6E73.toInt()
+            paint.textSize = 8.5f
+            paint.typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.NORMAL)
+            canvas.drawText("Attending Physician Signature", right, footerY + 3f, paint)
+            paint.textAlign = Paint.Align.LEFT
+            canvas.drawText("Generated by RootChart  •  Patient Prescription Slip", left, footerY + 3f, paint)
+
+            doc.finishPage(page)
+            FileOutputStream(file).use { doc.writeTo(it) }
+            return file
+        } catch (e: Exception) {
+            e.printStackTrace()
+            Toast.makeText(context, "Unable to generate Patient Rx PDF: ${e.message}", Toast.LENGTH_SHORT).show()
+            return null
+        } finally {
+            try { pdfDocument?.close() } catch (_: Exception) {}
+        }
+    }
+
+    fun sharePdfToWhatsApp(context: Context, file: File) {
+        val uri: Uri = try {
+            FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+        } catch (e: Exception) {
+            Toast.makeText(context, "Error sharing file: ${e.message}", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val waPkg = WhatsAppShareHelper.findInstalledWhatsAppPackage(context)
+        val shareIntent = Intent(Intent.ACTION_SEND).apply {
+            type = "application/pdf"
+            putExtra(Intent.EXTRA_STREAM, uri)
+            putExtra(Intent.EXTRA_SUBJECT, "Homoeopathic Prescription - ${file.nameWithoutExtension}")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (waPkg != null) setPackage(waPkg)
+        }
+        try {
+            if (waPkg != null) {
+                context.startActivity(shareIntent)
+            } else {
+                val chooser = Intent.createChooser(shareIntent, "Share Patient Prescription PDF")
+                chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(chooser)
+            }
+        } catch (_: Exception) {
+            val fallback = Intent.createChooser(
+                Intent(Intent.ACTION_SEND).apply {
+                    type = "application/pdf"
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                },
+                "Share Patient Prescription PDF"
+            )
+            fallback.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(fallback)
+        }
+    }
+
     fun sharePdf(context: Context, file: File) {
         val uri: Uri = try {
             FileProvider.getUriForFile(

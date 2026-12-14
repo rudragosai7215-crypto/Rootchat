@@ -54,13 +54,18 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.CaseEntity
 import com.example.data.ClinicalFormData
 import com.example.data.KentHierarchyHelper
 import com.example.data.KentObservationsCatalog
+import com.example.data.PatientHistoryHelper
 import com.example.data.SymptomAnalysisItem
 import com.example.data.SymptomEvaluationItem
+import com.example.ui.components.CaseAttachmentsSection
+import com.example.ui.components.PatientHistoryDialog
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvoryText
 import com.example.ui.theme.DarkBrownMuted
@@ -92,7 +97,10 @@ fun CaseIdentificationStep(
     onOpenQuickCase: () -> Unit = {},
     onOpenStepsPicker: () -> Unit = {},
     filledStepCount: Int = 0,
-    missingClinicalGaps: List<String> = emptyList()
+    missingClinicalGaps: List<String> = emptyList(),
+    currentCaseId: String = "",
+    allCases: List<CaseEntity> = emptyList(),
+    onOpenExistingCase: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     val maritalOptions = listOf("Single", "Married", "Widowed", "Divorced")
@@ -100,6 +108,30 @@ fun CaseIdentificationStep(
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
     val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
     val subtextColor = if (isDark) Color(0xFF98989D) else Color(0xFF78716C)
+
+    var showReturningHistoryDialog by remember { mutableStateOf(false) }
+    val returningVisits = remember(formData.phone, formData.name, currentCaseId, allCases) {
+        PatientHistoryHelper.findMatchingPatientCases(
+            targetPhone = formData.phone,
+            targetName = formData.name,
+            excludeCaseId = currentCaseId,
+            allCases = allCases
+        )
+    }
+
+    if (showReturningHistoryDialog && returningVisits.isNotEmpty()) {
+        PatientHistoryDialog(
+            patientName = formData.name.ifBlank { returningVisits.first().patientName },
+            patientPhone = formData.phone,
+            visits = returningVisits,
+            isDark = isDark,
+            onDismiss = { showReturningHistoryDialog = false },
+            onOpenCase = { id ->
+                showReturningHistoryDialog = false
+                onOpenExistingCase(id)
+            }
+        )
+    }
 
     LaunchedEffect(formData.date) {
         if (formData.date.isBlank()) {
@@ -374,15 +406,101 @@ fun CaseIdentificationStep(
             IosHairlineDivider(isDark)
 
             IosGroupedTextCell(
+                label = "WHATSAPP / PHONE NO.",
+                value = formData.phone,
+                onValueChange = { onUpdateForm(formData.copy(phone = it)) },
+                placeholder = "e.g. 9876543210 (for direct WhatsApp Rx)",
+                testTag = "input_patient_phone",
+                keyboardType = KeyboardType.Phone,
+                isDark = isDark
+            )
+            IosHairlineDivider(isDark)
+
+            IosGroupedTextCell(
                 label = "RESIDENTIAL ADDRESS",
                 value = formData.address,
                 onValueChange = { onUpdateForm(formData.copy(address = it)) },
-                placeholder = "Full Address & Contact details",
+                placeholder = "Full Address",
                 testTag = "input_patient_contact",
                 isDark = isDark,
                 minLines = 2,
                 imeAction = ImeAction.Done
             )
+        }
+
+        if (returningVisits.isNotEmpty()) {
+            val latestPrev = returningVisits.first()
+            val latestPrevForm = remember(latestPrev.id, latestPrev.dateModified) {
+                ClinicalFormData.fromCaseEntity(latestPrev)
+            }
+            IosGroupedBox(isDark = isDark) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(13.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Returning Patient · ${returningVisits.size} previous visit${if (returningVisits.size == 1) "" else "s"}",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentSage
+                            )
+                            val lastRx = listOf(latestPrev.prescribedRemedyFullName.ifBlank { latestPrev.prescribedRemedy }, latestPrev.potency)
+                                .filter { it.isNotBlank() }.joinToString(" ")
+                            Text(
+                                text = buildString {
+                                    append("Last visit: ${latestPrev.caseDate.ifBlank { "Recorded" }}")
+                                    if (lastRx.isNotBlank()) append(" · Rx: $lastRx")
+                                },
+                                fontSize = 11.5.sp,
+                                color = subtextColor
+                            )
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        OutlinedButton(
+                            onClick = { showReturningHistoryDialog = true },
+                            shape = RoundedCornerShape(9.dp),
+                            modifier = Modifier.weight(1f).testTag("btn_view_returning_history")
+                        ) {
+                            Text("View History", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = textColor)
+                        }
+                        Button(
+                            onClick = {
+                                onUpdateForm(
+                                    formData.copy(
+                                        name = formData.name.ifBlank { latestPrevForm.name },
+                                        age = formData.age.ifBlank { latestPrevForm.age },
+                                        sex = formData.sex.ifBlank { latestPrevForm.sex },
+                                        qualification = formData.qualification.ifBlank { latestPrevForm.qualification },
+                                        religion = formData.religion.ifBlank { latestPrevForm.religion },
+                                        occupation = formData.occupation.ifBlank { latestPrevForm.occupation },
+                                        maritalStatus = if (formData.maritalStatus == "Single" && latestPrevForm.maritalStatus.isNotBlank()) latestPrevForm.maritalStatus else formData.maritalStatus,
+                                        phone = formData.phone.ifBlank { latestPrevForm.phone },
+                                        address = formData.address.ifBlank { latestPrevForm.address },
+                                        thermalState = formData.thermalState.ifBlank { latestPrevForm.thermalState },
+                                        thirst = formData.thirst.ifBlank { latestPrevForm.thirst },
+                                        desire = formData.desire.ifBlank { latestPrevForm.desire },
+                                        aversion = formData.aversion.ifBlank { latestPrevForm.aversion },
+                                        pastHistoryRows = if (formData.pastHistoryRows.all { it.disease.isBlank() } && latestPrevForm.pastHistoryRows.any { it.disease.isNotBlank() }) latestPrevForm.pastHistoryRows else formData.pastHistoryRows,
+                                        familyHistoryRows = if (formData.familyHistoryRows.all { it.disease.isBlank() } && latestPrevForm.familyHistoryRows.any { it.disease.isNotBlank() }) latestPrevForm.familyHistoryRows else formData.familyHistoryRows
+                                    )
+                                )
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = accentSage),
+                            shape = RoundedCornerShape(9.dp),
+                            modifier = Modifier.weight(1f).testTag("btn_autofill_returning")
+                        ) {
+                            Text("Auto-Fill History", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -993,7 +1111,8 @@ fun ObstetricHistoryStep(
 fun GeneralPhysicalExamStep(
     formData: ClinicalFormData,
     onUpdateForm: (ClinicalFormData) -> Unit,
-    isDark: Boolean
+    isDark: Boolean,
+    caseId: String = "draft"
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         IosSectionHeader(title = "General Physical Examination (G.P.E.)", isDark = isDark)
@@ -1128,6 +1247,16 @@ fun GeneralPhysicalExamStep(
                 }
             )
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        CaseAttachmentsSection(
+            caseId = caseId,
+            attachments = formData.attachments,
+            onAttachmentsChanged = { onUpdateForm(formData.copy(attachments = it)) },
+            isDark = isDark,
+            defaultCategory = "Skin / Lesion",
+            defaultStage = "Before"
+        )
     }
 }
 
@@ -1193,7 +1322,8 @@ fun SystemicExamStep(
 fun InvestigationStep(
     formData: ClinicalFormData,
     onUpdateForm: (ClinicalFormData) -> Unit,
-    isDark: Boolean
+    isDark: Boolean,
+    caseId: String = "draft"
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         IosSectionHeader(title = "Clinical Investigations & Laboratory Findings", isDark = isDark)
@@ -1238,6 +1368,16 @@ fun InvestigationStep(
                 isDark = isDark
             )
         }
+
+        Spacer(modifier = Modifier.height(6.dp))
+        CaseAttachmentsSection(
+            caseId = caseId,
+            attachments = formData.attachments,
+            onAttachmentsChanged = { onUpdateForm(formData.copy(attachments = it)) },
+            isDark = isDark,
+            defaultCategory = "Lab Report",
+            defaultStage = "Lab"
+        )
     }
 }
 

@@ -131,6 +131,8 @@ fun CaseFlowScreen(
     isDark: Boolean,
     modifier: Modifier = Modifier,
     materiaMedicaRepository: MateriaMedicaRepository? = null,
+    allCases: List<CaseEntity> = emptyList(),
+    onOpenExistingCase: (String) -> Unit = {},
     isSaving: Boolean = false,
     saveError: String? = null,
     onClearSaveError: () -> Unit = {}
@@ -490,6 +492,8 @@ fun CaseFlowScreen(
                         onOpenStepsPicker = { showStepListDialog = true },
                         filledStepCount = liveFilledCount,
                         missingClinicalGaps = missingGapsFromQuickCase,
+                        allCases = allCases,
+                        onOpenExistingCase = onOpenExistingCase,
                         isDark = isDark
                     )
                 } else {
@@ -514,6 +518,8 @@ fun CaseFlowScreen(
                         onOpenStepsPicker = { showStepListDialog = true },
                         filledStepCount = liveFilledCount,
                         missingClinicalGaps = missingGapsFromQuickCase,
+                        allCases = allCases,
+                        onOpenExistingCase = onOpenExistingCase,
                         isDark = isDark
                     )
                 }
@@ -776,6 +782,8 @@ private fun RenderAcuteStep(
     onOpenStepsPicker: () -> Unit = {},
     filledStepCount: Int = 0,
     missingClinicalGaps: List<String> = emptyList(),
+    allCases: List<CaseEntity> = emptyList(),
+    onOpenExistingCase: (String) -> Unit = {},
     isDark: Boolean
 ) {
     when (step) {
@@ -786,7 +794,10 @@ private fun RenderAcuteStep(
             onOpenQuickCase = onOpenQuickCase,
             onOpenStepsPicker = onOpenStepsPicker,
             filledStepCount = filledStepCount,
-            missingClinicalGaps = missingClinicalGaps
+            missingClinicalGaps = missingClinicalGaps,
+            currentCaseId = caseEntity.id,
+            allCases = allCases,
+            onOpenExistingCase = onOpenExistingCase
         )
         1 -> AcuteLsmcStep(formData, onUpdateForm, isDark)
         2 -> AssociatedComplaintsStep(formData, onUpdateForm, isDark)
@@ -794,9 +805,9 @@ private fun RenderAcuteStep(
         4 -> VitalExaminationStep(formData, onUpdateForm, isDark)
         5 -> MenstrualHistoryStep(formData, onUpdateForm, isDark)
         6 -> ObstetricHistoryStep(formData, onUpdateForm, isDark)
-        7 -> GeneralPhysicalExamStep(formData, onUpdateForm, isDark)
+        7 -> GeneralPhysicalExamStep(formData, onUpdateForm, isDark, caseId = caseEntity.id)
         8 -> SystemicExamStep(formData, onUpdateForm, isDark)
-        9 -> InvestigationStep(formData, onUpdateForm, isDark)
+        9 -> InvestigationStep(formData, onUpdateForm, isDark, caseId = caseEntity.id)
         10 -> ProvisionalDiagnosisStep(formData, onUpdateForm, isDark)
         11 -> ObservationStep(formData, onUpdateForm, isDark)
         12 -> MentalLifeSpanStep(formData, onUpdateForm, isDark, isAcute = true)
@@ -805,7 +816,7 @@ private fun RenderAcuteStep(
         15 -> TotalityOfSymptomsStep(formData, onUpdateForm, selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, isDark)
         16 -> RepertorySelectionStep(formData, onUpdateForm, repertoryRepository, rubricCount, remedyCount, onNavigateNext, isDark)
         17 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity, repertoryType = formData.repertoryType, formData = formData, onUpdateRubric = onUpdateRubric, sortByCoverage = sortByCoverage, onToggleSortByCoverage = onToggleSortByCoverage)
-        18 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = true, materiaMedicaRepository = materiaMedicaRepository)
+        18 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = true, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity)
         19 -> ManagementStep(formData, onUpdateForm, isDark)
         20 -> FollowUpStep(formData, onUpdateForm, isDark)
     }
@@ -836,6 +847,8 @@ private fun RenderChronicStep(
     onOpenStepsPicker: () -> Unit = {},
     filledStepCount: Int = 0,
     missingClinicalGaps: List<String> = emptyList(),
+    allCases: List<CaseEntity> = emptyList(),
+    onOpenExistingCase: (String) -> Unit = {},
     isDark: Boolean
 ) {
     when (step) {
@@ -846,7 +859,10 @@ private fun RenderChronicStep(
             onOpenQuickCase = onOpenQuickCase,
             onOpenStepsPicker = onOpenStepsPicker,
             filledStepCount = filledStepCount,
-            missingClinicalGaps = missingClinicalGaps
+            missingClinicalGaps = missingClinicalGaps,
+            currentCaseId = caseEntity.id,
+            allCases = allCases,
+            onOpenExistingCase = onOpenExistingCase
         )
         1 -> ChronicChiefComplaintStep(formData, onUpdateForm, isDark)
         2 -> ChronicOdpStep(formData, onUpdateForm, isDark)
@@ -858,9 +874,9 @@ private fun RenderChronicStep(
         8 -> VitalExaminationStep(formData, onUpdateForm, isDark)
         9 -> MenstrualHistoryStep(formData, onUpdateForm, isDark)
         10 -> ObstetricHistoryStep(formData, onUpdateForm, isDark)
-        11 -> GeneralPhysicalExamStep(formData, onUpdateForm, isDark)
+        11 -> GeneralPhysicalExamStep(formData, onUpdateForm, isDark, caseId = caseEntity.id)
         12 -> SystemicExamStep(formData, onUpdateForm, isDark)
-        13 -> InvestigationStep(formData, onUpdateForm, isDark)
+        13 -> InvestigationStep(formData, onUpdateForm, isDark, caseId = caseEntity.id)
         14 -> ProvisionalDiagnosisStep(formData, onUpdateForm, isDark)
         15 -> FinalDiagnosisStep(formData, onUpdateForm, isDark)
         16 -> ObservationStep(formData, onUpdateForm, isDark)
@@ -871,7 +887,7 @@ private fun RenderChronicStep(
         21 -> TotalityOfSymptomsStep(formData, onUpdateForm, selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, isDark)
         22 -> RepertorySelectionStep(formData, onUpdateForm, repertoryRepository, rubricCount, remedyCount, onNavigateNext, isDark)
         23 -> RepertorizationStep(selectedRubrics, onAddRubric, onRemoveRubric, repertoryRepository, repertorizationResults, rubricCount, remedyCount, isDark, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity, repertoryType = formData.repertoryType, formData = formData, onUpdateRubric = onUpdateRubric, sortByCoverage = sortByCoverage, onToggleSortByCoverage = onToggleSortByCoverage)
-        24 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = false, materiaMedicaRepository = materiaMedicaRepository)
+        24 -> PrescriptionStep(formData, onUpdateForm, repertorizationResults, isDark, isAcute = false, materiaMedicaRepository = materiaMedicaRepository, caseEntity = caseEntity)
         25 -> ManagementStep(formData, onUpdateForm, isDark)
         26 -> FollowUpStep(formData, onUpdateForm, isDark)
     }
@@ -908,7 +924,7 @@ private fun isProformaStepPopulated(
     ).any { it.isNotBlank() }
     "Menstrual History (if applicable)" -> formData.menstrualApplicable
     "Patient's Obstetric History (if applicable)" -> formData.obstetricApplicable || formData.gpal.isNotBlank()
-    "General Physical Examination" -> listOf(
+    "General Physical Examination" -> formData.attachments.isNotEmpty() || listOf(
         formData.consciousness, formData.built, formData.height, formData.weight,
         formData.skin, formData.conjunctiva, formData.nails, formData.tongue,
         formData.teeth, formData.lymphNodes
@@ -917,7 +933,7 @@ private fun isProformaStepPopulated(
         formData.respiratorySystem, formData.cardiovascularSystem,
         formData.gastrointestinalSystem, formData.centralNervousSystem
     ).any { it.isNotBlank() }
-    "Clinical Investigations" -> listOf(
+    "Clinical Investigations" -> formData.attachments.isNotEmpty() || listOf(
         formData.investigationBlood, formData.investigationUrine,
         formData.investigationRadiology, formData.investigationOther
     ).any { it.isNotBlank() }
@@ -934,11 +950,12 @@ private fun isProformaStepPopulated(
     "Selection of Acute Similimum", "Selection of Constitutional Similimum" -> formData.prescribedRemedy.isNotBlank()
     "Management (Advices)" -> formData.managementAdvices.isNotBlank()
     "Follow-up & Prognosis" ->
-        formData.followUpApplicable && (
-            formData.followUpVisits.isNotEmpty() ||
-                formData.followUpCurrentSymptoms.isNotBlank() ||
-                formData.followUpNextPrescription.isNotBlank() ||
-                formData.followUpDate.isNotBlank()
+        formData.followUpDate.isNotBlank() || (
+            formData.followUpApplicable && (
+                formData.followUpVisits.isNotEmpty() ||
+                    formData.followUpCurrentSymptoms.isNotBlank() ||
+                    formData.followUpNextPrescription.isNotBlank()
+                )
             )
     else -> false
 }

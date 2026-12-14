@@ -102,6 +102,7 @@ data class ClinicalFormData(
     val qualification: String = "",
     val religion: String = "",
     val occupation: String = "",
+    val phone: String = "",
     val address: String = "",
     val maritalStatus: String = "Single",
 
@@ -222,9 +223,13 @@ data class ClinicalFormData(
     val repetition: String = "",
     val instructions: String = "",
 
+    // Examination Attachments (Skin, Tongue, Eye, Lab Reports)
+    val attachments: List<CaseAttachment> = emptyList(),
+
     // Management & Follow up
     val managementAdvices: String = "",
     val followUpApplicable: Boolean = false,
+    val followUpCompleted: Boolean = false,
     val followUpDate: String = "",
     val followUpCurrentSymptoms: String = "",
     val followUpImprovementStatus: String = "",
@@ -240,6 +245,7 @@ data class ClinicalFormData(
             put("religion", religion)
             put("occupation", occupation)
             put("maritalStatus", maritalStatus)
+            put("phone", phone)
             put("address", address)
         }
 
@@ -339,6 +345,7 @@ data class ClinicalFormData(
             put("invRad", investigationRadiology)
             put("invOther", investigationOther)
             put("obs", clinicianObservation)
+            put("attachments", CaseAttachment.toJsonArray(attachments))
         }
 
         val analysisArray = JSONArray()
@@ -384,6 +391,7 @@ data class ClinicalFormData(
 
         val followUpJson = JSONObject().apply {
             put("fuApp", followUpApplicable)
+            put("fuDone", followUpCompleted)
             put("date", followUpDate)
             put("symptoms", followUpCurrentSymptoms)
             put("status", followUpImprovementStatus)
@@ -417,11 +425,17 @@ data class ClinicalFormData(
             chronicChiefComplaint
         }
 
+        val combinedContact = when {
+            phone.isNotBlank() && address.isNotBlank() -> "$phone · $address"
+            phone.isNotBlank() -> phone
+            else -> address
+        }
+
         return base.copy(
             patientName = name,
             patientAge = age,
             patientGender = sex,
-            patientContact = address,
+            patientContact = combinedContact,
             patientOccupation = identJson.toString(),
             caseDate = date,
             chiefComplaint = chiefComplaintData,
@@ -465,6 +479,7 @@ data class ClinicalFormData(
             var religion = ""
             var occupation = if (caseEntity.patientOccupation.startsWith("{")) "" else caseEntity.patientOccupation
             var maritalStatus = "Single"
+            var phone = ""
             var address = caseEntity.patientContact
 
             if (caseEntity.patientOccupation.startsWith("{")) {
@@ -476,9 +491,16 @@ data class ClinicalFormData(
                     religion = obj.optString("religion", "")
                     occupation = obj.optString("occupation", "")
                     maritalStatus = obj.optString("maritalStatus", "Single")
+                    phone = obj.optString("phone", "")
                     val addr = obj.optString("address", "")
-                    if (addr.isNotBlank()) address = addr
+                    if (addr.isNotBlank() || phone.isNotBlank()) {
+                        address = addr
+                    }
                 } catch (_: Exception) {}
+            }
+            if (phone.isBlank()) {
+                val pMatch = Regex("(?:\\+?\\d{1,3}[-\\s]?)?(?:0)?[6-9]\\d{9}").find(caseEntity.patientContact)
+                if (pMatch != null) phone = pMatch.value.trim()
             }
 
             // Chief complaint & LSMC rows
@@ -702,6 +724,7 @@ data class ClinicalFormData(
             var investigationRadiology = ""
             var investigationOther = ""
             var clinicianObservation = ""
+            var attachments = emptyList<CaseAttachment>()
 
             if (caseEntity.clinicalExamination.startsWith("{")) {
                 try {
@@ -725,6 +748,7 @@ data class ClinicalFormData(
                     investigationRadiology = obj.optString("invRad", "")
                     investigationOther = obj.optString("invOther", "")
                     clinicianObservation = obj.optString("obs", "")
+                    attachments = CaseAttachment.fromJsonArray(obj.optJSONArray("attachments"))
                 } catch (_: Exception) {}
             } else if (caseEntity.clinicalExamination.isNotBlank()) {
                 clinicianObservation = caseEntity.clinicalExamination
@@ -784,6 +808,7 @@ data class ClinicalFormData(
 
             // Follow-up
             var followUpApplicableExplicit = false
+            var followUpCompleted = false
             var followUpCurrentSymptoms = ""
             var followUpImprovementStatus = ""
             var followUpNextPrescription = ""
@@ -793,6 +818,7 @@ data class ClinicalFormData(
                 try {
                     val obj = JSONObject(caseEntity.followUpNotes)
                     followUpApplicableExplicit = obj.optBoolean("fuApp", false)
+                    followUpCompleted = obj.optBoolean("fuDone", false)
                     followUpCurrentSymptoms = obj.optString("symptoms", "")
                     followUpImprovementStatus = obj.optString("status", "")
                     followUpNextPrescription = obj.optString("nextRx", "")
@@ -831,6 +857,7 @@ data class ClinicalFormData(
                 qualification = qualification,
                 religion = religion,
                 occupation = occupation,
+                phone = phone,
                 address = address,
                 maritalStatus = maritalStatus,
                 lsmcRows = if (lsmcList.isEmpty()) listOf(LsmcRow()) else lsmcList,
@@ -914,8 +941,10 @@ data class ClinicalFormData(
                 dose = caseEntity.dose,
                 repetition = caseEntity.repetition,
                 instructions = caseEntity.instructions,
+                attachments = attachments,
                 managementAdvices = managementAdvices,
                 followUpApplicable = followUpApplicableExplicit || followUpVisits.isNotEmpty() || caseEntity.followUpDate.isNotBlank() || followUpCurrentSymptoms.isNotBlank() || followUpNextPrescription.isNotBlank(),
+                followUpCompleted = followUpCompleted,
                 followUpDate = caseEntity.followUpDate,
                 followUpCurrentSymptoms = followUpCurrentSymptoms,
                 followUpImprovementStatus = followUpImprovementStatus,

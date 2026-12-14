@@ -61,6 +61,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -401,6 +402,7 @@ fun IosGroupedTextCell(
     suffixText: String? = null,
     quickSuggestions: List<String> = emptyList(),
     imeAction: ImeAction = if (minLines > 1) ImeAction.Default else ImeAction.Next,
+    keyboardType: KeyboardType = KeyboardType.Text,
     trailingIcon: (@Composable () -> Unit)? = null
 ) {
     val textColor = if (isDark) Color(0xFFF5F5F7) else Color(0xFF1C1917)
@@ -502,7 +504,10 @@ fun IosGroupedTextCell(
                             fontFamily = InterFontFamily
                         ),
                         cursorBrush = SolidColor(accent),
-                        keyboardOptions = KeyboardOptions(imeAction = imeAction),
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = imeAction,
+                            keyboardType = keyboardType
+                        ),
                         keyboardActions = KeyboardActions(
                             onNext = { focusManager.moveFocus(FocusDirection.Next) },
                             onDone = { focusManager.clearFocus() }

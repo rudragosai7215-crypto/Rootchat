@@ -23,15 +23,25 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.MedicalServices
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.PictureAsPdf
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.runtime.mutableIntStateOf
+import com.example.data.PatientHistoryHelper
+import com.example.data.PatientSummaryGroup
+import com.example.ui.components.PatientHistoryDialog
+import com.example.ui.components.PatientRxShareDialog
+import com.example.ui.screens.caseflow.IosSegmentedControl
+import com.example.ui.theme.SageGreenLight
+import com.example.ui.theme.SageGreenPrimary
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -113,10 +123,53 @@ fun CaseLibraryScreen(
     var searchQuery by remember { mutableStateOf("") }
     var selectedFilter by remember { mutableStateOf(LibraryFilter.ALL) }
     var caseToDelete by remember { mutableStateOf<CaseEntity?>(null) }
+    var libraryMode by remember { mutableIntStateOf(0) } // 0 = Cases, 1 = Patients
+    var viewingPatientGroup by remember { mutableStateOf<PatientSummaryGroup?>(null) }
+    var sharingRxCase by remember { mutableStateOf<CaseEntity?>(null) }
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
     val inputBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
+
+    val patientGroups = remember(caseList, searchQuery) {
+        val all = PatientHistoryHelper.buildPatientGroups(caseList)
+        if (searchQuery.isBlank()) all
+        else {
+            val q = searchQuery.lowercase().trim()
+            all.filter { g ->
+                g.displayName.lowercase().contains(q) ||
+                    g.phone.lowercase().contains(q) ||
+                    g.visits.any { v ->
+                        v.prescribedRemedy.lowercase().contains(q) ||
+                            v.prescribedRemedyFullName.lowercase().contains(q) ||
+                            v.clinicalDiagnosis.lowercase().contains(q)
+                    }
+            }
+        }
+    }
+
+    viewingPatientGroup?.let { pg ->
+        PatientHistoryDialog(
+            patientName = pg.displayName,
+            patientPhone = pg.phone,
+            visits = pg.visits,
+            isDark = isDark,
+            onDismiss = { viewingPatientGroup = null },
+            onOpenCase = onOpenCase
+        )
+    }
+
+    sharingRxCase?.let { target ->
+        val targetForm = remember(target.id, target.dateModified) { ClinicalFormData.fromCaseEntity(target) }
+        PatientRxShareDialog(
+            caseEntity = target,
+            formData = targetForm,
+            repertoryRepository = repertoryRepository,
+            isDark = isDark,
+            isPostCompletion = false,
+            onDismiss = { sharingRxCase = null }
+        )
+    }
 
     val filteredCases = remember(caseList, searchQuery, selectedFilter) {
         caseList.filter { c ->
@@ -282,47 +335,150 @@ fun CaseLibraryScreen(
             )
         }
 
-        // Filter Chips Row
+        // Cases vs Patients Segment Toggle
         item {
-            LazyRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                items(LibraryFilter.values()) { filter ->
-                    val isSelected = selectedFilter == filter
-                    FilterChip(
-                        selected = isSelected,
-                        onClick = { selectedFilter = filter },
-                        label = {
-                            Text(
-                                text = when (filter) {
-                                    LibraryFilter.ALL -> "All Cases"
-                                    LibraryFilter.ACUTE -> "Acute"
-                                    LibraryFilter.CHRONIC -> "Chronic"
-                                    LibraryFilter.COMPLETED -> "Completed"
-                                    LibraryFilter.DRAFTS -> "Drafts"
-                                },
-                                fontSize = 11.5.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+            IosSegmentedControl(
+                options = listOf("Cases (${caseList.size})", "Patients (${patientGroups.size})"),
+                selectedIndex = libraryMode,
+                onSelect = { libraryMode = it },
+                isDark = isDark,
+                accentSelectedText = true,
+                testTags = listOf("tab_library_cases", "tab_library_patients")
+            )
+        }
+
+        // Filter Chips Row (Cases mode only)
+        if (libraryMode == 0) {
+            item {
+                LazyRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    items(LibraryFilter.values()) { filter ->
+                        val isSelected = selectedFilter == filter
+                        FilterChip(
+                            selected = isSelected,
+                            onClick = { selectedFilter = filter },
+                            label = {
+                                Text(
+                                    text = when (filter) {
+                                        LibraryFilter.ALL -> "All Cases"
+                                        LibraryFilter.ACUTE -> "Acute"
+                                        LibraryFilter.CHRONIC -> "Chronic"
+                                        LibraryFilter.COMPLETED -> "Completed"
+                                        LibraryFilter.DRAFTS -> "Drafts"
+                                    },
+                                    fontSize = 11.5.sp,
+                                    fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal
+                                )
+                            },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = if (isDark) TerracottaLight else TerracottaPrimary,
+                                selectedLabelColor = Color.White
+                            ),
+                            border = FilterChipDefaults.filterChipBorder(
+                                borderColor = inputBorderColor,
+                                selectedBorderColor = TerracottaPrimary,
+                                enabled = true,
+                                selected = isSelected
                             )
-                        },
-                        colors = FilterChipDefaults.filterChipColors(
-                            selectedContainerColor = if (isDark) TerracottaLight else TerracottaPrimary,
-                            selectedLabelColor = Color.White
-                        ),
-                        border = FilterChipDefaults.filterChipBorder(
-                            borderColor = inputBorderColor,
-                            selectedBorderColor = TerracottaPrimary,
-                            enabled = true,
-                            selected = isSelected
                         )
-                    )
+                    }
                 }
             }
         }
 
-        // Cases List
-        if (filteredCases.isEmpty()) {
+        if (libraryMode == 1) {
+            if (patientGroups.isEmpty()) {
+                item {
+                    GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(28.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(Icons.Default.History, contentDescription = null, tint = subtextColor, modifier = Modifier.size(34.dp))
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text("No patient records found", fontWeight = FontWeight.SemiBold, color = textColor)
+                        }
+                    }
+                }
+            } else {
+                items(patientGroups, key = { it.key }) { group ->
+                    val accent = if (isDark) TerracottaLight else TerracottaPrimary
+                    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
+                    val latestRx = listOf(
+                        group.latestCase.prescribedRemedyFullName.ifBlank { group.latestCase.prescribedRemedy },
+                        group.latestCase.potency
+                    ).filter { it.isNotBlank() }.joinToString(" ")
+                    GlassPanel(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { viewingPatientGroup = group },
+                        isDark = isDark
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(14.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .background(accent.copy(alpha = 0.13f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    text = group.displayName.take(2).uppercase(),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 15.sp,
+                                    color = accent
+                                )
+                            }
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Text(
+                                        text = group.displayName,
+                                        fontWeight = FontWeight.Bold,
+                                        fontSize = 15.sp,
+                                        color = textColor,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(6.dp))
+                                            .background(accentSage.copy(alpha = 0.14f))
+                                            .padding(horizontal = 7.dp, vertical = 2.dp)
+                                    ) {
+                                        Text(
+                                            text = "${group.visits.size} visit${if (group.visits.size == 1) "" else "s"}",
+                                            fontSize = 10.5.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = accentSage
+                                        )
+                                    }
+                                }
+                                val sub = listOfNotNull(
+                                    group.phone.takeIf { it.isNotBlank() },
+                                    listOfNotNull(group.age.takeIf { it.isNotBlank() }, group.gender.takeIf { it.isNotBlank() })
+                                        .joinToString("/").takeIf { it.isNotBlank() }
+                                ).joinToString(" · ")
+                                if (sub.isNotBlank()) {
+                                    Text(sub, fontSize = 12.sp, color = subtextColor)
+                                }
+                                if (latestRx.isNotBlank()) {
+                                    Text("Latest Rx: $latestRx", fontSize = 12.sp, fontWeight = FontWeight.SemiBold, color = accent)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (filteredCases.isEmpty()) {
             item {
                 GlassPanel(
                     modifier = Modifier.fillMaxWidth(),
@@ -388,6 +544,7 @@ fun CaseLibraryScreen(
                     onOpen = { onOpenCase(item.id) },
                     onDuplicate = { onDuplicateCase(item.id) },
                     onDelete = { caseToDelete = item },
+                    onShareRx = { sharingRxCase = item },
                     onExportPdf = {
                         coroutineScope.launch {
                             val selectedRubrics = RepertoryRepository.parseSelectedRubrics(item.selectedRubricsJson)
@@ -415,6 +572,7 @@ private fun LibraryCaseCard(
     onOpen: () -> Unit,
     onDuplicate: () -> Unit,
     onDelete: () -> Unit,
+    onShareRx: () -> Unit,
     onExportPdf: () -> Unit,
     isDark: Boolean
 ) {
@@ -597,6 +755,14 @@ private fun LibraryCaseCard(
                                 onClick = {
                                     menuExpanded = false
                                     onOpen()
+                                }
+                            )
+                            DropdownMenuItem(
+                                text = { Text("WhatsApp / 1-Page Rx") },
+                                leadingIcon = { Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null) },
+                                onClick = {
+                                    menuExpanded = false
+                                    onShareRx()
                                 }
                             )
                             DropdownMenuItem(

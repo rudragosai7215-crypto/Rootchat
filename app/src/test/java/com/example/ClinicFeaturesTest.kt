@@ -1,0 +1,132 @@
+package com.example
+
+import com.example.data.CaseAttachment
+import com.example.data.CaseEntity
+import com.example.data.ClinicProfileDetails
+import com.example.data.ClinicalFormData
+import com.example.data.FollowUpBucket
+import com.example.data.FollowUpQueueHelper
+import com.example.data.PatientHistoryHelper
+import com.example.data.WhatsAppShareHelper
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class ClinicFeaturesTest {
+
+    @Test
+    fun whatsappPhoneNormalizationHandlesIndianAndInternational() {
+        assertEquals("919876543210", WhatsAppShareHelper.normalizePhoneForWhatsApp("9876543210"))
+        assertEquals("919876543210", WhatsAppShareHelper.normalizePhoneForWhatsApp("09876543210"))
+        assertEquals("919876543210", WhatsAppShareHelper.normalizePhoneForWhatsApp("+91 98765-43210"))
+        assertEquals("15552345678", WhatsAppShareHelper.normalizePhoneForWhatsApp("+1 (555) 234-5678"))
+        assertEquals("", WhatsAppShareHelper.normalizePhoneForWhatsApp("123"))
+    }
+
+    @Test
+    fun clinicalFormDataRoundTripsPhoneAttachmentsAndFollowUpFlag() {
+        val form = ClinicalFormData(
+            name = "Aarav Patel",
+            phone = "9876543210",
+            address = "Ahmedabad",
+            attachments = listOf(
+                CaseAttachment(
+                    id = "att1",
+                    filePath = "/data/user/0/test/img1.jpg",
+                    category = "Skin / Lesion",
+                    stage = "Before",
+                    note = "Forearm patch",
+                    capturedDate = "14/12/2026"
+                )
+            ),
+            followUpDate = "21/12/2026",
+            followUpCompleted = true
+        )
+        val base = CaseEntity(id = "c1", caseType = "ACUTE")
+        val saved = form.toCaseEntity(base)
+        val restored = ClinicalFormData.fromCaseEntity(saved)
+
+        assertEquals("9876543210", restored.phone)
+        assertEquals("Ahmedabad", restored.address)
+        assertEquals(1, restored.attachments.size)
+        assertEquals("Before", restored.attachments.first().stage)
+        assertEquals("Forearm patch", restored.attachments.first().note)
+        assertTrue(restored.followUpCompleted)
+    }
+
+    @Test
+    fun patientHistoryMatchesByNormalizedPhoneFirst() {
+        val c1 = ClinicalFormData(name = "Aarav", phone = "+91 98765 43210")
+            .toCaseEntity(CaseEntity(id = "c1", caseType = "ACUTE", dateModified = 100L))
+        val c2 = ClinicalFormData(name = "Aarav Patel", phone = "9876543210")
+            .toCaseEntity(CaseEntity(id = "c2", caseType = "CHRONIC", dateModified = 200L))
+        val cOther = ClinicalFormData(name = "Aarav", phone = "9123456780")
+            .toCaseEntity(CaseEntity(id = "c3", caseType = "ACUTE", dateModified = 300L))
+
+        val matches = PatientHistoryHelper.findMatchingPatientCases(
+            targetPhone = "09876543210",
+            targetName = "Aarav",
+            excludeCaseId = "c2",
+            allCases = listOf(c1, c2, cOther)
+        )
+        assertEquals(1, matches.size)
+        assertEquals("c1", matches.first().id)
+
+        val groups = PatientHistoryHelper.buildPatientGroups(listOf(c1, c2, cOther))
+        assertEquals(2, groups.size)
+    }
+
+    @Test
+    fun followUpQueueCategorizesBucketsAndSkipsDone() {
+        val todayStr = FollowUpQueueHelper.addDaysFormatted(0)
+        val pastStr = FollowUpQueueHelper.addDaysFormatted(-2)
+        val futureStr = FollowUpQueueHelper.addDaysFormatted(5)
+
+        val dueToday = ClinicalFormData(name = "Today Patient", followUpDate = todayStr, followUpCompleted = false)
+            .toCaseEntity(CaseEntity(id = "t1", caseType = "ACUTE", prescribedRemedy = "ACON"))
+        val overdue = ClinicalFormData(name = "Past Patient", followUpDate = pastStr, followUpCompleted = false)
+            .toCaseEntity(CaseEntity(id = "o1", caseType = "CHRONIC", prescribedRemedy = "SULPH"))
+        val upcoming = ClinicalFormData(name = "Future Patient", followUpDate = futureStr, followUpCompleted = false)
+            .toCaseEntity(CaseEntity(id = "u1", caseType = "ACUTE", prescribedRemedy = "BELL"))
+        val completed = ClinicalFormData(name = "Done Patient", followUpDate = todayStr, followUpCompleted = true)
+            .toCaseEntity(CaseEntity(id = "d1", caseType = "ACUTE", prescribedRemedy = "PULS"))
+
+        val queue = FollowUpQueueHelper.buildFollowUpQueue(listOf(dueToday, overdue, upcoming, completed))
+        assertEquals(3, queue.size)
+        assertEquals(FollowUpBucket.OVERDUE, queue[0].bucket)
+        assertEquals(FollowUpBucket.TODAY, queue[1].bucket)
+        assertEquals(FollowUpBucket.UPCOMING, queue[2].bucket)
+        assertFalse(queue.any { it.caseEntity.id == "d1" })
+    }
+
+    @Test
+    fun whatsappRxMessageContainsRxAndClinicDetails() {
+        val form = ClinicalFormData(
+            name = "Meera Shah",
+            age = "29",
+            sex = "Female",
+            phone = "9876543210",
+            prescribedRemedyFullName = "Pulsatilla Nigricans",
+            potency = "200C",
+            dose = "4 pills",
+            repetition = "BD x 5 days",
+            followUpDate = "21/12/2026"
+        )
+        val entity = form.toCaseEntity(CaseEntity(id = "m1", caseType = "ACUTE", clinicianName = "Rudra"))
+        val msg = WhatsAppShareHelper.buildPatientRxWhatsAppText(
+            caseEntity = entity,
+            form = form,
+            clinicDetails = ClinicProfileDetails(clinicName = "Aarogya Clinic", qualification = "BHMS", regNo = "12345"),
+            clinicianName = "Rudra"
+        )
+        assertTrue(msg.contains("Aarogya Clinic"))
+        assertTrue(msg.contains("Pulsatilla Nigricans 200C"))
+        assertTrue(msg.contains("21/12/2026"))
+    }
+}

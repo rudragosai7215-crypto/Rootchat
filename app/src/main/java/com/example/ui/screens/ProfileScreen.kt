@@ -55,6 +55,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.data.ClinicProfileDetails
+import com.example.data.ClinicProfileStore
 import com.example.data.UserProfile
 import com.example.ui.theme.CreamIvoryMuted
 import com.example.ui.theme.CreamIvoryText
@@ -90,6 +92,16 @@ fun ProfileScreen(
     var editedName by remember(currentClinicianName) { mutableStateOf(currentClinicianName) }
     var editedRole by remember(currentRole) { mutableStateOf(currentRole) }
     var showLogoutDialog by remember { mutableStateOf(false) }
+
+    val loadedClinic = remember(userProfile.workspaceId) {
+        ClinicProfileStore.load(context, userProfile.workspaceId)
+    }
+    var clinicName by remember(loadedClinic) { mutableStateOf(loadedClinic.clinicName) }
+    var clinicQualification by remember(loadedClinic) { mutableStateOf(loadedClinic.qualification) }
+    var clinicRegNo by remember(loadedClinic) { mutableStateOf(loadedClinic.regNo) }
+    var clinicPhone by remember(loadedClinic) { mutableStateOf(loadedClinic.clinicPhone) }
+    var clinicAddress by remember(loadedClinic) { mutableStateOf(loadedClinic.clinicAddress) }
+    var isEditingClinic by remember { mutableStateOf(false) }
 
     val textColor = if (isDark) CreamIvoryText else DarkBrownText
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
@@ -213,6 +225,138 @@ fun ProfileScreen(
                                     Spacer(modifier = Modifier.width(4.dp))
                                     Text("Save Changes", fontSize = 12.sp)
                                 }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        // Clinic & Prescription Header Card (used in 1-Page Rx PDF & WhatsApp Rx)
+        item {
+            GlassPanel(modifier = Modifier.fillMaxWidth(), isDark = isDark, shape = RoundedCornerShape(14.dp)) {
+                Column(
+                    modifier = Modifier.padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = "Clinic & Rx Header",
+                                fontFamily = InterFontFamily,
+                                fontWeight = FontWeight.SemiBold,
+                                fontSize = 15.sp,
+                                color = textColor
+                            )
+                            Text(
+                                text = "Printed on 1-Page Rx PDF & WhatsApp prescriptions",
+                                fontSize = 11.5.sp,
+                                color = subtextColor
+                            )
+                        }
+                        if (!isEditingClinic) {
+                            IconButton(
+                                onClick = { isEditingClinic = true },
+                                modifier = Modifier.size(32.dp).testTag("btn_edit_clinic_profile")
+                            ) {
+                                Icon(Icons.Default.Edit, contentDescription = "Edit Clinic", tint = subtextColor, modifier = Modifier.size(18.dp))
+                            }
+                        }
+                    }
+
+                    if (!isEditingClinic) {
+                        val summaryClinic = clinicName.ifBlank { "RootChart Homoeopathic Clinic (Default)" }
+                        val summarySub = listOf(clinicQualification, clinicRegNo.takeIf { it.isNotBlank() }?.let { "Reg: $it" }, clinicPhone)
+                            .filterNotNull()
+                            .filter { it.isNotBlank() }
+                            .joinToString(" · ")
+                        Text(
+                            text = summaryClinic,
+                            fontSize = 13.5.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (isDark) TerracottaLight else TerracottaPrimary
+                        )
+                        if (summarySub.isNotBlank()) {
+                            Text(text = summarySub, fontSize = 12.sp, color = textColor)
+                        }
+                        if (clinicAddress.isNotBlank()) {
+                            Text(text = clinicAddress, fontSize = 11.5.sp, color = subtextColor)
+                        }
+                    } else {
+                        OutlinedTextField(
+                            value = clinicName,
+                            onValueChange = { clinicName = it },
+                            label = { Text("Clinic Name", fontSize = 12.sp) },
+                            placeholder = { Text("e.g. Aarogya Homoeopathic Clinic", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            OutlinedTextField(
+                                value = clinicQualification,
+                                onValueChange = { clinicQualification = it },
+                                label = { Text("Degree", fontSize = 12.sp) },
+                                placeholder = { Text("BHMS, MD", fontSize = 12.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                            OutlinedTextField(
+                                value = clinicRegNo,
+                                onValueChange = { clinicRegNo = it },
+                                label = { Text("Reg. No.", fontSize = 12.sp) },
+                                placeholder = { Text("Reg #", fontSize = 12.sp) },
+                                singleLine = true,
+                                modifier = Modifier.weight(1f)
+                            )
+                        }
+                        OutlinedTextField(
+                            value = clinicPhone,
+                            onValueChange = { clinicPhone = it },
+                            label = { Text("Clinic Contact No.", fontSize = 12.sp) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = clinicAddress,
+                            onValueChange = { clinicAddress = it },
+                            label = { Text("Clinic Address", fontSize = 12.sp) },
+                            singleLine = false,
+                            maxLines = 2,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End
+                        ) {
+                            TextButton(onClick = { isEditingClinic = false }) {
+                                Text("Cancel", color = subtextColor)
+                            }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Button(
+                                onClick = {
+                                    ClinicProfileStore.save(
+                                        context,
+                                        userProfile.workspaceId,
+                                        ClinicProfileDetails(
+                                            qualification = clinicQualification,
+                                            clinicName = clinicName,
+                                            regNo = clinicRegNo,
+                                            clinicPhone = clinicPhone,
+                                            clinicAddress = clinicAddress
+                                        )
+                                    )
+                                    isEditingClinic = false
+                                    Toast.makeText(context, "Clinic header saved", Toast.LENGTH_SHORT).show()
+                                },
+                                colors = ButtonDefaults.buttonColors(containerColor = TerracottaPrimary),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.testTag("btn_save_clinic_profile")
+                            ) {
+                                Text("Save Clinic", fontSize = 12.sp, color = Color.White)
                             }
                         }
                     }

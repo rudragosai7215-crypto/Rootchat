@@ -185,6 +185,14 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
     private val _importProgress = MutableStateFlow(ImportProgress())
     val importProgress: StateFlow<ImportProgress> = _importProgress.asStateFlow()
 
+    // Post-completion WhatsApp / 1-Page Rx Share Sheet
+    private val _justCompletedCase = MutableStateFlow<CaseEntity?>(null)
+    val justCompletedCase: StateFlow<CaseEntity?> = _justCompletedCase.asStateFlow()
+
+    fun dismissCompletedCaseShare() {
+        _justCompletedCase.value = null
+    }
+
     fun saveUserProfile(name: String, role: String) {
         val finalName = if (name.isBlank()) "Dr. Clinician" else name.trim()
         val finalRole = if (role.isBlank()) "Doctor" else role
@@ -461,6 +469,7 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
                 caseRepository.saveCase(completed)
                 _isSaving.value = false
                 _activeCase.value = null
+                _justCompletedCase.value = completed
                 _currentTab.value = com.example.ui.components.NavTab.LIBRARY
                 onResult?.invoke(true)
             } catch (e: Exception) {
@@ -506,6 +515,39 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
             caseRepository.deleteCase(caseId)
             if (_activeCase.value?.id == caseId) {
                 _activeCase.value = null
+            }
+        }
+    }
+
+    fun markFollowUpDone(caseId: String) {
+        viewModelScope.launch {
+            val existing = caseRepository.getCaseByIdSync(caseId) ?: return@launch
+            val form = ClinicalFormData.fromCaseEntity(existing).copy(followUpCompleted = true)
+            val updated = form.toCaseEntity(existing).copy(dateModified = System.currentTimeMillis())
+            caseRepository.saveCase(updated)
+        }
+    }
+
+    fun rescheduleFollowUp(caseId: String, newDateStr: String) {
+        viewModelScope.launch {
+            val existing = caseRepository.getCaseByIdSync(caseId) ?: return@launch
+            val form = ClinicalFormData.fromCaseEntity(existing).copy(
+                followUpDate = newDateStr.trim(),
+                followUpCompleted = false
+            )
+            val updated = form.toCaseEntity(existing).copy(dateModified = System.currentTimeMillis())
+            caseRepository.saveCase(updated)
+        }
+    }
+
+    fun updateCasePhone(caseId: String, newPhone: String) {
+        viewModelScope.launch {
+            val existing = caseRepository.getCaseByIdSync(caseId) ?: return@launch
+            val form = ClinicalFormData.fromCaseEntity(existing).copy(phone = newPhone.trim())
+            val updated = form.toCaseEntity(existing).copy(dateModified = System.currentTimeMillis())
+            caseRepository.saveCase(updated)
+            if (_justCompletedCase.value?.id == caseId) {
+                _justCompletedCase.value = updated
             }
         }
     }

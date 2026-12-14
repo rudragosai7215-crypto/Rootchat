@@ -591,8 +591,12 @@ fun RemedyDifferentiationDialog(
     isDark: Boolean
 ) {
     val context = LocalContext.current
-    var rem1 by remember { mutableStateOf(initialRemedy1) }
-    var rem2 by remember { mutableStateOf(initialRemedy2) }
+    var selectedRemedies by remember(initialRemedy1.abbreviation, initialRemedy2.abbreviation) {
+        mutableStateOf(
+            listOf(initialRemedy1, initialRemedy2).distinctBy { it.abbreviation.lowercase() }
+        )
+    }
+    var showDifferencesOnly by remember { mutableStateOf(false) }
     var viewingMateriaMedicaRemedy by remember { mutableStateOf<String?>(null) }
     var viewingMateriaMedicaFullName by remember { mutableStateOf<String?>(null) }
 
@@ -600,29 +604,42 @@ fun RemedyDifferentiationDialog(
     val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
     val tableBorderColor = if (isDark) DarkGlassBorder else LightGlassBorder
     val surfaceBg = if (isDark) DarkBgBase else LightBgBase
+    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
+
+    val slotColors = remember(isDark) {
+        listOf(
+            if (isDark) TerracottaLight else TerracottaPrimary,
+            if (isDark) SageGreenLight else SageGreenPrimary,
+            if (isDark) Color(0xFF409CFF) else Color(0xFF007AFF),
+            if (isDark) Color(0xFFA78BFA) else Color(0xFF6D28D9)
+        )
+    }
+    val slotLabels = remember { listOf("REMEDY A", "REMEDY B", "REMEDY C", "REMEDY D") }
 
     val scrollState = rememberScrollState()
+    val matrixHorizScroll = rememberScrollState()
 
-    // Comparative calculations
-    val rem1LeadsCount = remember(rem1, rem2, selectedRubrics) {
-        selectedRubrics.count { rub ->
-            val g1 = rem1.gradeBreakdown[rub.id] ?: 0
-            val g2 = rem2.gradeBreakdown[rub.id] ?: 0
-            g1 > g2
+    // Strict leads count for each selected remedy across all rubrics
+    val leadsCounts = remember(selectedRemedies, selectedRubrics) {
+        selectedRemedies.map { target ->
+            selectedRubrics.count { rub ->
+                val targetGrade = target.gradeBreakdown[rub.id] ?: 0
+                if (targetGrade <= 0) false
+                else {
+                    val maxOther = selectedRemedies
+                        .filter { it.abbreviation != target.abbreviation }
+                        .maxOfOrNull { it.gradeBreakdown[rub.id] ?: 0 } ?: 0
+                    targetGrade > maxOther
+                }
+            }
         }
     }
-    val rem2LeadsCount = remember(rem1, rem2, selectedRubrics) {
-        selectedRubrics.count { rub ->
-            val g1 = rem1.gradeBreakdown[rub.id] ?: 0
-            val g2 = rem2.gradeBreakdown[rub.id] ?: 0
-            g2 > g1
-        }
-    }
-    val tiedCount = remember(rem1, rem2, selectedRubrics) {
-        selectedRubrics.count { rub ->
-            val g1 = rem1.gradeBreakdown[rub.id] ?: 0
-            val g2 = rem2.gradeBreakdown[rub.id] ?: 0
-            g1 == g2 && g1 > 0
+
+    val displayedRubrics = remember(selectedRubrics, selectedRemedies, showDifferencesOnly) {
+        if (!showDifferencesOnly) selectedRubrics
+        else selectedRubrics.filter { rub ->
+            val grades = selectedRemedies.map { it.gradeBreakdown[rub.id] ?: 0 }
+            grades.distinct().size > 1
         }
     }
 
@@ -641,7 +658,7 @@ fun RemedyDifferentiationDialog(
             Column(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(18.dp)
+                    .padding(16.dp)
             ) {
                 // Header Row
                 Row(
@@ -649,23 +666,23 @@ fun RemedyDifferentiationDialog(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
                         Icon(
                             imageVector = Icons.Default.CompareArrows,
                             contentDescription = null,
                             tint = if (isDark) TerracottaLight else TerracottaPrimary,
-                            modifier = Modifier.size(24.dp)
+                            modifier = Modifier.size(22.dp)
                         )
                         Column {
                             Text(
-                                text = "Remedy differentiation & tie-breaking",
+                                text = "Compare Remedies (${selectedRemedies.size}/4)",
                                 fontFamily = InterFontFamily,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp,
+                                fontSize = 15.sp,
                                 color = if (isDark) TerracottaLight else TerracottaPrimary
                             )
                             Text(
-                                text = "Side-by-side rubric coverage and grade hierarchy comparison",
+                                text = "Select 2 to 4 remedies for side-by-side differentiation",
                                 fontSize = 11.sp,
                                 color = subtextColor
                             )
@@ -677,225 +694,73 @@ fun RemedyDifferentiationDialog(
                     }
                 }
 
-                Spacer(modifier = Modifier.height(12.dp))
+                Spacer(modifier = Modifier.height(10.dp))
 
                 // Scrollable Content
                 Column(
                     modifier = Modifier
                         .weight(1f)
                         .verticalScroll(scrollState),
-                    verticalArrangement = Arrangement.spacedBy(14.dp)
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    // Side-by-side remedy selector cards
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // Remedy 1 Card
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(1.dp, if (isDark) Color(0x55B5502F) else Color(0x33B5502F), RoundedCornerShape(14.dp)),
-                            color = if (isDark) Color(0x22B5502F) else Color(0x12B5502F)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "REMEDY A",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.2.sp,
-                                    color = if (isDark) TerracottaLight else TerracottaPrimary
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = rem1.abbreviation.uppercase(),
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
-                                    color = textColor
-                                )
-                                Text(
-                                    text = rem1.fullName,
-                                    fontSize = 11.sp,
-                                    color = subtextColor,
-                                    maxLines = 1
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        text = "${rem1.score} PTS",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = if (isDark) TerracottaLight else TerracottaPrimary
-                                    )
-                                    Text(
-                                        text = "• ${rem1.coverage}/${selectedRubrics.size} cov",
-                                        fontSize = 11.5.sp,
-                                        color = subtextColor
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .border(1.dp, if (isDark) Color(0x66D4AF37) else Color(0x44B8860B), RoundedCornerShape(6.dp))
-                                        .clickable {
-                                            viewingMateriaMedicaRemedy = rem1.abbreviation
-                                            viewingMateriaMedicaFullName = rem1.fullName
-                                        }
-                                        .padding(vertical = 4.dp, horizontal = 6.dp),
-                                    color = if (isDark) Color(0x22D4AF37) else Color(0x12D4AF37)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.AutoStories,
-                                            contentDescription = null,
-                                            tint = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B),
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "View MM",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        // Remedy 2 Card
-                        Surface(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(14.dp))
-                                .border(1.dp, if (isDark) Color(0x555B7E68) else Color(0x335B7E68), RoundedCornerShape(14.dp)),
-                            color = if (isDark) Color(0x225B7E68) else Color(0x125B7E68)
-                        ) {
-                            Column(modifier = Modifier.padding(12.dp)) {
-                                Text(
-                                    text = "REMEDY B",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.2.sp,
-                                    color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                )
-                                Spacer(modifier = Modifier.height(2.dp))
-                                Text(
-                                    text = rem2.abbreviation.uppercase(),
-                                    fontFamily = InterFontFamily,
-                                    fontWeight = FontWeight.Bold,
-                                    fontSize = 17.sp,
-                                    color = textColor
-                                )
-                                Text(
-                                    text = rem2.fullName,
-                                    fontSize = 11.sp,
-                                    color = subtextColor,
-                                    maxLines = 1
-                                )
-                                Spacer(modifier = Modifier.height(6.dp))
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                    Text(
-                                        text = "${rem2.score} PTS",
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 12.sp,
-                                        color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                    )
-                                    Text(
-                                        text = "• ${rem2.coverage}/${selectedRubrics.size} cov",
-                                        fontSize = 11.5.sp,
-                                        color = subtextColor
-                                    )
-                                }
-                                Spacer(modifier = Modifier.height(8.dp))
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .border(1.dp, if (isDark) Color(0x66D4AF37) else Color(0x44B8860B), RoundedCornerShape(6.dp))
-                                        .clickable {
-                                            viewingMateriaMedicaRemedy = rem2.abbreviation
-                                            viewingMateriaMedicaFullName = rem2.fullName
-                                        }
-                                        .padding(vertical = 4.dp, horizontal = 6.dp),
-                                    color = if (isDark) Color(0x22D4AF37) else Color(0x12D4AF37)
-                                ) {
-                                    Row(
-                                        modifier = Modifier.fillMaxWidth(),
-                                        horizontalArrangement = Arrangement.Center,
-                                        verticalAlignment = Alignment.CenterVertically
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Filled.AutoStories,
-                                            contentDescription = null,
-                                            tint = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B),
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Spacer(modifier = Modifier.width(4.dp))
-                                        Text(
-                                            text = "View MM",
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = if (isDark) Color(0xFFD4AF37) else Color(0xFFB8860B)
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-
-                    // Candidate switch chips (if user wants to compare with another tied/top remedy)
+                    // Multi-Select Candidate Chips (2 to 4 remedies)
                     if (allCandidates.size > 2) {
-                        Column {
+                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
-                                text = "SWITCH COMPARISON CANDIDATES:",
-                                fontSize = 11.sp,
+                                text = "SELECT 2 TO 4 REMEDIES (${selectedRemedies.size}/4):",
+                                fontSize = 10.5.sp,
                                 fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.2.sp,
+                                letterSpacing = 0.25.sp,
                                 color = subtextColor
                             )
-                            Spacer(modifier = Modifier.height(4.dp))
                             FlowRow(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
-                                allCandidates.forEach { cand ->
-                                    val isA = cand.abbreviation == rem1.abbreviation
-                                    val isB = cand.abbreviation == rem2.abbreviation
+                                allCandidates.take(16).forEach { cand ->
+                                    val slotIdx = selectedRemedies.indexOfFirst {
+                                        it.abbreviation.equals(cand.abbreviation, ignoreCase = true)
+                                    }
+                                    val isSelected = slotIdx >= 0
+                                    val sColor = if (isSelected) slotColors[slotIdx.coerceIn(0, 3)] else tableBorderColor
                                     Surface(
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(6.dp))
-                                            .border(
-                                                1.dp,
-                                                if (isA) TerracottaPrimary else if (isB) Color(0xFF2E7D32) else tableBorderColor,
-                                                RoundedCornerShape(6.dp)
-                                            )
+                                            .clip(RoundedCornerShape(8.dp))
+                                            .border(if (isSelected) 1.dp else 0.7.dp, sColor, RoundedCornerShape(8.dp))
                                             .clickable {
-                                                if (!isA && !isB) {
-                                                    rem2 = cand
+                                                if (isSelected) {
+                                                    if (selectedRemedies.size <= 2) {
+                                                        android.widget.Toast.makeText(
+                                                            context,
+                                                            "Minimum 2 remedies required to compare",
+                                                            android.widget.Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    } else {
+                                                        selectedRemedies = selectedRemedies.filterNot {
+                                                            it.abbreviation.equals(cand.abbreviation, ignoreCase = true)
+                                                        }
+                                                    }
+                                                } else {
+                                                    if (selectedRemedies.size >= 4) {
+                                                        android.widget.Toast.makeText(
+                                                            context,
+                                                            "Maximum 4 remedies can be compared together",
+                                                            android.widget.Toast.LENGTH_SHORT
+                                                        ).show()
+                                                    } else {
+                                                        selectedRemedies = selectedRemedies + cand
+                                                    }
                                                 }
                                             }
-                                            .padding(horizontal = 7.dp, vertical = 3.dp),
-                                        color = if (isA) (if (isDark) Color(0x33B5502F) else Color(0x18B5502F))
-                                        else if (isB) (if (isDark) Color(0x335B7E68) else Color(0x185B7E68))
-                                        else Color.Transparent
+                                            .padding(horizontal = 8.dp, vertical = 5.dp),
+                                        color = if (isSelected) sColor.copy(alpha = 0.14f) else Color.Transparent
                                     ) {
                                         Text(
                                             text = "${cand.abbreviation.uppercase()} (${cand.score}p)",
                                             fontSize = 11.5.sp,
-                                            fontWeight = if (isA || isB) FontWeight.Bold else FontWeight.Normal,
-                                            color = if (isA) (if (isDark) TerracottaLight else TerracottaPrimary)
-                                            else if (isB) (if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32))
-                                            else textColor
+                                            fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                            color = if (isSelected) sColor else textColor
                                         )
                                     }
                                 }
@@ -903,71 +768,150 @@ fun RemedyDifferentiationDialog(
                         }
                     }
 
-                    // Comparison Metrics Banner
-                    Surface(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                            .padding(10.dp),
-                        color = Color.Transparent
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceAround,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "$rem1LeadsCount",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDark) TerracottaLight else TerracottaPrimary
-                                )
-                                Text(
-                                    text = "${rem1.abbreviation.uppercase()} Leads",
-                                    fontSize = 11.sp,
-                                    color = subtextColor
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "$tiedCount",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = textColor
-                                )
-                                Text(
-                                    text = "Equal Grade",
-                                    fontSize = 11.sp,
-                                    color = subtextColor
-                                )
-                            }
-                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                                Text(
-                                    text = "$rem2LeadsCount",
-                                    fontSize = 16.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                )
-                                Text(
-                                    text = "${rem2.abbreviation.uppercase()} Leads",
-                                    fontSize = 11.sp,
-                                    color = subtextColor
-                                )
+                    // Responsive 2-per-row Cards for 2, 3, or 4 Selected Remedies
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        selectedRemedies.chunked(2).forEachIndexed { rowIdx, pair ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                pair.forEachIndexed { colIdx, rem ->
+                                    val slotIdx = (rowIdx * 2 + colIdx).coerceIn(0, 3)
+                                    val sColor = slotColors[slotIdx]
+                                    val leads = leadsCounts.getOrElse(rowIdx * 2 + colIdx) { 0 }
+                                    Surface(
+                                        modifier = Modifier
+                                            .weight(1f)
+                                            .clip(RoundedCornerShape(13.dp))
+                                            .border(1.dp, sColor.copy(alpha = 0.45f), RoundedCornerShape(13.dp)),
+                                        color = sColor.copy(alpha = 0.08f)
+                                    ) {
+                                        Column(modifier = Modifier.padding(11.dp)) {
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.SpaceBetween,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                Text(
+                                                    text = slotLabels[slotIdx],
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = sColor
+                                                )
+                                                Text(
+                                                    text = "$leads lead${if (leads == 1) "" else "s"}",
+                                                    fontSize = 10.sp,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = subtextColor
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = rem.abbreviation.uppercase(),
+                                                fontFamily = InterFontFamily,
+                                                fontWeight = FontWeight.Bold,
+                                                fontSize = 16.sp,
+                                                color = textColor
+                                            )
+                                            Text(
+                                                text = rem.fullName,
+                                                fontSize = 11.sp,
+                                                color = subtextColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Spacer(modifier = Modifier.height(5.dp))
+                                            Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                                Text(
+                                                    text = "${rem.score} PTS",
+                                                    fontWeight = FontWeight.Bold,
+                                                    fontSize = 11.5.sp,
+                                                    color = sColor
+                                                )
+                                                Text(
+                                                    text = "• ${rem.coverage}/${selectedRubrics.size} cov",
+                                                    fontSize = 11.sp,
+                                                    color = subtextColor
+                                                )
+                                            }
+                                            Spacer(modifier = Modifier.height(7.dp))
+                                            Surface(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .clip(RoundedCornerShape(7.dp))
+                                                    .border(0.8.dp, sColor.copy(alpha = 0.45f), RoundedCornerShape(7.dp))
+                                                    .clickable {
+                                                        viewingMateriaMedicaRemedy = rem.abbreviation
+                                                        viewingMateriaMedicaFullName = rem.fullName
+                                                    }
+                                                    .padding(vertical = 4.dp, horizontal = 6.dp),
+                                                color = sColor.copy(alpha = 0.1f)
+                                            ) {
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.Center,
+                                                    verticalAlignment = Alignment.CenterVertically
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Filled.AutoStories,
+                                                        contentDescription = null,
+                                                        tint = sColor,
+                                                        modifier = Modifier.size(12.dp)
+                                                    )
+                                                    Spacer(modifier = Modifier.width(4.dp))
+                                                    Text(
+                                                        text = "View MM",
+                                                        fontSize = 11.sp,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = sColor
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                                if (pair.size == 1) {
+                                    Spacer(modifier = Modifier.weight(1f))
+                                }
                             }
                         }
                     }
 
-                    // Side-by-Side Rubric Coverage Table
-                    Text(
-                        text = "Rubric coverage & grade hierarchy",
-                        fontFamily = InterFontFamily,
-                        fontWeight = FontWeight.SemiBold,
-                        fontSize = 13.sp,
-                        color = if (isDark) TerracottaLight else TerracottaPrimary
-                    )
+                    // Matrix Section Header + Differences Only Toggle
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = "Rubric coverage & grades",
+                            fontFamily = InterFontFamily,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = 13.sp,
+                            color = if (isDark) TerracottaLight else TerracottaPrimary
+                        )
+                        Surface(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(999.dp))
+                                .border(
+                                    0.8.dp,
+                                    if (showDifferencesOnly) slotColors[0] else tableBorderColor,
+                                    RoundedCornerShape(999.dp)
+                                )
+                                .clickable { showDifferencesOnly = !showDifferencesOnly },
+                            color = if (showDifferencesOnly) slotColors[0].copy(alpha = 0.14f) else pillBg
+                        ) {
+                            Text(
+                                text = "Differences Only",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = if (showDifferencesOnly) slotColors[0] else subtextColor,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                            )
+                        }
+                    }
 
+                    // Side-by-Side Matrix (Pinned Left Rubric + Horizontally Scrollable Columns for 2-4 Remedies)
                     Surface(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -975,173 +919,135 @@ fun RemedyDifferentiationDialog(
                             .border(0.8.dp, tableBorderColor, RoundedCornerShape(12.dp)),
                         color = Color.Transparent
                     ) {
-                        Column {
-                            // Table Header (Weighted Columns — never overflows)
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .background(if (isDark) Color(0x33B5502F) else Color(0x20B5502F))
-                                    .padding(horizontal = 10.dp, vertical = 8.dp),
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "Rubric",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = textColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(1.6f)
-                                )
-                                Text(
-                                    text = rem1.abbreviation.uppercase(),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isDark) TerracottaLight else TerracottaPrimary,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(0.55f)
-                                )
-                                Text(
-                                    text = rem2.abbreviation.uppercase(),
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(0.55f)
-                                )
-                                Text(
-                                    text = "Lead",
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = textColor,
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    modifier = Modifier.weight(0.85f)
-                                )
-                            }
+                        if (displayedRubrics.isEmpty()) {
+                            Text(
+                                text = "All selected remedies share identical grades across these rubrics.",
+                                fontSize = 12.sp,
+                                color = subtextColor,
+                                modifier = Modifier.padding(14.dp)
+                            )
+                        } else {
+                            val cellRowHeight = 56.dp
+                            val colWidth = 66.dp
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                // Fixed Left Rubric Column
+                                Column(
+                                    modifier = Modifier
+                                        .width(142.dp)
+                                        .border(0.7.dp, tableBorderColor)
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .height(40.dp)
+                                            .background(pillBg)
+                                            .padding(horizontal = 10.dp),
+                                        contentAlignment = Alignment.CenterStart
+                                    ) {
+                                        Text(
+                                            text = "Rubric (${displayedRubrics.size})",
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = textColor
+                                        )
+                                    }
+                                    displayedRubrics.forEachIndexed { rIdx, rubric ->
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(cellRowHeight)
+                                                .background(if (rIdx % 2 == 1) pillBg.copy(alpha = 0.4f) else Color.Transparent)
+                                                .padding(horizontal = 9.dp, vertical = 5.dp),
+                                            verticalArrangement = Arrangement.Center
+                                        ) {
+                                            Text(
+                                                text = rubric.rubricText,
+                                                fontSize = 11.sp,
+                                                fontWeight = FontWeight.Medium,
+                                                color = textColor,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                            Text(
+                                                text = rubric.chapter.lowercase().replaceFirstChar { it.uppercase() },
+                                                fontSize = 9.5.sp,
+                                                color = subtextColor,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
+                                }
 
-                            // Table Rows
-                            selectedRubrics.forEachIndexed { idx, rubric ->
-                                val g1 = rem1.gradeBreakdown[rubric.id] ?: 0
-                                val g2 = rem2.gradeBreakdown[rubric.id] ?: 0
-
-                                val isRem1Leading = g1 > g2
-                                val isRem2Leading = g2 > g1
-
+                                // Scrollable Remedy Grade Columns
                                 Row(
                                     modifier = Modifier
-                                        .fillMaxWidth()
-                                        .background(
-                                            if (idx % 2 == 1) (if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant)
-                                            else Color.Transparent
-                                        )
-                                        .padding(horizontal = 10.dp, vertical = 7.dp),
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalAlignment = Alignment.CenterVertically
+                                        .weight(1f)
+                                        .horizontalScroll(matrixHorizScroll)
                                 ) {
-                                    // Rubric Name & Chapter
-                                    Column(modifier = Modifier.weight(1.6f)) {
-                                        Text(
-                                            text = rubric.rubricText,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Medium,
-                                            color = textColor,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(
-                                            text = rubric.chapter.lowercase().replaceFirstChar { it.uppercase() },
-                                            fontSize = 11.5.sp,
-                                            color = subtextColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    // Remedy 1 Grade Column
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(0.55f)
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(
-                                                if (isRem1Leading) (if (isDark) Color(0x33B5502F) else Color(0x22B5502F))
-                                                else Color.Transparent
-                                            )
-                                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = if (g1 > 0) "Gr $g1" else "—",
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isRem1Leading) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (isRem1Leading) (if (isDark) TerracottaLight else TerracottaPrimary)
-                                            else if (g1 > 0) textColor else subtextColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    // Remedy 2 Grade Column
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(0.55f)
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(
-                                                if (isRem2Leading) (if (isDark) Color(0x335B7E68) else Color(0x225B7E68))
-                                                else Color.Transparent
-                                            )
-                                            .padding(horizontal = 4.dp, vertical = 2.dp)
-                                    ) {
-                                        Text(
-                                            text = if (g2 > 0) "Gr $g2" else "—",
-                                            fontSize = 11.sp,
-                                            fontWeight = if (isRem2Leading) FontWeight.SemiBold else FontWeight.Normal,
-                                            color = if (isRem2Leading) (if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32))
-                                            else if (g2 > 0) textColor else subtextColor,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                    }
-
-                                    // Outcome Badge
-                                    Box(
-                                        modifier = Modifier
-                                            .weight(0.85f)
-                                            .clip(RoundedCornerShape(4.dp))
-                                            .background(
-                                                when {
-                                                    g1 > 0 && g2 == 0 -> if (isDark) Color(0x33B5502F) else Color(0x20B5502F)
-                                                    g2 > 0 && g1 == 0 -> if (isDark) Color(0x335B7E68) else Color(0x205B7E68)
-                                                    g1 > g2 -> if (isDark) Color(0x22B5502F) else Color(0x14B5502F)
-                                                    g2 > g1 -> if (isDark) Color(0x225B7E68) else Color(0x145B7E68)
-                                                    g1 > 0 && g1 == g2 -> if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
-                                                    else -> Color.Transparent
+                                    selectedRemedies.forEachIndexed { sIdx, rem ->
+                                        val sColor = slotColors[sIdx.coerceIn(0, 3)]
+                                        Column(modifier = Modifier.width(colWidth)) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .fillMaxWidth()
+                                                    .height(40.dp)
+                                                    .background(sColor.copy(alpha = 0.12f)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                Text(
+                                                    text = rem.abbreviation.uppercase(),
+                                                    fontSize = 11.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = sColor,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                            }
+                                            displayedRubrics.forEachIndexed { rIdx, rubric ->
+                                                val g = rem.gradeBreakdown[rubric.id] ?: 0
+                                                val maxGrade = selectedRemedies.maxOfOrNull { it.gradeBreakdown[rubric.id] ?: 0 } ?: 0
+                                                val isBest = g > 0 && g == maxGrade
+                                                Box(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(cellRowHeight)
+                                                        .background(
+                                                            if (isBest) sColor.copy(alpha = 0.11f)
+                                                            else if (rIdx % 2 == 1) pillBg.copy(alpha = 0.4f)
+                                                            else Color.Transparent
+                                                        ),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Box(
+                                                        modifier = Modifier
+                                                            .clip(RoundedCornerShape(6.dp))
+                                                            .background(
+                                                                when {
+                                                                    g >= 3 -> sColor
+                                                                    g == 2 -> sColor.copy(alpha = 0.18f)
+                                                                    g == 1 -> pillBg
+                                                                    else -> Color.Transparent
+                                                                }
+                                                            )
+                                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                                        contentAlignment = Alignment.Center
+                                                    ) {
+                                                        Text(
+                                                            text = if (g > 0) "$g" else "—",
+                                                            fontSize = 11.5.sp,
+                                                            fontWeight = if (g > 0) FontWeight.Bold else FontWeight.Normal,
+                                                            color = when {
+                                                                g >= 3 -> Color.White
+                                                                g == 2 -> sColor
+                                                                g == 1 -> textColor
+                                                                else -> subtextColor
+                                                            }
+                                                        )
+                                                    }
                                                 }
-                                            )
-                                            .padding(horizontal = 5.dp, vertical = 3.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Text(
-                                            text = when {
-                                                g1 > 0 && g2 == 0 -> "Only ${rem1.abbreviation.uppercase()}"
-                                                g2 > 0 && g1 == 0 -> "Only ${rem2.abbreviation.uppercase()}"
-                                                g1 > g2 -> "${rem1.abbreviation.uppercase()} +${g1-g2}"
-                                                g2 > g1 -> "${rem2.abbreviation.uppercase()} +${g2-g1}"
-                                                g1 > 0 && g1 == g2 -> "Tie ($g1)"
-                                                else -> "—"
-                                            },
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = when {
-                                                g1 > 0 && g2 == 0 || g1 > g2 -> if (isDark) TerracottaLight else TerracottaPrimary
-                                                g2 > 0 && g1 == 0 || g2 > g1 -> if (isDark) Color(0xFF81C784) else Color(0xFF2E7D32)
-                                                else -> subtextColor
-                                            },
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
+                                            }
+                                        }
                                     }
                                 }
                             }

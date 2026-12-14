@@ -399,6 +399,8 @@ object QuickCaseIntakeEngine {
         val groundedObs = if (obsRaw.isNotBlank() && isTextGrounded(obsRaw)) obsRaw else ""
         val mindRaw = obj.optString("mentalLifeSpan", "").trim()
         val groundedMind = if (mindRaw.isNotBlank() && !isDemographicOnlySegment(mindRaw) && isTextGrounded(mindRaw)) mindRaw else ""
+        val extractedPhoneFromRaw = Regex("(?:\\+?\\d{1,3}[-\\s]?)?(?:0)?[6-9]\\d{9}").find(rawText)?.value?.trim().orEmpty()
+        val phoneVal = obj.optString("phone", "").trim().ifBlank { extractedPhoneFromRaw }
 
         val updated = base.copy(
             date = base.date.ifBlank { KentObservationsCatalog.todayDateFormatted() },
@@ -409,6 +411,7 @@ object QuickCaseIntakeEngine {
             religion = pick(base.religion, obj.optString("religion", "")),
             occupation = pick(base.occupation, obj.optString("occupation", "")),
             maritalStatus = pick(base.maritalStatus, normMarital, defaultSentinel = "Single"),
+            phone = pick(base.phone, phoneVal),
             address = pick(base.address, obj.optString("address", "")),
             lsmcRows = finalLsmc,
             acuteOdp = pick(base.acuteOdp, if (isAcute) obj.optString("acuteOdp", "") else ""),
@@ -778,6 +781,7 @@ object QuickCaseIntakeEngine {
         val finalLsmc = if (lsmcFinalRows.isNotEmpty() && (!fillEmptyOnly || !existingHasLsmc)) lsmcFinalRows else base.lsmcRows
 
         val primaryComplaintSummary = complaintClauses.firstOrNull().orEmpty()
+        val extractedPhone = Regex("(?:\\+?\\d{1,3}[-\\s]?)?(?:0)?[6-9]\\d{9}").find(raw)?.value?.trim().orEmpty()
         val updated = base.copy(
             date = base.date.ifBlank { KentObservationsCatalog.todayDateFormatted() },
             name = pick(base.name, extractedName),
@@ -785,6 +789,7 @@ object QuickCaseIntakeEngine {
             sex = pick(base.sex, extractedSex),
             occupation = pick(base.occupation, extractedOccupation),
             maritalStatus = pick(base.maritalStatus, extractedMarital, defaultSentinel = "Single"),
+            phone = pick(base.phone, extractedPhone),
             address = pick(base.address, extractedAddress),
             lsmcRows = finalLsmc,
             acuteOdp = pick(base.acuteOdp, if (isAcute) extractedDuration else ""),

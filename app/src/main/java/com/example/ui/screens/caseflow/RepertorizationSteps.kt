@@ -1656,7 +1656,7 @@ fun RepertorizationStep(
                                             ) {
                                                 Icon(Icons.Default.CompareArrows, contentDescription = null, modifier = Modifier.size(14.dp), tint = Color.White)
                                                 Spacer(modifier = Modifier.width(5.dp))
-                                                Text("Differentiate", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+                                                Text("Compare (2-4)", fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold, color = Color.White, maxLines = 1, softWrap = false)
                                             }
                                         }
                                     }
@@ -1747,7 +1747,7 @@ fun RepertorizationStep(
                                             contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
                                         ) {
                                             Text(
-                                                text = "Differentiate",
+                                                text = "Compare (2-4)",
                                                 fontSize = 11.5.sp,
                                                 fontWeight = FontWeight.Bold,
                                                 maxLines = 1,
@@ -2046,7 +2046,7 @@ fun RepertorizationStep(
                                                             modifier = Modifier.size(13.dp)
                                                         )
                                                         Text(
-                                                            text = "Differentiate",
+                                                            text = "Compare (2-4)",
                                                             fontSize = 11.5.sp,
                                                             fontWeight = FontWeight.Bold,
                                                             color = if (isTied) (if (isDark) TerracottaLight else TerracottaPrimary) else textColor,

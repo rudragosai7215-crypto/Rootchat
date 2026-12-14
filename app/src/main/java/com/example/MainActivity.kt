@@ -28,9 +28,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import com.example.data.ClinicalFormData
 import com.example.ui.RootChartViewModel
 import com.example.ui.components.NavTab
 import com.example.ui.components.NewCaseBottomSheet
+import com.example.ui.components.PatientRxShareDialog
 import com.example.ui.components.RootChartBottomBar
 import com.example.ui.components.StartCaseProtocolSheet
 import com.example.ui.screens.CaseFlowScreen
@@ -92,6 +94,7 @@ class MainActivity : ComponentActivity() {
             val quickRepSortByCoverage by viewModel.quickRepSortByCoverage.collectAsState()
             val isSaving by viewModel.isSaving.collectAsState()
             val saveError by viewModel.saveError.collectAsState()
+            val justCompletedCase by viewModel.justCompletedCase.collectAsState()
 
             // Auto-trigger repertory import on first launch only if truly empty after database initialized
             LaunchedEffect(Unit) {
@@ -124,6 +127,8 @@ class MainActivity : ComponentActivity() {
                         onCancel = { draft -> viewModel.closeActiveCase(draft) },
                         onImportPrompt = { viewModel.triggerRepertoryImport() },
                         isDark = isDark,
+                        allCases = caseList,
+                        onOpenExistingCase = { id -> viewModel.openExistingCase(id) },
                         isSaving = isSaving,
                         saveError = saveError,
                         onClearSaveError = { viewModel.clearSaveError() }
@@ -180,6 +185,21 @@ class MainActivity : ComponentActivity() {
                         onTabSelected = { viewModel.selectTab(it) },
                         isDark = isDark
                     )
+
+                    justCompletedCase?.let { completedCase ->
+                        val completedForm = remember(completedCase.id, completedCase.dateModified) {
+                            ClinicalFormData.fromCaseEntity(completedCase)
+                        }
+                        PatientRxShareDialog(
+                            caseEntity = completedCase,
+                            formData = completedForm,
+                            repertoryRepository = viewModel.repertoryRepository,
+                            isDark = isDark,
+                            isPostCompletion = true,
+                            onPhoneUpdated = { newPhone -> viewModel.updateCasePhone(completedCase.id, newPhone) },
+                            onDismiss = { viewModel.dismissCompletedCaseShare() }
+                        )
+                    }
                 }
             }
         }
@@ -241,6 +261,8 @@ fun MainDashboard(
                             onViewAllLibrary = { onTabSelected(NavTab.LIBRARY) },
                             onNavigateToReports = { onTabSelected(NavTab.REPORTS) },
                             onNavigateToProfile = { onTabSelected(NavTab.PROFILE) },
+                            onMarkFollowUpDone = { id -> viewModel.markFollowUpDone(id) },
+                            onRescheduleFollowUp = { id, newDate -> viewModel.rescheduleFollowUp(id, newDate) },
                             isDark = isDark
                         )
 
