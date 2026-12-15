@@ -44,6 +44,7 @@ import com.example.ui.screens.ProfileScreen
 import com.example.ui.screens.QuickRepertorizationScreen
 import com.example.ui.screens.ReportsScreen
 import com.example.ui.screens.materiamedica.MateriaMedicaBrowserScreen
+import com.example.ui.screens.materiamedica.VisualMateriaMedicaScreen
 import com.example.ui.theme.GlassBackgroundScaffold
 import com.example.ui.theme.RootChartTheme
 
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
             val currentTab by viewModel.currentTab.collectAsState()
             val isQuickRepOpen by viewModel.isQuickRepOpen.collectAsState()
             val isReferenceHubOpen by viewModel.isReferenceHubOpen.collectAsState()
+            val isVisualMmOpen by viewModel.isVisualMmOpen.collectAsState()
             val quickRepRubrics by viewModel.quickRepRubrics.collectAsState()
             val quickRepRepertoryType by viewModel.quickRepRepertoryType.collectAsState()
             val quickRepClinicalNote by viewModel.quickRepClinicalNote.collectAsState()
@@ -156,6 +158,11 @@ class MainActivity : ComponentActivity() {
                             viewModel.saveQuickRepAsCase(name, age, type, remedy, onDone)
                         },
                         onClose = { viewModel.closeQuickRepertorization() }
+                    )
+                } else if (isVisualMmOpen) {
+                    VisualMateriaMedicaScreen(
+                        isDark = isDark,
+                        onClose = { viewModel.closeVisualMm() }
                     )
                 } else if (isReferenceHubOpen) {
                     ClinicalReferenceScreen(
@@ -287,6 +294,7 @@ fun MainDashboard(
                         NavTab.MATERIA_MEDICA -> MateriaMedicaBrowserScreen(
                             materiaMedicaRepository = viewModel.materiaMedicaRepository,
                             onOpenQuickRepertorization = { viewModel.openQuickRepertorization() },
+                            onOpenVisualMm = { viewModel.openVisualMm() },
                             isDark = isDark
                         )
 
@@ -308,6 +316,7 @@ fun MainDashboard(
                 onDismiss = { showNewCaseSheet = false },
                 onSelectQuickRepertorization = { viewModel.openQuickRepertorization() },
                 onSelectMateriaMedica = { onTabSelected(NavTab.MATERIA_MEDICA) },
+                onSelectVisualMm = { viewModel.openVisualMm() },
                 onSelectReferenceHub = { viewModel.openReferenceHub() },
                 onSelectAcute = { viewModel.startNewCase("ACUTE") },
                 onSelectChronic = { viewModel.startNewCase("CHRONIC") },

@@ -33,6 +33,7 @@ import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MenuBook
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.outlined.BookmarkBorder
@@ -99,6 +100,7 @@ fun MateriaMedicaBrowserScreen(
     importProgress: ImportProgress = ImportProgress(),
     onImportRequested: ((Uri) -> Unit)? = null,
     onOpenQuickRepertorization: (() -> Unit)? = null,
+    onOpenVisualMm: (() -> Unit)? = null,
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -252,6 +254,62 @@ fun MateriaMedicaBrowserScreen(
         }
 
         Spacer(modifier = Modifier.height(10.dp))
+
+        if (onOpenVisualMm != null) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .border(0.8.dp, accentTerracotta.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .clickable { onOpenVisualMm() }
+                    .testTag("card_visual_mm_sabina_demo"),
+                color = cardBg,
+                shape = RoundedCornerShape(12.dp)
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(9.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.PlayCircle,
+                            contentDescription = null,
+                            tint = accentTerracotta,
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Column {
+                            Text(
+                                text = "RootChart Visual MM",
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = textColor
+                            )
+                            Text(
+                                text = "Sabina interactive portrait & 15s motion demo",
+                                fontSize = 11.5.sp,
+                                color = subtextColor,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    Text(
+                        text = "Open",
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentTerracotta
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+        }
 
         // Classical Book Filter Pills
         LazyRow(

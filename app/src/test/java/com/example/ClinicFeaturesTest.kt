@@ -7,6 +7,7 @@ import com.example.data.ClinicalFormData
 import com.example.data.FollowUpBucket
 import com.example.data.FollowUpQueueHelper
 import com.example.data.PatientHistoryHelper
+import com.example.data.VisualMateriaMedicaCatalog
 import com.example.data.WhatsAppShareHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -128,5 +129,30 @@ class ClinicFeaturesTest {
         assertTrue(msg.contains("Aarogya Clinic"))
         assertTrue(msg.contains("Pulsatilla Nigricans 200C"))
         assertTrue(msg.contains("21/12/2026"))
+    }
+
+    @Test
+    fun visualAtlasSabinaDemoInvariants() {
+        val entry = VisualMateriaMedicaCatalog.SABINA_DEMO
+        assertEquals("Sabina", entry.name)
+        assertEquals(4, entry.metadataRows.size)
+        assertEquals(listOf("Botanical Name", "Common Name", "Family", "Prover"), entry.metadataRows.map { it.label })
+        assertEquals(5, entry.pins.size)
+        assertEquals(listOf(0L, 2_840L, 5_680L, 8_360L, 12_520L), entry.pins.map { it.startMs })
+        assertTrue(entry.pins.all { it.startMs < entry.durationMs && it.xPercent in 0f..1f && it.yPercent in 0f..1f })
+        assertEquals(4, entry.opdQuestions.size)
+        assertEquals(4, entry.modalityRows.size)
+        assertEquals(4, entry.differentials.size)
+
+        val serialized = listOf(
+            entry.opdChairCue,
+            entry.ruleOutTrap,
+            entry.pathogenesisSummary,
+            entry.opdStory,
+            entry.shareSummary
+        ).joinToString(" ")
+        listOf("Boericke", "Allen", "Kent", "Clarke", "Boger", "rubric").forEach { forbidden ->
+            assertFalse("Unexpected external label $forbidden", serialized.contains(forbidden, ignoreCase = true))
+        }
     }
 }

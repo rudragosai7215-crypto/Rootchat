@@ -157,6 +157,18 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
     private val _isQuickRepOpen = MutableStateFlow(false)
     val isQuickRepOpen: StateFlow<Boolean> = _isQuickRepOpen.asStateFlow()
 
+    // Dedicated Visual Materia Medica (Sabina Demo)
+    private val _isVisualMmOpen = MutableStateFlow(false)
+    val isVisualMmOpen: StateFlow<Boolean> = _isVisualMmOpen.asStateFlow()
+
+    fun openVisualMm() {
+        _isVisualMmOpen.value = true
+    }
+
+    fun closeVisualMm() {
+        _isVisualMmOpen.value = false
+    }
+
     // Dedicated Flash Reference Hub (Organon, Schüssler 12 Tissue Salts, Dewey, Duration Chart)
     private val _isReferenceHubOpen = MutableStateFlow(false)
     val isReferenceHubOpen: StateFlow<Boolean> = _isReferenceHubOpen.asStateFlow()
@@ -277,6 +289,7 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
             } finally {
                 _activeCase.value = null
                 _isQuickRepOpen.value = false
+                _isVisualMmOpen.value = false
                 _currentTab.value = com.example.ui.components.NavTab.HOME
             }
         }
