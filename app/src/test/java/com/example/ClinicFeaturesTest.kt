@@ -6,6 +6,7 @@ import com.example.data.ClinicProfileDetails
 import com.example.data.ClinicalFormData
 import com.example.data.FollowUpBucket
 import com.example.data.FollowUpQueueHelper
+import com.example.data.MateriaMedicaRepository
 import com.example.data.PatientHistoryHelper
 import com.example.data.VisualMateriaMedicaCatalog
 import com.example.data.WhatsAppShareHelper
