@@ -912,17 +912,4 @@ private fun RelationshipPillGroup(
             }
         }
     }
-
-    if (showVisualRootChart && visualEntry != null) {
-        Dialog(
-            onDismissRequest = { showVisualRootChart = false },
-            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
-        ) {
-            VisualMateriaMedicaScreen(
-                isDark = isDark,
-                entry = visualEntry,
-                onClose = { showVisualRootChart = false }
-            )
-        }
-    }
 }
