@@ -9,6 +9,7 @@ class MateriaMedicaRepository(
 ) {
     companion object {
         const val BOOK_ALL = "ALL"
+        const val BOOK_ROOTCHART = "RootChart"
         const val BOOK_BOERICKE = "Boericke"
         const val BOOK_ALLEN = "Allen"
         const val BOOK_CLARKE = "Clarke"
@@ -18,6 +19,7 @@ class MateriaMedicaRepository(
         val ALL_BOOKS = listOf(BOOK_BOERICKE, BOOK_ALLEN, BOOK_CLARKE, BOOK_BOGER, BOOK_KENT)
 
         fun bookDisplayTitle(bookSource: String): String = when (bookSource.trim().lowercase()) {
+            "rootchart" -> "RootChart Visual Materia Medica"
             "allen" -> "H.C. Allen's Keynotes & Characteristics (1916, Public Domain)"
             "clarke" -> "John Henry Clarke's Dictionary of Practical Materia Medica (1900, Public Domain)"
             "boger" -> "C.M. Boger's Synoptic Key of the Materia Medica (Public Domain)"

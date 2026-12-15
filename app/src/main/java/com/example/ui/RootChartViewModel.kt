@@ -18,6 +18,7 @@ import com.example.data.RepertoryJsonImporter
 import com.example.data.RepertoryRepository
 import com.example.data.SelectedRubric
 import com.example.data.UserProfile
+import com.example.data.VisualRemedyEntry
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -157,16 +158,23 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
     private val _isQuickRepOpen = MutableStateFlow(false)
     val isQuickRepOpen: StateFlow<Boolean> = _isQuickRepOpen.asStateFlow()
 
-    // Dedicated Visual Materia Medica (Sabina Demo)
-    private val _isVisualMmOpen = MutableStateFlow(false)
-    val isVisualMmOpen: StateFlow<Boolean> = _isVisualMmOpen.asStateFlow()
+    // RootChart Materia Medica Entry & Selected Book Filter
+    private val _activeVisualMmEntry = MutableStateFlow<VisualRemedyEntry?>(null)
+    val activeVisualMmEntry: StateFlow<VisualRemedyEntry?> = _activeVisualMmEntry.asStateFlow()
 
-    fun openVisualMm() {
-        _isVisualMmOpen.value = true
+    private val _selectedMmBook = MutableStateFlow(MateriaMedicaRepository.BOOK_ALL)
+    val selectedMmBook: StateFlow<String> = _selectedMmBook.asStateFlow()
+
+    fun setSelectedMmBook(book: String) {
+        _selectedMmBook.value = book
+    }
+
+    fun openVisualMm(entry: VisualRemedyEntry) {
+        _activeVisualMmEntry.value = entry
     }
 
     fun closeVisualMm() {
-        _isVisualMmOpen.value = false
+        _activeVisualMmEntry.value = null
     }
 
     // Dedicated Flash Reference Hub (Organon, Schüssler 12 Tissue Salts, Dewey, Duration Chart)
@@ -289,7 +297,8 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
             } finally {
                 _activeCase.value = null
                 _isQuickRepOpen.value = false
-                _isVisualMmOpen.value = false
+                _activeVisualMmEntry.value = null
+                _selectedMmBook.value = MateriaMedicaRepository.BOOK_ALL
                 _currentTab.value = com.example.ui.components.NavTab.HOME
             }
         }

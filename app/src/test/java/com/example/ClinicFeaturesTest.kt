@@ -135,6 +135,7 @@ class ClinicFeaturesTest {
     fun visualAtlasSabinaDemoInvariants() {
         val entry = VisualMateriaMedicaCatalog.SABINA_DEMO
         assertEquals("Sabina", entry.name)
+        assertEquals("SABIN", entry.abbreviation)
         assertEquals(4, entry.metadataRows.size)
         assertEquals(listOf("Botanical Name", "Common Name", "Family", "Prover"), entry.metadataRows.map { it.label })
         assertEquals(5, entry.pins.size)
@@ -144,14 +145,22 @@ class ClinicFeaturesTest {
         assertEquals(4, entry.modalityRows.size)
         assertEquals(4, entry.differentials.size)
 
+        assertEquals(entry, VisualMateriaMedicaCatalog.findRemedy("SABIN"))
+        assertEquals(entry, VisualMateriaMedicaCatalog.findRemedy("Sabina"))
+        assertTrue(VisualMateriaMedicaCatalog.ALL_REMEDIES.contains(entry))
+        assertTrue(VisualMateriaMedicaCatalog.searchSymptoms("sacrum pubes").isNotEmpty())
+        assertEquals("RootChart", MateriaMedicaRepository.BOOK_ROOTCHART)
+
         val serialized = listOf(
+            entry.name,
+            entry.abbreviation,
             entry.opdChairCue,
             entry.ruleOutTrap,
             entry.pathogenesisSummary,
             entry.opdStory,
             entry.shareSummary
         ).joinToString(" ")
-        listOf("Boericke", "Allen", "Kent", "Clarke", "Boger", "rubric").forEach { forbidden ->
+        listOf("Boericke", "Allen", "Kent", "Clarke", "Boger", "rubric", "demo").forEach { forbidden ->
             assertFalse("Unexpected external label $forbidden", serialized.contains(forbidden, ignoreCase = true))
         }
     }

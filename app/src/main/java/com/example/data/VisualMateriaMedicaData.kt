@@ -64,6 +64,7 @@ data class AtlasRelationTag(
 
 data class VisualRemedyEntry(
     val key: String,
+    val abbreviation: String,
     val name: String,
     val durationMs: Long,
     val metadataRows: List<AtlasMetadataRow>,
@@ -84,10 +85,17 @@ data class VisualRemedyEntry(
     val shareSummary: String
 )
 
+data class VisualSymptomSearchHit(
+    val entry: VisualRemedyEntry,
+    val section: String,
+    val snippet: String
+)
+
 object VisualMateriaMedicaCatalog {
 
     val SABINA_DEMO = VisualRemedyEntry(
         key = "sabina",
+        abbreviation = "SABIN",
         name = "Sabina",
         durationMs = 15_040L,
         metadataRows = listOf(
@@ -257,6 +265,57 @@ object VisualMateriaMedicaCatalog {
         opdStory = "28-yr woman, 11 weeks pregnant, arrives clutching lower back & pelvis, begging to open warm waiting-room window. Soft music irritates her; bright red blood with dark clots gushes on slight movement → Sabina.",
         shareSummary = "SABINA · Hot · Sycosis\n• Key Axis: Drawing pain sacrum → pubes; shoots up vagina\n• Bleeding: Bright red liquid + dark clots; 3rd-mo abortion\n• Mind & Thermal: Music intolerable; suffocates in heat, > open air\n• Relations: Comp THUJ · Antidote PULS · Comp vs Secale / Bell"
     )
+
+    val ALL_REMEDIES: List<VisualRemedyEntry> by lazy {
+        listOf(SABINA_DEMO)
+    }
+
+    fun findRemedy(abbrevOrName: String?): VisualRemedyEntry? {
+        val needle = abbrevOrName?.trim().orEmpty()
+        if (needle.isEmpty()) return null
+        return ALL_REMEDIES.firstOrNull { entry ->
+            entry.key.equals(needle, ignoreCase = true) ||
+                entry.abbreviation.equals(needle, ignoreCase = true) ||
+                entry.name.equals(needle, ignoreCase = true)
+        }
+    }
+
+    fun searchSymptoms(query: String): List<VisualSymptomSearchHit> {
+        val trimmed = query.trim()
+        if (trimmed.length < 3) return emptyList()
+        val tokens = trimmed.lowercase()
+            .split(Regex("\\s+"))
+            .filter { it.length >= 2 }
+        if (tokens.isEmpty()) return emptyList()
+
+        fun matches(text: String): Boolean {
+            if (text.contains(trimmed, ignoreCase = true)) return true
+            return tokens.all { token -> text.contains(token, ignoreCase = true) }
+        }
+
+        val hits = mutableListOf<VisualSymptomSearchHit>()
+        ALL_REMEDIES.forEach { entry ->
+            val sections = buildList {
+                add("OPD Cue" to entry.opdChairCue)
+                add("Rule-Out" to entry.ruleOutTrap)
+                entry.pins.forEach { add("Visual Pin ${it.id}" to "${it.title}: ${it.description}") }
+                entry.guidingKeynotes.forEach { add("Keynotes" to "${it.label}: ${it.detail}") }
+                entry.particularsByRegion.forEach { (region, items) ->
+                    items.forEach { add(region to "${it.label}: ${it.detail}") }
+                }
+                entry.modalityRows.forEach { row ->
+                    add("Modalities" to "${row.factor} — Worse: ${row.worse} | Better: ${row.better}")
+                }
+                add("OPD Story" to entry.opdStory)
+            }
+            sections.forEach { (sec, text) ->
+                if (matches(text)) {
+                    hits.add(VisualSymptomSearchHit(entry = entry, section = sec, snippet = text))
+                }
+            }
+        }
+        return hits
+    }
 }
 
 object VisualAtlasStore {

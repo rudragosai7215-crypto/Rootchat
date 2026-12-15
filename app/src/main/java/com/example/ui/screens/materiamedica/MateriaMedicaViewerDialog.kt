@@ -72,6 +72,7 @@ import com.example.data.RemedyNameEntity
 import com.example.data.RemedyRelationshipRepository
 import com.example.data.RemedyRelationshipSet
 import com.example.data.SelectedRubric
+import com.example.data.VisualMateriaMedicaCatalog
 import com.example.ui.screens.caseflow.IosGroupedBox
 import com.example.ui.screens.caseflow.IosHairlineDivider
 import com.example.ui.screens.caseflow.IosInfoIconButton
@@ -185,6 +186,11 @@ fun MateriaMedicaViewerDialog(
 
     val remedyDisplayName = remedyDetails?.fullName ?: activeInitialFullName ?: activeAbbrev.uppercase()
     val remedyCommonName = remedyDetails?.commonName?.takeIf { it.isNotBlank() }
+    val visualEntry = remember(activeAbbrev, remedyDisplayName) {
+        VisualMateriaMedicaCatalog.findRemedy(activeAbbrev)
+            ?: VisualMateriaMedicaCatalog.findRemedy(remedyDisplayName)
+    }
+    var showVisualRootChart by remember(activeAbbrev) { mutableStateOf(false) }
 
     // Calculate highlighted results across all sections with prioritized exact and word matches
     val sectionHighlightResults = remember(sections, caseTerms, searchQuery, isDark) {
@@ -352,10 +358,29 @@ fun MateriaMedicaViewerDialog(
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
                     // Clean Book Switcher Pills
-                    if (availableBooks.isNotEmpty()) {
+                    if (availableBooks.isNotEmpty() || visualEntry != null) {
                         LazyRow(
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            if (visualEntry != null) {
+                                item {
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(chipBg)
+                                            .clickable { showVisualRootChart = true }
+                                            .padding(horizontal = 12.dp, vertical = 6.dp)
+                                    ) {
+                                        Text(
+                                            text = "RootChart",
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Medium,
+                                            color = textColor,
+                                            maxLines = 1
+                                        )
+                                    }
+                                }
+                            }
                             items(availableBooks) { bk ->
                                 val isSel = activeBook.equals(bk, ignoreCase = true)
                                 val label = when (bk) {
@@ -745,6 +770,19 @@ fun MateriaMedicaViewerDialog(
             }
         }
     }
+
+    if (showVisualRootChart && visualEntry != null) {
+        Dialog(
+            onDismissRequest = { showVisualRootChart = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            VisualMateriaMedicaScreen(
+                isDark = isDark,
+                entry = visualEntry,
+                onClose = { showVisualRootChart = false }
+            )
+        }
+    }
 }
 
 @Composable
@@ -872,6 +910,19 @@ private fun RelationshipPillGroup(
                     }
                 }
             }
+        }
+    }
+
+    if (showVisualRootChart && visualEntry != null) {
+        Dialog(
+            onDismissRequest = { showVisualRootChart = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
+        ) {
+            VisualMateriaMedicaScreen(
+                isDark = isDark,
+                entry = visualEntry,
+                onClose = { showVisualRootChart = false }
+            )
         }
     }
 }

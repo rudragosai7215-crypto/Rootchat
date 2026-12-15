@@ -89,7 +89,8 @@ class MainActivity : ComponentActivity() {
             val currentTab by viewModel.currentTab.collectAsState()
             val isQuickRepOpen by viewModel.isQuickRepOpen.collectAsState()
             val isReferenceHubOpen by viewModel.isReferenceHubOpen.collectAsState()
-            val isVisualMmOpen by viewModel.isVisualMmOpen.collectAsState()
+            val activeVisualMmEntry by viewModel.activeVisualMmEntry.collectAsState()
+            val selectedMmBook by viewModel.selectedMmBook.collectAsState()
             val quickRepRubrics by viewModel.quickRepRubrics.collectAsState()
             val quickRepRepertoryType by viewModel.quickRepRepertoryType.collectAsState()
             val quickRepClinicalNote by viewModel.quickRepClinicalNote.collectAsState()
@@ -159,9 +160,10 @@ class MainActivity : ComponentActivity() {
                         },
                         onClose = { viewModel.closeQuickRepertorization() }
                     )
-                } else if (isVisualMmOpen) {
+                } else if (activeVisualMmEntry != null) {
                     VisualMateriaMedicaScreen(
                         isDark = isDark,
+                        entry = activeVisualMmEntry!!,
                         onClose = { viewModel.closeVisualMm() }
                     )
                 } else if (isReferenceHubOpen) {
@@ -189,6 +191,7 @@ class MainActivity : ComponentActivity() {
                         quickRepRubricCount = quickRepRubrics.size,
                         importProgress = importProgress,
                         currentTab = currentTab,
+                        selectedMmBook = selectedMmBook,
                         onTabSelected = { viewModel.selectTab(it) },
                         isDark = isDark
                     )
@@ -228,6 +231,7 @@ fun MainDashboard(
     quickRepRubricCount: Int = 0,
     importProgress: com.example.data.ImportProgress,
     currentTab: NavTab,
+    selectedMmBook: String,
     onTabSelected: (NavTab) -> Unit,
     isDark: Boolean
 ) {
@@ -293,8 +297,9 @@ fun MainDashboard(
 
                         NavTab.MATERIA_MEDICA -> MateriaMedicaBrowserScreen(
                             materiaMedicaRepository = viewModel.materiaMedicaRepository,
-                            onOpenQuickRepertorization = { viewModel.openQuickRepertorization() },
-                            onOpenVisualMm = { viewModel.openVisualMm() },
+                            selectedBook = selectedMmBook,
+                            onSelectedBookChanged = { viewModel.setSelectedMmBook(it) },
+                            onOpenVisualRemedy = { entry -> viewModel.openVisualMm(entry) },
                             isDark = isDark
                         )
 
@@ -316,7 +321,6 @@ fun MainDashboard(
                 onDismiss = { showNewCaseSheet = false },
                 onSelectQuickRepertorization = { viewModel.openQuickRepertorization() },
                 onSelectMateriaMedica = { onTabSelected(NavTab.MATERIA_MEDICA) },
-                onSelectVisualMm = { viewModel.openVisualMm() },
                 onSelectReferenceHub = { viewModel.openReferenceHub() },
                 onSelectAcute = { viewModel.startNewCase("ACUTE") },
                 onSelectChronic = { viewModel.startNewCase("CHRONIC") },

@@ -25,7 +25,6 @@ import androidx.compose.material.icons.filled.AutoStories
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.FlashOn
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -67,7 +66,6 @@ fun NewCaseBottomSheet(
     onDismiss: () -> Unit,
     onSelectQuickRepertorization: () -> Unit = {},
     onSelectMateriaMedica: () -> Unit = {},
-    onSelectVisualMm: () -> Unit = {},
     onSelectReferenceHub: () -> Unit = {},
     onSelectAcute: () -> Unit = {},
     onSelectChronic: () -> Unit = {},
@@ -129,7 +127,7 @@ fun NewCaseBottomSheet(
             // 2. Materia Medica Reference
             ProtocolCard(
                 title = "Materia Medica",
-                badge = "5 Books",
+                badge = "6 Books",
                 description = "",
                 accentColor = accentSage,
                 icon = Icons.Filled.MenuBook,
@@ -143,24 +141,7 @@ fun NewCaseBottomSheet(
 
             Spacer(modifier = Modifier.height(10.dp))
 
-            // 3. RootChart Visual Materia Medica (Sabina Demo)
-            ProtocolCard(
-                title = "Visual Materia Medica",
-                badge = "Sabina Demo",
-                description = "",
-                accentColor = accentTerracotta,
-                icon = Icons.Filled.PlayCircle,
-                isDark = isDark,
-                testTag = "btn_open_visual_mm",
-                onClick = {
-                    onDismiss()
-                    onSelectVisualMm()
-                }
-            )
-
-            Spacer(modifier = Modifier.height(10.dp))
-
-            // 4. Dedicated Study Hub (Organon Aphorisms & Remedy Duration/Relations)
+            // 3. Dedicated Study Hub (Organon Aphorisms & Remedy Duration/Relations)
             ProtocolCard(
                 title = "Study Hub",
                 badge = "2 Guides",

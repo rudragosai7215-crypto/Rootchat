@@ -28,16 +28,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.AutoStories
-import androidx.compose.material.icons.filled.Bolt
-import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.FileDownload
 import androidx.compose.material.icons.filled.MenuBook
-import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.UploadFile
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.LibraryBooks
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -70,6 +62,9 @@ import com.example.data.ImportProgress
 import com.example.data.MateriaMedicaEntity
 import com.example.data.MateriaMedicaRemedySummary
 import com.example.data.MateriaMedicaRepository
+import com.example.data.VisualMateriaMedicaCatalog
+import com.example.data.VisualRemedyEntry
+import com.example.data.VisualSymptomSearchHit
 import com.example.ui.screens.caseflow.IosGroupedBox
 import com.example.ui.screens.caseflow.IosHairlineDivider
 import com.example.ui.screens.caseflow.IosSearchBar
@@ -99,8 +94,9 @@ fun MateriaMedicaBrowserScreen(
     materiaMedicaRepository: MateriaMedicaRepository,
     importProgress: ImportProgress = ImportProgress(),
     onImportRequested: ((Uri) -> Unit)? = null,
-    onOpenQuickRepertorization: (() -> Unit)? = null,
-    onOpenVisualMm: (() -> Unit)? = null,
+    selectedBook: String = MateriaMedicaRepository.BOOK_ALL,
+    onSelectedBookChanged: (String) -> Unit = {},
+    onOpenVisualRemedy: (VisualRemedyEntry) -> Unit = {},
     isDark: Boolean,
     modifier: Modifier = Modifier
 ) {
@@ -113,8 +109,9 @@ fun MateriaMedicaBrowserScreen(
     val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
     val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
 
+    val isRootChartBook = selectedBook == MateriaMedicaRepository.BOOK_ROOTCHART
+
     var searchMode by remember { mutableIntStateOf(0) } // 0 = By Remedy, 1 = By Symptom
-    var selectedBook by remember { mutableStateOf(MateriaMedicaRepository.BOOK_ALL) }
     var searchQuery by remember { mutableStateOf("") }
     var selectedLetter by remember { mutableStateOf<Char?>(null) }
     var symptomResults by remember { mutableStateOf<List<MateriaMedicaEntity>>(emptyList()) }
@@ -123,12 +120,13 @@ fun MateriaMedicaBrowserScreen(
     var viewingRemedyName by remember { mutableStateOf<String?>(null) }
     var viewingRemedyBook by remember { mutableStateOf<String?>(null) }
 
-    val allSummaries by materiaMedicaRepository.getAllRemediesSummary(selectedBook).collectAsState(initial = emptyList())
+    val dbBookKey = if (isRootChartBook) MateriaMedicaRepository.BOOK_ALL else selectedBook
+    val allSummaries by materiaMedicaRepository.getAllRemediesSummary(dbBookKey).collectAsState(initial = emptyList())
     val totalSections by materiaMedicaRepository.getTotalSectionCount().collectAsState(initial = 0)
     val distinctRemedies by materiaMedicaRepository.getDistinctRemedyCount().collectAsState(initial = 0)
 
     LaunchedEffect(searchMode, searchQuery, selectedBook) {
-        if (searchMode == 1 && searchQuery.trim().length >= 3) {
+        if (!isRootChartBook && searchMode == 1 && searchQuery.trim().length >= 3) {
             isSearchingSymptoms = true
             delay(200)
             symptomResults = materiaMedicaRepository.searchSymptomText(searchQuery, selectedBook)
@@ -139,9 +137,33 @@ fun MateriaMedicaBrowserScreen(
         }
     }
 
+    val rootChartFiltered = remember(isRootChartBook, searchQuery, selectedLetter, searchMode) {
+        if (!isRootChartBook || searchMode == 1) {
+            emptyList()
+        } else {
+            VisualMateriaMedicaCatalog.ALL_REMEDIES.filter { rem ->
+                val matchesLetter = selectedLetter == null ||
+                    rem.name.startsWith(selectedLetter.toString(), ignoreCase = true)
+                val matchesSearch = searchQuery.isBlank() ||
+                    rem.name.contains(searchQuery, ignoreCase = true) ||
+                    rem.abbreviation.contains(searchQuery, ignoreCase = true) ||
+                    rem.metadataRows.any { it.value.contains(searchQuery, ignoreCase = true) }
+                matchesLetter && matchesSearch
+            }
+        }
+    }
+
+    val rootChartSymptomHits = remember(isRootChartBook, searchMode, searchQuery) {
+        if (isRootChartBook && searchMode == 1 && searchQuery.trim().length >= 3) {
+            VisualMateriaMedicaCatalog.searchSymptoms(searchQuery)
+        } else {
+            emptyList()
+        }
+    }
+
     // Filter summaries by search query and letter
-    val filteredSummaries = remember(allSummaries, searchQuery, selectedLetter, searchMode) {
-        if (searchMode == 1) {
+    val filteredSummaries = remember(allSummaries, searchQuery, selectedLetter, searchMode, isRootChartBook) {
+        if (isRootChartBook || searchMode == 1) {
             emptyList()
         } else {
             allSummaries.filter { rem ->
@@ -179,10 +201,13 @@ fun MateriaMedicaBrowserScreen(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = if (distinctRemedies > 0) {
-                        "$distinctRemedies remedies · $totalSections sections"
-                    } else {
-                        "Boericke · Allen · Clarke · Boger · Kent"
+                    text = when {
+                        isRootChartBook -> {
+                            val count = VisualMateriaMedicaCatalog.ALL_REMEDIES.size
+                            "$count ${if (count == 1) "remedy" else "remedies"} · RootChart"
+                        }
+                        distinctRemedies > 0 -> "$distinctRemedies remedies · $totalSections sections"
+                        else -> "RootChart · Boericke · Allen · Clarke · Boger · Kent"
                     },
                     fontSize = 12.sp,
                     color = subtextColor,
@@ -193,130 +218,43 @@ fun MateriaMedicaBrowserScreen(
 
             Spacer(modifier = Modifier.width(10.dp))
 
-            // Quick Repertorization Shortcut or Offline Status Badge
-            if (onOpenQuickRepertorization != null) {
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(0.8.dp, accentTerracotta.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-                        .clickable { onOpenQuickRepertorization() },
-                    color = accentTerracotta.copy(alpha = 0.12f),
-                    shape = RoundedCornerShape(10.dp)
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(10.dp))
+                    .border(0.8.dp, accentSage.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
+                color = accentSage.copy(alpha = 0.12f)
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Bolt,
-                            contentDescription = "Quick Repertorization",
-                            tint = accentTerracotta,
-                            modifier = Modifier.size(15.dp)
-                        )
-                        Text(
-                            text = "Quick Rep",
-                            fontSize = 12.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = accentTerracotta,
-                            maxLines = 1
-                        )
-                    }
-                }
-            } else {
-                Surface(
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(10.dp))
-                        .border(0.8.dp, accentSage.copy(alpha = 0.35f), RoundedCornerShape(10.dp)),
-                    color = accentSage.copy(alpha = 0.12f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.MenuBook,
-                            contentDescription = null,
-                            tint = accentSage,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Text(
-                            text = "Offline",
-                            fontSize = 11.5.sp,
-                            fontWeight = FontWeight.SemiBold,
-                            color = accentSage,
-                            maxLines = 1
-                        )
-                    }
+                    Icon(
+                        imageVector = Icons.Default.MenuBook,
+                        contentDescription = null,
+                        tint = accentSage,
+                        modifier = Modifier.size(14.dp)
+                    )
+                    Text(
+                        text = "Offline",
+                        fontSize = 11.5.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentSage,
+                        maxLines = 1
+                    )
                 }
             }
         }
 
         Spacer(modifier = Modifier.height(10.dp))
 
-        if (onOpenVisualMm != null) {
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .border(0.8.dp, accentTerracotta.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
-                    .clickable { onOpenVisualMm() }
-                    .testTag("card_visual_mm_sabina_demo"),
-                color = cardBg,
-                shape = RoundedCornerShape(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(9.dp),
-                        modifier = Modifier.weight(1f)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.PlayCircle,
-                            contentDescription = null,
-                            tint = accentTerracotta,
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Column {
-                            Text(
-                                text = "RootChart Visual MM",
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = textColor
-                            )
-                            Text(
-                                text = "Sabina interactive portrait & 15s motion demo",
-                                fontSize = 11.5.sp,
-                                color = subtextColor,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                    Text(
-                        text = "Open",
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = accentTerracotta
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-        }
-
-        // Classical Book Filter Pills
+        // Classical & RootChart Book Filter Pills
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             val bookOptions = listOf(
                 MateriaMedicaRepository.BOOK_ALL to "All Books",
+                MateriaMedicaRepository.BOOK_ROOTCHART to "RootChart",
                 MateriaMedicaRepository.BOOK_BOERICKE to "Boericke",
                 MateriaMedicaRepository.BOOK_ALLEN to "Allen's Keynotes",
                 MateriaMedicaRepository.BOOK_CLARKE to "Clarke Dict.",
@@ -329,7 +267,8 @@ fun MateriaMedicaBrowserScreen(
                     modifier = Modifier
                         .clip(RoundedCornerShape(999.dp))
                         .background(if (isSel) accentTerracotta else pillBg)
-                        .clickable { selectedBook = bookKey }
+                        .clickable { onSelectedBookChanged(bookKey) }
+                        .testTag("mm_book_${bookKey.lowercase()}")
                         .padding(horizontal = 12.dp, vertical = 6.dp)
                 ) {
                     Text(
@@ -417,7 +356,13 @@ fun MateriaMedicaBrowserScreen(
                     )
                 }
                 items(alphabet) { char ->
-                    val hasRemedies = allSummaries.any { it.remedyFullName.startsWith(char.toString(), ignoreCase = true) }
+                    val hasRemedies = if (isRootChartBook) {
+                        VisualMateriaMedicaCatalog.ALL_REMEDIES.any {
+                            it.name.startsWith(char.toString(), ignoreCase = true)
+                        }
+                    } else {
+                        allSummaries.any { it.remedyFullName.startsWith(char.toString(), ignoreCase = true) }
+                    }
                     LetterChip(
                         label = char.toString(),
                         isSelected = selectedLetter == char,
@@ -433,7 +378,118 @@ fun MateriaMedicaBrowserScreen(
         }
 
         // Content Area
-        if (allSummaries.isEmpty()) {
+        if (isRootChartBook) {
+            if (searchMode == 1) {
+                when {
+                    searchQuery.trim().length < 3 -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(6.dp),
+                                modifier = Modifier.padding(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Search,
+                                    contentDescription = null,
+                                    tint = accentTerracotta,
+                                    modifier = Modifier.size(28.dp)
+                                )
+                                Text(
+                                    text = "Reverse Symptom Search",
+                                    fontFamily = InterFontFamily,
+                                    fontWeight = FontWeight.SemiBold,
+                                    fontSize = 15.sp,
+                                    color = textColor
+                                )
+                                Text(
+                                    text = "Enter at least 3 characters (e.g. sacrum pubes, music)",
+                                    fontSize = 12.5.sp,
+                                    color = subtextColor
+                                )
+                            }
+                        }
+                    }
+                    rootChartSymptomHits.isEmpty() -> {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "No RootChart sections matched \"$searchQuery\"",
+                                fontSize = 13.sp,
+                                color = subtextColor
+                            )
+                        }
+                    }
+                    else -> {
+                        LazyColumn(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                            contentPadding = PaddingValues(bottom = 24.dp)
+                        ) {
+                            items(rootChartSymptomHits) { hit ->
+                                VisualSymptomMatchCard(
+                                    hit = hit,
+                                    query = searchQuery,
+                                    onClick = { onOpenVisualRemedy(hit.entry) },
+                                    isDark = isDark,
+                                    pillBg = pillBg,
+                                    textColor = textColor,
+                                    subtextColor = subtextColor,
+                                    accentColor = accentTerracotta
+                                )
+                            }
+                        }
+                    }
+                }
+            } else if (rootChartFiltered.isEmpty()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "No remedies match \"$searchQuery\"",
+                        fontSize = 13.sp,
+                        color = subtextColor
+                    )
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    contentPadding = PaddingValues(bottom = 24.dp)
+                ) {
+                    item {
+                        IosGroupedBox(isDark = isDark) {
+                            rootChartFiltered.forEachIndexed { idx, entry ->
+                                RootChartSummaryRow(
+                                    entry = entry,
+                                    onClick = { onOpenVisualRemedy(entry) },
+                                    isDark = isDark,
+                                    textColor = textColor,
+                                    subtextColor = subtextColor
+                                )
+                                if (idx < rootChartFiltered.lastIndex) {
+                                    IosHairlineDivider(isDark = isDark)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (allSummaries.isEmpty()) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -796,6 +852,159 @@ private fun RemedySummaryRow(
             tint = subtextColor,
             modifier = Modifier.size(17.dp)
         )
+    }
+}
+
+@Composable
+private fun RootChartSummaryRow(
+    entry: VisualRemedyEntry,
+    onClick: () -> Unit,
+    isDark: Boolean,
+    textColor: Color,
+    subtextColor: Color
+) {
+    val accent = if (isDark) TerracottaLight else TerracottaPrimary
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .testTag("rootchart_remedy_${entry.key}")
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .widthIn(min = 52.dp)
+                .clip(RoundedCornerShape(8.dp))
+                .background(accent.copy(alpha = if (isDark) 0.16f else 0.12f))
+                .padding(horizontal = 8.dp, vertical = 5.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            Text(
+                text = entry.abbreviation.uppercase(),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = accent,
+                maxLines = 1
+            )
+        }
+
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = entry.name,
+                fontFamily = InterFontFamily,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 15.sp,
+                color = textColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+            Text(
+                text = "${entry.pins.size} keynotes · 15s visual",
+                fontSize = 12.sp,
+                color = subtextColor,
+                maxLines = 1
+            )
+        }
+
+        Icon(
+            imageVector = Icons.Filled.MenuBook,
+            contentDescription = "Read profile",
+            tint = subtextColor,
+            modifier = Modifier.size(17.dp)
+        )
+    }
+}
+
+@Composable
+private fun VisualSymptomMatchCard(
+    hit: VisualSymptomSearchHit,
+    query: String,
+    onClick: () -> Unit,
+    isDark: Boolean,
+    pillBg: Color,
+    textColor: Color,
+    subtextColor: Color,
+    accentColor: Color
+) {
+    val highlightResult = remember(hit.snippet, query, isDark) {
+        MateriaMedicaHighlightUtils.highlightMatches(
+            text = hit.snippet,
+            terms = HighlightTerms(),
+            isDark = isDark,
+            userQuery = query,
+            allowWordFallbackForMultiWordQuery = true
+        )
+    }
+
+    IosGroupedBox(
+        isDark = isDark,
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .widthIn(min = 52.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(accentColor.copy(alpha = 0.14f))
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = hit.entry.abbreviation.uppercase(),
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        color = accentColor,
+                        maxLines = 1
+                    )
+                }
+
+                Text(
+                    text = hit.entry.name,
+                    fontFamily = InterFontFamily,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 14.5.sp,
+                    color = textColor,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+
+                Box(
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(pillBg)
+                        .padding(horizontal = 8.dp, vertical = 4.dp)
+                ) {
+                    Text(
+                        text = "RootChart · ${hit.section}",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Medium,
+                        color = subtextColor,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+
+            Text(
+                text = highlightResult.annotatedText,
+                fontSize = 12.5.sp,
+                lineHeight = 18.sp,
+                color = subtextColor
+            )
+        }
     }
 }
 
