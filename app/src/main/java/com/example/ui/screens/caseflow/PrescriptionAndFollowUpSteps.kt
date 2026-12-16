@@ -5,13 +5,12 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -34,7 +33,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.outlined.MenuBook
 import androidx.compose.material.icons.filled.Add
@@ -647,8 +645,7 @@ fun FollowUpStep(
     var draftRemedy by remember { mutableStateOf("") }
     var draftPotency by remember { mutableStateOf("") }
     var viewingFollowUpMmRemedy by remember { mutableStateOf<String?>(null) }
-    var allRelationsSheetOpen by remember { mutableStateOf(false) }
-    var showAllFollowUpRelations by remember { mutableStateOf(true) }
+    var showAllFollowUpRelations by remember { mutableStateOf(false) }
 
     // Reaction Compass States (Compact Collapsible Drawer with Guided | 1-12 List)
     var compassDrawerOpen by remember { mutableStateOf(false) }
@@ -1304,9 +1301,11 @@ fun FollowUpStep(
                 val compList = prevRelSet?.complementary.orEmpty()
                 val followsList = prevRelSet?.followsWell.orEmpty()
                 val antidotesList = prevRelSet?.antidotes.orEmpty()
-                val totalRelCount = compList.size + followsList.size + antidotesList.size
+                val compareList = prevRelSet?.compare.orEmpty()
+                val inimicalList = prevRelSet?.inimical.orEmpty()
+                val totalRelCount = compList.size + followsList.size + antidotesList.size + compareList.size
                 IosGroupedBox(isDark = isDark) {
-                    // Quick Next Options (Clean iPhone Wrapped Cards + Direct Select + Direct MM Open)
+                    // Quick Next Options (Clean iPhone Minimal Row + Expandable Show All)
                     Column(
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 11.dp),
                         verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -1330,20 +1329,20 @@ fun FollowUpStep(
                                 Row(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(6.dp))
-                                        .clickable { allRelationsSheetOpen = true }
+                                        .clickable { showAllFollowUpRelations = !showAllFollowUpRelations }
                                         .padding(horizontal = 4.dp, vertical = 2.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(2.dp)
                                 ) {
                                     Text(
-                                        text = "All Relations ($totalRelCount)",
+                                        text = if (showAllFollowUpRelations) "Show Less" else "Show All ($totalRelCount)",
                                         fontSize = 11.5.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         color = accentTerracotta
                                     )
                                     Icon(
-                                        imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                                        contentDescription = "All Relations",
+                                        imageVector = if (showAllFollowUpRelations) Icons.Default.KeyboardArrowUp else Icons.Default.KeyboardArrowDown,
+                                        contentDescription = if (showAllFollowUpRelations) "Show Less" else "Show All Relations",
                                         tint = accentTerracotta,
                                         modifier = Modifier.size(15.dp)
                                     )
@@ -1351,28 +1350,25 @@ fun FollowUpStep(
                             }
                         }
 
+                        // Compact Default Row: 1st ALWAYS Step-Up, 2nd Smart Pick by Kent 1–12 Observation
+                        val obsId = compassResult.observationId
+                        val smartPickShownSacLac = obsId in listOf(2, 3, 4, 7, 11) || obsId == 8 ||
+                            (obsId in listOf(1, 9, 10, 12) && antidotesList.isEmpty()) ||
+                            (obsId in listOf(0, 5, 6) && compList.isEmpty() && followsList.isEmpty())
+
                         FlowRow(
                             horizontalArrangement = Arrangement.spacedBy(7.dp),
                             verticalArrangement = Arrangement.spacedBy(7.dp)
                         ) {
-                            QuickOptionPill(
-                                label = "Sac Lac (Wait)",
-                                bgColor = if (nextResolved.isSacLac) accentSage.copy(alpha = 0.22f) else accentSage.copy(alpha = 0.13f),
-                                fgColor = accentSage,
-                                borderColor = if (nextResolved.isSacLac) accentSage.copy(alpha = 0.6f) else Color.Transparent,
-                                onClick = {
-                                    draftRemedy = "Sac Lac"
-                                    draftPotency = "SL"
-                                    draftAction = "Wait & watch (Sac Lac)"
-                                }
-                            )
                             if (prevResolved.canonicalAbbr.isNotBlank() && !prevResolved.isSacLac) {
                                 val nextPot = RemedyRelationshipRepository.nextStepUpPotency(prevResolved.potency)
+                                val isStepUpSelected = nextResolved.canonicalAbbr.equals(prevResolved.canonicalAbbr, ignoreCase = true) &&
+                                    draftPotency.equals(nextPot, ignoreCase = true)
                                 QuickOptionPill(
                                     label = "Step-Up: ${prevResolved.canonicalAbbr} $nextPot",
-                                    bgColor = pillBg,
-                                    fgColor = textColor,
-                                    borderColor = borderColor,
+                                    bgColor = if (isStepUpSelected) accentTerracotta.copy(alpha = 0.14f) else pillBg,
+                                    fgColor = if (isStepUpSelected) accentTerracotta else textColor,
+                                    borderColor = Color.Transparent,
                                     onClick = {
                                         draftRemedy = prevResolved.canonicalAbbr
                                         draftPotency = nextPot
@@ -1380,128 +1376,311 @@ fun FollowUpStep(
                                     }
                                 )
                             }
-                            if (totalRelCount > 0) {
-                                QuickOptionPill(
-                                    label = if (showAllFollowUpRelations) "Show Less" else "Show All ($totalRelCount)",
-                                    bgColor = Color.Transparent,
-                                    fgColor = subtextColor,
-                                    borderColor = borderColor,
-                                    onClick = { showAllFollowUpRelations = !showAllFollowUpRelations }
-                                )
-                            }
-                        }
 
-                        if (compList.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(
-                                    text = "COMPLEMENTARY",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.4.sp,
-                                    color = subtextColor
-                                )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    (if (showAllFollowUpRelations) compList else compList.take(3)).forEach { compAbbr ->
-                                        FollowUpRelationSplitChip(
-                                            abbr = compAbbr,
-                                            isSelected = nextResolved.canonicalAbbr.equals(compAbbr, ignoreCase = true),
-                                            isComplementary = true,
-                                            showBookButton = materiaMedicaRepository != null,
-                                            accentTerracotta = accentTerracotta,
-                                            accentSage = accentSage,
-                                            textColor = textColor,
-                                            subtextColor = subtextColor,
-                                            pillBg = pillBg,
-                                            borderColor = borderColor,
-                                            onSelect = {
-                                                draftRemedy = compAbbr
-                                                draftAction = "Complementary: $compAbbr"
-                                            },
-                                            onReadMm = { viewingFollowUpMmRemedy = compAbbr }
-                                        )
-                                    }
+                            when {
+                                obsId in listOf(1, 9, 10, 12) && antidotesList.isNotEmpty() -> {
+                                    val firstAnti = antidotesList.first()
+                                    FollowUpRelationSplitChip(
+                                        displayLabel = "Antidote: $firstAnti",
+                                        rawAbbr = firstAnti,
+                                        isSelected = nextResolved.canonicalAbbr.equals(firstAnti, ignoreCase = true),
+                                        isComplementary = false,
+                                        isDanger = true,
+                                        showBookButton = materiaMedicaRepository != null,
+                                        accentTerracotta = accentTerracotta,
+                                        accentSage = accentSage,
+                                        redColor = redColor,
+                                        textColor = textColor,
+                                        subtextColor = subtextColor,
+                                        pillBg = pillBg,
+                                        borderColor = borderColor,
+                                        onSelect = {
+                                            draftRemedy = firstAnti
+                                            draftAction = "Antidote: $firstAnti"
+                                        },
+                                        onReadMm = { viewingFollowUpMmRemedy = firstAnti }
+                                    )
+                                }
+                                obsId == 8 && prevResolved.canonicalAbbr.isNotBlank() && !prevResolved.isSacLac -> {
+                                    QuickOptionPill(
+                                        label = "Sac Lac (Wait)",
+                                        bgColor = accentSage.copy(alpha = if (nextResolved.isSacLac) 0.22f else 0.12f),
+                                        fgColor = accentSage,
+                                        borderColor = Color.Transparent,
+                                        onClick = {
+                                            draftRemedy = "Sac Lac"
+                                            draftPotency = "SL"
+                                            draftAction = "Wait & watch (Sac Lac)"
+                                        }
+                                    )
+                                    QuickOptionPill(
+                                        label = "Step-Down: ${prevResolved.canonicalAbbr} LM 1",
+                                        bgColor = amberColor.copy(alpha = 0.13f),
+                                        fgColor = amberColor,
+                                        borderColor = Color.Transparent,
+                                        onClick = {
+                                            draftRemedy = prevResolved.canonicalAbbr
+                                            draftPotency = "LM 1"
+                                            draftAction = "Step down to LM 1 (oversensitive)"
+                                        }
+                                    )
+                                }
+                                obsId in listOf(0, 5, 6) && compList.isNotEmpty() -> {
+                                    val firstComp = compList.first()
+                                    FollowUpRelationSplitChip(
+                                        displayLabel = "Comp: $firstComp",
+                                        rawAbbr = firstComp,
+                                        isSelected = nextResolved.canonicalAbbr.equals(firstComp, ignoreCase = true),
+                                        isComplementary = true,
+                                        isDanger = false,
+                                        showBookButton = materiaMedicaRepository != null,
+                                        accentTerracotta = accentTerracotta,
+                                        accentSage = accentSage,
+                                        redColor = redColor,
+                                        textColor = textColor,
+                                        subtextColor = subtextColor,
+                                        pillBg = pillBg,
+                                        borderColor = borderColor,
+                                        onSelect = {
+                                            draftRemedy = firstComp
+                                            draftAction = "Complementary: $firstComp"
+                                        },
+                                        onReadMm = { viewingFollowUpMmRemedy = firstComp }
+                                    )
+                                }
+                                obsId in listOf(0, 5, 6) && followsList.isNotEmpty() -> {
+                                    val firstFol = followsList.first()
+                                    FollowUpRelationSplitChip(
+                                        displayLabel = "Follows: $firstFol",
+                                        rawAbbr = firstFol,
+                                        isSelected = nextResolved.canonicalAbbr.equals(firstFol, ignoreCase = true),
+                                        isComplementary = false,
+                                        isDanger = false,
+                                        showBookButton = materiaMedicaRepository != null,
+                                        accentTerracotta = accentTerracotta,
+                                        accentSage = accentSage,
+                                        redColor = redColor,
+                                        textColor = textColor,
+                                        subtextColor = subtextColor,
+                                        pillBg = pillBg,
+                                        borderColor = borderColor,
+                                        onSelect = {
+                                            draftRemedy = firstFol
+                                            draftAction = "Follows well: $firstFol"
+                                        },
+                                        onReadMm = { viewingFollowUpMmRemedy = firstFol }
+                                    )
+                                }
+                                else -> {
+                                    QuickOptionPill(
+                                        label = "Sac Lac (Wait)",
+                                        bgColor = accentSage.copy(alpha = if (nextResolved.isSacLac) 0.22f else 0.12f),
+                                        fgColor = accentSage,
+                                        borderColor = Color.Transparent,
+                                        onClick = {
+                                            draftRemedy = "Sac Lac"
+                                            draftPotency = "SL"
+                                            draftAction = "Wait & watch (Sac Lac)"
+                                        }
+                                    )
                                 }
                             }
                         }
 
-                        if (followsList.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(
-                                    text = "FOLLOWS WELL",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.4.sp,
-                                    color = subtextColor
-                                )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    (if (showAllFollowUpRelations) followsList else followsList.take(4)).forEach { folAbbr ->
-                                        FollowUpRelationSplitChip(
-                                            abbr = folAbbr,
-                                            isSelected = nextResolved.canonicalAbbr.equals(folAbbr, ignoreCase = true),
-                                            isComplementary = false,
-                                            showBookButton = materiaMedicaRepository != null,
-                                            accentTerracotta = accentTerracotta,
-                                            accentSage = accentSage,
-                                            textColor = textColor,
-                                            subtextColor = subtextColor,
-                                            pillBg = pillBg,
-                                            borderColor = borderColor,
-                                            onSelect = {
-                                                draftRemedy = folAbbr
-                                                draftAction = "Follows well: $folAbbr"
-                                            },
-                                            onReadMm = { viewingFollowUpMmRemedy = folAbbr }
+                        // Expanded Relations Drawer (only when Show All is tapped)
+                        AnimatedVisibility(visible = showAllFollowUpRelations && totalRelCount > 0) {
+                            Column(
+                                modifier = Modifier.padding(top = 4.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                            ) {
+                                IosHairlineDivider(isDark)
+
+                                if (!smartPickShownSacLac) {
+                                    FlowRow(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                                        QuickOptionPill(
+                                            label = "Sac Lac (Wait)",
+                                            bgColor = accentSage.copy(alpha = if (nextResolved.isSacLac) 0.22f else 0.12f),
+                                            fgColor = accentSage,
+                                            borderColor = Color.Transparent,
+                                            onClick = {
+                                                draftRemedy = "Sac Lac"
+                                                draftPotency = "SL"
+                                                draftAction = "Wait & watch (Sac Lac)"
+                                            }
                                         )
                                     }
                                 }
-                            }
-                        }
 
-                        if (showAllFollowUpRelations && antidotesList.isNotEmpty()) {
-                            Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                                Text(
-                                    text = "ANTIDOTES",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 0.4.sp,
-                                    color = subtextColor
-                                )
-                                FlowRow(
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                                ) {
-                                    antidotesList.forEach { antiAbbr ->
-                                        FollowUpRelationSplitChip(
-                                            abbr = antiAbbr,
-                                            isSelected = nextResolved.canonicalAbbr.equals(antiAbbr, ignoreCase = true),
-                                            isComplementary = false,
-                                            showBookButton = materiaMedicaRepository != null,
-                                            accentTerracotta = accentTerracotta,
-                                            accentSage = accentSage,
-                                            textColor = textColor,
-                                            subtextColor = subtextColor,
-                                            pillBg = pillBg,
-                                            borderColor = borderColor,
-                                            onSelect = {
-                                                draftRemedy = antiAbbr
-                                                draftAction = "Antidote: $antiAbbr"
-                                            },
-                                            onReadMm = { viewingFollowUpMmRemedy = antiAbbr }
+                                if (compList.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(
+                                            text = "COMPLEMENTARY",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.4.sp,
+                                            color = subtextColor
                                         )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            compList.forEach { compAbbr ->
+                                                FollowUpRelationSplitChip(
+                                                    displayLabel = compAbbr,
+                                                    rawAbbr = compAbbr,
+                                                    isSelected = nextResolved.canonicalAbbr.equals(compAbbr, ignoreCase = true),
+                                                    isComplementary = true,
+                                                    isDanger = false,
+                                                    showBookButton = materiaMedicaRepository != null,
+                                                    accentTerracotta = accentTerracotta,
+                                                    accentSage = accentSage,
+                                                    redColor = redColor,
+                                                    textColor = textColor,
+                                                    subtextColor = subtextColor,
+                                                    pillBg = pillBg,
+                                                    borderColor = borderColor,
+                                                    onSelect = {
+                                                        draftRemedy = compAbbr
+                                                        draftAction = "Complementary: $compAbbr"
+                                                    },
+                                                    onReadMm = { viewingFollowUpMmRemedy = compAbbr }
+                                                )
+                                            }
+                                        }
                                     }
+                                }
+
+                                if (followsList.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(
+                                            text = "FOLLOWS WELL",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.4.sp,
+                                            color = subtextColor
+                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            followsList.forEach { folAbbr ->
+                                                FollowUpRelationSplitChip(
+                                                    displayLabel = folAbbr,
+                                                    rawAbbr = folAbbr,
+                                                    isSelected = nextResolved.canonicalAbbr.equals(folAbbr, ignoreCase = true),
+                                                    isComplementary = false,
+                                                    isDanger = false,
+                                                    showBookButton = materiaMedicaRepository != null,
+                                                    accentTerracotta = accentTerracotta,
+                                                    accentSage = accentSage,
+                                                    redColor = redColor,
+                                                    textColor = textColor,
+                                                    subtextColor = subtextColor,
+                                                    pillBg = pillBg,
+                                                    borderColor = borderColor,
+                                                    onSelect = {
+                                                        draftRemedy = folAbbr
+                                                        draftAction = "Follows well: $folAbbr"
+                                                    },
+                                                    onReadMm = { viewingFollowUpMmRemedy = folAbbr }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (antidotesList.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(
+                                            text = "ANTIDOTES",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.4.sp,
+                                            color = subtextColor
+                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            antidotesList.forEach { antiAbbr ->
+                                                FollowUpRelationSplitChip(
+                                                    displayLabel = antiAbbr,
+                                                    rawAbbr = antiAbbr,
+                                                    isSelected = nextResolved.canonicalAbbr.equals(antiAbbr, ignoreCase = true),
+                                                    isComplementary = false,
+                                                    isDanger = false,
+                                                    showBookButton = materiaMedicaRepository != null,
+                                                    accentTerracotta = accentTerracotta,
+                                                    accentSage = accentSage,
+                                                    redColor = redColor,
+                                                    textColor = textColor,
+                                                    subtextColor = subtextColor,
+                                                    pillBg = pillBg,
+                                                    borderColor = borderColor,
+                                                    onSelect = {
+                                                        draftRemedy = antiAbbr
+                                                        draftAction = "Antidote: $antiAbbr"
+                                                    },
+                                                    onReadMm = { viewingFollowUpMmRemedy = antiAbbr }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (compareList.isNotEmpty()) {
+                                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                        Text(
+                                            text = "COMPARE / DIFFERENTIAL",
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            letterSpacing = 0.4.sp,
+                                            color = subtextColor
+                                        )
+                                        FlowRow(
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            compareList.forEach { cmpAbbr ->
+                                                FollowUpRelationSplitChip(
+                                                    displayLabel = cmpAbbr,
+                                                    rawAbbr = cmpAbbr,
+                                                    isSelected = nextResolved.canonicalAbbr.equals(cmpAbbr, ignoreCase = true),
+                                                    isComplementary = false,
+                                                    isDanger = false,
+                                                    showBookButton = materiaMedicaRepository != null,
+                                                    accentTerracotta = accentTerracotta,
+                                                    accentSage = accentSage,
+                                                    redColor = redColor,
+                                                    textColor = textColor,
+                                                    subtextColor = subtextColor,
+                                                    pillBg = pillBg,
+                                                    borderColor = borderColor,
+                                                    onSelect = {
+                                                        draftRemedy = cmpAbbr
+                                                        draftAction = "Compare / Consider: $cmpAbbr"
+                                                    },
+                                                    onReadMm = { viewingFollowUpMmRemedy = cmpAbbr }
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+
+                                if (inimicalList.isNotEmpty()) {
+                                    Text(
+                                        text = "Inimical (Avoid direct sequence): ${inimicalList.joinToString(", ")}",
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = redColor
+                                    )
                                 }
                             }
                         }
                     }
                     IosHairlineDivider(isDark)
 
-                    // Single Full-Width Box for Second Rx / Action (accommodates long actions cleanly)
+                    // 1. Single Full-Width Box for Second Rx / Action
                     IosGroupedTextCell(
                         label = "SECOND RX / ACTION",
                         value = draftAction,
@@ -1512,105 +1691,92 @@ fun FollowUpStep(
                     )
                     IosHairlineDivider(isDark)
 
-                    // Single Full-Width Box for Remedy + Quick Read MM Button
-                    IosGroupedTextCell(
-                        label = "REMEDY (NAME OR ABBREV)",
-                        value = draftRemedy,
-                        onValueChange = { draftRemedy = it },
-                        placeholder = "e.g. CALC / Apis / SL",
-                        testTag = "input_followup_visit_remedy",
-                        isDark = isDark,
-                        imeAction = ImeAction.Next,
-                        trailingIcon = if (materiaMedicaRepository != null && (draftRemedy.isNotBlank() || prevResolved.canonicalAbbr.isNotBlank())) {
-                            {
-                                val mmTarget = nextResolved.canonicalAbbr.takeIf { it.isNotBlank() && !nextResolved.isSacLac }
-                                    ?: draftRemedy.trim().takeIf { it.isNotBlank() && !nextResolved.isSacLac }
-                                    ?: prevResolved.canonicalAbbr
-                                if (mmTarget.isNotBlank()) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
-                                            .border(0.7.dp, borderColor, RoundedCornerShape(8.dp))
-                                            .clickable { viewingFollowUpMmRemedy = mmTarget },
-                                        color = pillBg,
-                                        shape = RoundedCornerShape(8.dp)
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Outlined.MenuBook,
-                                                contentDescription = "Read Materia Medica",
-                                                tint = accentTerracotta,
-                                                modifier = Modifier.size(13.5.dp)
-                                            )
-                                            Text(
-                                                text = "MM",
-                                                fontSize = 11.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = accentTerracotta
-                                            )
+                    // 2. Side-by-Side Row: REMEDY (Left) | POTENCY (Right)
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(IntrinsicSize.Min)
+                    ) {
+                        Box(modifier = Modifier.weight(1.38f)) {
+                            IosGroupedTextCell(
+                                label = "REMEDY",
+                                value = draftRemedy,
+                                onValueChange = { draftRemedy = it },
+                                placeholder = "e.g. SEP / SL",
+                                testTag = "input_followup_visit_remedy",
+                                isDark = isDark,
+                                imeAction = ImeAction.Next,
+                                trailingIcon = if (materiaMedicaRepository != null && (draftRemedy.isNotBlank() || prevResolved.canonicalAbbr.isNotBlank())) {
+                                    {
+                                        val mmTarget = nextResolved.canonicalAbbr.takeIf { it.isNotBlank() && !nextResolved.isSacLac }
+                                            ?: draftRemedy.trim().takeIf { it.isNotBlank() && !nextResolved.isSacLac }
+                                            ?: prevResolved.canonicalAbbr
+                                        if (mmTarget.isNotBlank()) {
+                                            Row(
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(7.dp))
+                                                    .background(pillBg)
+                                                    .clickable { viewingFollowUpMmRemedy = mmTarget }
+                                                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.MenuBook,
+                                                    contentDescription = "Read Materia Medica",
+                                                    tint = accentTerracotta,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    text = "MM",
+                                                    fontSize = 10.5.sp,
+                                                    fontWeight = FontWeight.Bold,
+                                                    color = accentTerracotta
+                                                )
+                                            }
                                         }
                                     }
-                                }
-                            }
-                        } else null
-                    )
+                                } else null
+                            )
+                        }
+                        Box(
+                            modifier = Modifier
+                                .width(0.6.dp)
+                                .fillMaxHeight()
+                                .background(iosHairlineColor(isDark))
+                        )
+                        Box(modifier = Modifier.weight(1f)) {
+                            IosGroupedTextCell(
+                                label = "POTENCY",
+                                value = draftPotency,
+                                onValueChange = { draftPotency = it },
+                                placeholder = "200C / LM 1",
+                                testTag = "input_followup_visit_potency",
+                                isDark = isDark,
+                                imeAction = ImeAction.Done
+                            )
+                        }
+                    }
                     IosHairlineDivider(isDark)
 
+                    // 3. Minimal Potency Quick Strip + Single Priority Banner + Save Button
                     Column(
                         modifier = Modifier.padding(horizontal = 13.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                        verticalArrangement = Arrangement.spacedBy(9.dp)
                     ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    text = "POTENCY",
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = subtextColor
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf("SL", "30C", "200C", "1M", "10M", "LM 1").forEach { pot ->
+                                val sel = draftPotency.equals(pot, ignoreCase = true)
+                                QuickOptionPill(
+                                    label = pot,
+                                    bgColor = if (sel) accentTerracotta else pillBg,
+                                    fgColor = if (sel) Color.White else textColor,
+                                    borderColor = Color.Transparent,
+                                    onClick = { draftPotency = pot }
                                 )
-                                androidx.compose.foundation.text.BasicTextField(
-                                    value = draftPotency,
-                                    onValueChange = { draftPotency = it },
-                                    singleLine = true,
-                                    textStyle = androidx.compose.ui.text.TextStyle(
-                                        fontSize = 13.5.sp,
-                                        fontWeight = FontWeight.SemiBold,
-                                        color = textColor,
-                                        textAlign = androidx.compose.ui.text.style.TextAlign.End
-                                    ),
-                                    modifier = Modifier.width(120.dp),
-                                    decorationBox = { inner ->
-                                        Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
-                                            if (draftPotency.isEmpty()) {
-                                                Text("200C / LM 1", fontSize = 12.5.sp, color = if (isDark) CreamIvorySubtle else DarkBrownSubtle)
-                                            }
-                                            inner()
-                                        }
-                                    }
-                                )
-                            }
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                listOf("SL", "30C", "200C", "1M", "10M", "LM 1").forEach { pot ->
-                                    val sel = draftPotency.equals(pot, ignoreCase = true)
-                                    QuickOptionPill(
-                                        label = pot,
-                                        bgColor = if (sel) accentTerracotta else pillBg,
-                                        fgColor = if (sel) Color.White else textColor,
-                                        borderColor = if (sel) accentTerracotta else borderColor,
-                                        onClick = { draftPotency = pot }
-                                    )
-                                }
                             }
                         }
 
@@ -1863,25 +2029,6 @@ fun FollowUpStep(
         }
     }
 
-    if (allRelationsSheetOpen && prevRelSet != null) {
-        AllFollowUpRelationsDialog(
-            remedyAbbr = prevResolved.canonicalAbbr.ifBlank { "Remedy" },
-            relSet = prevRelSet!!,
-            canReadMm = materiaMedicaRepository != null,
-            isDark = isDark,
-            onDismiss = { allRelationsSheetOpen = false },
-            onSelectRemedy = { abbr, role ->
-                draftRemedy = abbr
-                draftAction = "$role: $abbr"
-                allRelationsSheetOpen = false
-            },
-            onOpenMm = { abbr ->
-                allRelationsSheetOpen = false
-                viewingFollowUpMmRemedy = abbr
-            }
-        )
-    }
-
     if (viewingFollowUpMmRemedy != null && materiaMedicaRepository != null) {
         MateriaMedicaViewerDialog(
             remedyAbbreviation = viewingFollowUpMmRemedy!!,
@@ -1901,12 +2048,15 @@ fun FollowUpStep(
 
 @Composable
 private fun FollowUpRelationSplitChip(
-    abbr: String,
+    displayLabel: String,
+    rawAbbr: String,
     isSelected: Boolean,
     isComplementary: Boolean,
+    isDanger: Boolean,
     showBookButton: Boolean,
     accentTerracotta: Color,
     accentSage: Color,
+    redColor: Color,
     textColor: Color,
     subtextColor: Color,
     pillBg: Color,
@@ -1915,39 +2065,43 @@ private fun FollowUpRelationSplitChip(
     onReadMm: () -> Unit
 ) {
     val bg = when {
-        isSelected -> accentTerracotta.copy(alpha = 0.15f)
-        isComplementary -> accentSage.copy(alpha = 0.12f)
+        isSelected -> accentTerracotta.copy(alpha = 0.14f)
+        isDanger -> redColor.copy(alpha = 0.11f)
+        isComplementary -> accentSage.copy(alpha = 0.11f)
         else -> pillBg
     }
     val bd = when {
-        isSelected -> accentTerracotta.copy(alpha = 0.65f)
-        isComplementary -> accentSage.copy(alpha = 0.35f)
-        else -> borderColor
+        isSelected -> accentTerracotta.copy(alpha = 0.55f)
+        else -> Color.Transparent
     }
     val fg = when {
         isSelected -> accentTerracotta
+        isDanger -> redColor
         isComplementary -> accentSage
         else -> textColor
     }
 
     Surface(
         modifier = Modifier
-            .clip(RoundedCornerShape(10.dp))
-            .border(0.8.dp, bd, RoundedCornerShape(10.dp)),
+            .clip(RoundedCornerShape(9.dp))
+            .then(
+                if (bd != Color.Transparent) Modifier.border(0.7.dp, bd, RoundedCornerShape(9.dp))
+                else Modifier
+            ),
         color = bg,
-        shape = RoundedCornerShape(10.dp)
+        shape = RoundedCornerShape(9.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                text = abbr,
+                text = displayLabel,
                 fontSize = 11.5.sp,
-                fontWeight = FontWeight.Bold,
+                fontWeight = FontWeight.SemiBold,
                 color = fg,
                 modifier = Modifier
                     .clickable(onClick = onSelect)
                     .padding(
                         start = 10.dp,
-                        end = if (showBookButton) 8.dp else 10.dp,
+                        end = if (showBookButton) 7.dp else 10.dp,
                         top = 6.dp,
                         bottom = 6.dp
                     )
@@ -1955,9 +2109,9 @@ private fun FollowUpRelationSplitChip(
             if (showBookButton) {
                 Box(
                     modifier = Modifier
-                        .width(0.6.dp)
-                        .height(16.dp)
-                        .background(borderColor)
+                        .width(0.5.dp)
+                        .height(14.dp)
+                        .background(borderColor.copy(alpha = 0.55f))
                 )
                 Box(
                     modifier = Modifier
@@ -1967,209 +2121,10 @@ private fun FollowUpRelationSplitChip(
                 ) {
                     Icon(
                         imageVector = Icons.Outlined.MenuBook,
-                        contentDescription = "Read $abbr Materia Medica",
+                        contentDescription = "Read $rawAbbr Materia Medica",
                         tint = if (isSelected) accentTerracotta else subtextColor,
-                        modifier = Modifier.size(13.5.dp)
+                        modifier = Modifier.size(12.5.dp)
                     )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun AllFollowUpRelationsDialog(
-    remedyAbbr: String,
-    relSet: RemedyRelationshipSet,
-    canReadMm: Boolean,
-    isDark: Boolean,
-    onDismiss: () -> Unit,
-    onSelectRemedy: (abbr: String, role: String) -> Unit,
-    onOpenMm: (abbr: String) -> Unit
-) {
-    val textColor = if (isDark) CreamIvoryText else DarkBrownText
-    val subtextColor = if (isDark) CreamIvoryMuted else DarkBrownMuted
-    val cardBg = if (isDark) DarkGlassSurface else LightGlassSurface
-    val pillBg = if (isDark) DarkGlassSurfaceVariant else LightGlassSurfaceVariant
-    val borderColor = if (isDark) DarkGlassBorder else LightGlassBorder
-    val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
-    val accentSage = if (isDark) SageGreenLight else SageGreenPrimary
-    val redColor = if (isDark) Color(0xFFF07171) else Color(0xFFC62828)
-
-    val sections = remember(relSet) {
-        listOf(
-            "Complementary" to relSet.complementary,
-            "Follows Well" to relSet.followsWell,
-            "Antidotes" to relSet.antidotes,
-            "Compare / Differential" to relSet.compare
-        ).filter { it.second.isNotEmpty() }
-    }
-
-    Dialog(
-        onDismissRequest = onDismiss,
-        properties = DialogProperties(usePlatformDefaultWidth = false)
-    ) {
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .fillMaxHeight(0.84f)
-                .clip(RoundedCornerShape(20.dp))
-                .border(0.9.dp, borderColor, RoundedCornerShape(20.dp)),
-            color = cardBg,
-            shape = RoundedCornerShape(20.dp)
-        ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 14.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "All Relations · $remedyAbbr",
-                            fontFamily = InterFontFamily,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp,
-                            color = textColor
-                        )
-                        Text(
-                            text = "Select directly for 2nd Rx or inspect Materia Medica",
-                            fontSize = 11.5.sp,
-                            color = subtextColor
-                        )
-                    }
-                    Text(
-                        text = "Done",
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        color = accentTerracotta,
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
-                            .clickable(onClick = onDismiss)
-                            .padding(horizontal = 8.dp, vertical = 4.dp)
-                    )
-                }
-                IosHairlineDivider(isDark)
-
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    if (relSet.inimical.isNotEmpty()) {
-                        item {
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .border(0.8.dp, redColor.copy(alpha = 0.45f), RoundedCornerShape(10.dp)),
-                                color = redColor.copy(alpha = 0.09f),
-                                shape = RoundedCornerShape(10.dp)
-                            ) {
-                                Text(
-                                    text = "Inimical (Avoid direct sequence): ${relSet.inimical.joinToString(", ")}",
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.SemiBold,
-                                    color = redColor,
-                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 8.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    sections.forEach { (groupTitle, itemsList) ->
-                        item {
-                            Text(
-                                text = "${groupTitle.uppercase()} (${itemsList.size})",
-                                fontSize = 10.5.sp,
-                                fontWeight = FontWeight.Bold,
-                                letterSpacing = 0.4.sp,
-                                color = accentTerracotta,
-                                modifier = Modifier.padding(top = 6.dp, bottom = 2.dp)
-                            )
-                        }
-                        items(itemsList) { abbr ->
-                            Surface(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(11.dp))
-                                    .border(0.7.dp, borderColor, RoundedCornerShape(11.dp)),
-                                color = pillBg,
-                                shape = RoundedCornerShape(11.dp)
-                            ) {
-                                Row(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(
-                                            text = abbr,
-                                            fontSize = 13.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = textColor
-                                        )
-                                        Text(
-                                            text = groupTitle,
-                                            fontSize = 11.sp,
-                                            color = subtextColor
-                                        )
-                                    }
-                                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                        if (canReadMm) {
-                                            Surface(
-                                                modifier = Modifier
-                                                    .clip(RoundedCornerShape(8.dp))
-                                                    .border(0.7.dp, borderColor, RoundedCornerShape(8.dp))
-                                                    .clickable { onOpenMm(abbr) },
-                                                color = cardBg,
-                                                shape = RoundedCornerShape(8.dp)
-                                            ) {
-                                                Row(
-                                                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                                                    verticalAlignment = Alignment.CenterVertically,
-                                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Outlined.MenuBook,
-                                                        contentDescription = null,
-                                                        tint = textColor,
-                                                        modifier = Modifier.size(12.5.dp)
-                                                    )
-                                                    Text(
-                                                        text = "MM",
-                                                        fontSize = 11.5.sp,
-                                                        fontWeight = FontWeight.SemiBold,
-                                                        color = textColor
-                                                    )
-                                                }
-                                            }
-                                        }
-                                        Surface(
-                                            modifier = Modifier
-                                                .clip(RoundedCornerShape(8.dp))
-                                                .clickable { onSelectRemedy(abbr, groupTitle) },
-                                            color = accentSage.copy(alpha = 0.16f),
-                                            shape = RoundedCornerShape(8.dp)
-                                        ) {
-                                            Text(
-                                                text = "Select",
-                                                fontSize = 11.5.sp,
-                                                fontWeight = FontWeight.Bold,
-                                                color = accentSage,
-                                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
         }
