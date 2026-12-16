@@ -24,6 +24,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
@@ -44,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,6 +68,7 @@ import com.example.data.VisualMateriaMedicaCatalog
 import com.example.data.VisualRemedyEntry
 import com.example.data.VisualSymptomSearchHit
 import com.example.ui.screens.caseflow.IosGroupedBox
+import com.example.ui.screens.caseflow.IosGroupedListItem
 import com.example.ui.screens.caseflow.IosHairlineDivider
 import com.example.ui.screens.caseflow.IosSearchBar
 import com.example.ui.screens.caseflow.IosSegmentedControl
@@ -95,6 +98,9 @@ fun MateriaMedicaBrowserScreen(
     importProgress: ImportProgress = ImportProgress(),
     onImportRequested: ((Uri) -> Unit)? = null,
     selectedBook: String = MateriaMedicaRepository.BOOK_ALL,
+    preloadedSummaries: List<MateriaMedicaRemedySummary>? = null,
+    preloadedDistinctRemedies: Int? = null,
+    preloadedTotalSections: Int? = null,
     onSelectedBookChanged: (String) -> Unit = {},
     onOpenVisualRemedy: (VisualRemedyEntry) -> Unit = {},
     isDark: Boolean,
@@ -111,9 +117,9 @@ fun MateriaMedicaBrowserScreen(
 
     val isRootChartBook = selectedBook == MateriaMedicaRepository.BOOK_ROOTCHART
 
-    var searchMode by remember { mutableIntStateOf(0) } // 0 = By Remedy, 1 = By Symptom
-    var searchQuery by remember { mutableStateOf("") }
-    var selectedLetter by remember { mutableStateOf<Char?>(null) }
+    var searchMode by rememberSaveable { mutableIntStateOf(0) } // 0 = By Remedy, 1 = By Symptom
+    var searchQuery by rememberSaveable { mutableStateOf("") }
+    var selectedLetter by rememberSaveable { mutableStateOf<Char?>(null) }
     var symptomResults by remember { mutableStateOf<List<MateriaMedicaEntity>>(emptyList()) }
     var isSearchingSymptoms by remember { mutableStateOf(false) }
     var viewingRemedyAbbrev by remember { mutableStateOf<String?>(null) }
@@ -121,9 +127,9 @@ fun MateriaMedicaBrowserScreen(
     var viewingRemedyBook by remember { mutableStateOf<String?>(null) }
 
     val dbBookKey = if (isRootChartBook) MateriaMedicaRepository.BOOK_ALL else selectedBook
-    val allSummaries by materiaMedicaRepository.getAllRemediesSummary(dbBookKey).collectAsState(initial = emptyList())
-    val totalSections by materiaMedicaRepository.getTotalSectionCount().collectAsState(initial = 0)
-    val distinctRemedies by materiaMedicaRepository.getDistinctRemedyCount().collectAsState(initial = 0)
+    val allSummaries = preloadedSummaries ?: materiaMedicaRepository.getAllRemediesSummary(dbBookKey).collectAsState(initial = emptyList()).value
+    val totalSections = preloadedTotalSections ?: materiaMedicaRepository.getTotalSectionCount().collectAsState(initial = 0).value
+    val distinctRemedies = preloadedDistinctRemedies ?: materiaMedicaRepository.getDistinctRemedyCount().collectAsState(initial = 0).value
 
     LaunchedEffect(searchMode, searchQuery, selectedBook) {
         if (!isRootChartBook && searchMode == 1 && searchQuery.trim().length >= 3) {
@@ -343,6 +349,17 @@ fun MateriaMedicaBrowserScreen(
 
         // Alphabet Quick Jump Row (only in Remedy mode)
         if (searchMode == 0) {
+            val activeLetters = remember(allSummaries, isRootChartBook) {
+                if (isRootChartBook) {
+                    VisualMateriaMedicaCatalog.ALL_REMEDIES
+                        .mapNotNull { it.name.firstOrNull()?.uppercaseChar() }
+                        .toSet()
+                } else {
+                    allSummaries
+                        .mapNotNull { it.remedyFullName.firstOrNull()?.uppercaseChar() }
+                        .toSet()
+                }
+            }
             LazyRow(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
                 contentPadding = PaddingValues(horizontal = 2.dp)
@@ -356,17 +373,10 @@ fun MateriaMedicaBrowserScreen(
                     )
                 }
                 items(alphabet) { char ->
-                    val hasRemedies = if (isRootChartBook) {
-                        VisualMateriaMedicaCatalog.ALL_REMEDIES.any {
-                            it.name.startsWith(char.toString(), ignoreCase = true)
-                        }
-                    } else {
-                        allSummaries.any { it.remedyFullName.startsWith(char.toString(), ignoreCase = true) }
-                    }
                     LetterChip(
                         label = char.toString(),
                         isSelected = selectedLetter == char,
-                        hasRemedies = hasRemedies,
+                        hasRemedies = char in activeLetters,
                         onClick = {
                             selectedLetter = if (selectedLetter == char) null else char
                         },
@@ -471,20 +481,22 @@ fun MateriaMedicaBrowserScreen(
                         .weight(1f),
                     contentPadding = PaddingValues(bottom = 24.dp)
                 ) {
-                    item {
-                        IosGroupedBox(isDark = isDark) {
-                            rootChartFiltered.forEachIndexed { idx, entry ->
-                                RootChartSummaryRow(
-                                    entry = entry,
-                                    onClick = { onOpenVisualRemedy(entry) },
-                                    isDark = isDark,
-                                    textColor = textColor,
-                                    subtextColor = subtextColor
-                                )
-                                if (idx < rootChartFiltered.lastIndex) {
-                                    IosHairlineDivider(isDark = isDark)
-                                }
-                            }
+                    itemsIndexed(
+                        items = rootChartFiltered,
+                        key = { _, entry -> entry.key }
+                    ) { idx, entry ->
+                        IosGroupedListItem(
+                            index = idx,
+                            totalCount = rootChartFiltered.size,
+                            isDark = isDark
+                        ) {
+                            RootChartSummaryRow(
+                                entry = entry,
+                                onClick = { onOpenVisualRemedy(entry) },
+                                isDark = isDark,
+                                textColor = textColor,
+                                subtextColor = subtextColor
+                            )
                         }
                     }
                 }
@@ -640,31 +652,33 @@ fun MateriaMedicaBrowserScreen(
                 )
             }
         } else {
-            // Remedy List (Clean iOS Grouped Card)
+            // Remedy List (Virtualized LazyColumn preserving iOS Grouped Card border)
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f),
                 contentPadding = PaddingValues(bottom = 24.dp)
             ) {
-                item {
-                    IosGroupedBox(isDark = isDark) {
-                        filteredSummaries.forEachIndexed { idx, rem ->
-                            RemedySummaryRow(
-                                summary = rem,
-                                onClick = {
-                                    viewingRemedyAbbrev = rem.remedyAbbreviation
-                                    viewingRemedyName = rem.remedyFullName
-                                    viewingRemedyBook = if (selectedBook == MateriaMedicaRepository.BOOK_ALL) null else selectedBook
-                                },
-                                isDark = isDark,
-                                textColor = textColor,
-                                subtextColor = subtextColor
-                            )
-                            if (idx < filteredSummaries.lastIndex) {
-                                IosHairlineDivider(isDark = isDark)
-                            }
-                        }
+                itemsIndexed(
+                    items = filteredSummaries,
+                    key = { idx, rem -> "${rem.remedyAbbreviation.lowercase()}|${rem.remedyFullName}|$idx" }
+                ) { idx, rem ->
+                    IosGroupedListItem(
+                        index = idx,
+                        totalCount = filteredSummaries.size,
+                        isDark = isDark
+                    ) {
+                        RemedySummaryRow(
+                            summary = rem,
+                            onClick = {
+                                viewingRemedyAbbrev = rem.remedyAbbreviation
+                                viewingRemedyName = rem.remedyFullName
+                                viewingRemedyBook = if (selectedBook == MateriaMedicaRepository.BOOK_ALL) null else selectedBook
+                            },
+                            isDark = isDark,
+                            textColor = textColor,
+                            subtextColor = subtextColor
+                        )
                     }
                 }
             }

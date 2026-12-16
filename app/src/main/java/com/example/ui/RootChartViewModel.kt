@@ -13,6 +13,7 @@ import com.example.data.ClinicianWorkspaceEntity
 import com.example.data.ImportProgress
 import com.example.data.KentHierarchyHelper
 import com.example.data.KentObservationsCatalog
+import com.example.data.MateriaMedicaRemedySummary
 import com.example.data.MateriaMedicaRepository
 import com.example.data.RepertoryJsonImporter
 import com.example.data.RepertoryRepository
@@ -82,10 +83,10 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     val mmRemedyCount: StateFlow<Int> = materiaMedicaRepository.totalRemediesCount
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(60_000), 0)
 
     val mmSectionCount: StateFlow<Int> = materiaMedicaRepository.totalSectionsCount
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(60_000), 0)
 
     val knownClinicians: StateFlow<List<String>> = kotlinx.coroutines.flow.combine(
         db.workspaceDao().getAllClinicianNames(),
@@ -164,6 +165,15 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
 
     private val _selectedMmBook = MutableStateFlow(MateriaMedicaRepository.BOOK_ALL)
     val selectedMmBook: StateFlow<String> = _selectedMmBook.asStateFlow()
+
+    val mmSummariesForSelectedBook: StateFlow<List<MateriaMedicaRemedySummary>> =
+        _selectedMmBook.flatMapLatest { book ->
+            if (book == MateriaMedicaRepository.BOOK_ROOTCHART) {
+                kotlinx.coroutines.flow.flowOf(emptyList())
+            } else {
+                materiaMedicaRepository.getAllRemediesSummary(book)
+            }
+        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(60_000), emptyList())
 
     fun setSelectedMmBook(book: String) {
         _selectedMmBook.value = book

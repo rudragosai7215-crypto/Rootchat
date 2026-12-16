@@ -545,34 +545,57 @@ fun VisualMateriaMedicaScreen(
                                     factory = { ctx ->
                                         TextureView(ctx).apply {
                                             surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                                                private var destroyed = false
+                                                private var activeSurface: Surface? = null
+                                                private var localPlayer: MediaPlayer? = null
+
                                                 override fun onSurfaceTextureAvailable(
                                                     surfaceTexture: SurfaceTexture,
                                                     width: Int,
                                                     height: Int
                                                 ) {
+                                                    destroyed = false
                                                     val surface = Surface(surfaceTexture)
+                                                    activeSurface = surface
                                                     try {
                                                         mediaPlayer?.release()
                                                     } catch (_: Exception) {}
                                                     val mp = MediaPlayer()
+                                                    localPlayer = mp
                                                     mediaPlayer = mp
                                                     try {
+                                                        mp.setOnErrorListener { _, _, _ ->
+                                                            isPlaying = false
+                                                            true
+                                                        }
                                                         val uri = Uri.parse("android.resource://${ctx.packageName}/${R.raw.sabina_motion}")
                                                         mp.setDataSource(ctx, uri)
                                                         mp.setSurface(surface)
                                                         mp.isLooping = true
                                                         mp.setOnPreparedListener { prepared ->
-                                                            val vol = if (isMuted) 0f else 1f
-                                                            prepared.setVolume(vol, vol)
+                                                            if (destroyed || localPlayer !== prepared || !isVideoMode) {
+                                                                try {
+                                                                    prepared.release()
+                                                                } catch (_: Exception) {}
+                                                                return@setOnPreparedListener
+                                                            }
                                                             try {
-                                                                prepared.playbackParams = prepared.playbackParams.setSpeed(playbackSpeed)
-                                                            } catch (_: Exception) {}
-                                                            totalDurMs = prepared.duration.toLong().takeIf { it > 0L } ?: entry.durationMs
-                                                            prepared.start()
-                                                            isPlaying = true
+                                                                val vol = if (isMuted) 0f else 1f
+                                                                prepared.setVolume(vol, vol)
+                                                                try {
+                                                                    prepared.playbackParams = prepared.playbackParams.setSpeed(playbackSpeed)
+                                                                } catch (_: Exception) {}
+                                                                totalDurMs = prepared.duration.toLong().takeIf { it > 0L } ?: entry.durationMs
+                                                                prepared.start()
+                                                                isPlaying = true
+                                                            } catch (_: Exception) {
+                                                                isPlaying = false
+                                                            }
                                                         }
                                                         mp.prepareAsync()
-                                                    } catch (_: Exception) {}
+                                                    } catch (_: Exception) {
+                                                        isPlaying = false
+                                                    }
                                                 }
 
                                                 override fun onSurfaceTextureSizeChanged(
@@ -582,14 +605,24 @@ fun VisualMateriaMedicaScreen(
                                                 ) {}
 
                                                 override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                                                    destroyed = true
                                                     isPlaying = false
-                                                    try {
-                                                        mediaPlayer?.stop()
-                                                    } catch (_: Exception) {}
-                                                    try {
-                                                        mediaPlayer?.release()
-                                                    } catch (_: Exception) {}
+                                                    val mp = localPlayer ?: mediaPlayer
+                                                    localPlayer = null
                                                     mediaPlayer = null
+                                                    try {
+                                                        mp?.setSurface(null)
+                                                    } catch (_: Exception) {}
+                                                    try {
+                                                        mp?.stop()
+                                                    } catch (_: Exception) {}
+                                                    try {
+                                                        mp?.release()
+                                                    } catch (_: Exception) {}
+                                                    try {
+                                                        activeSurface?.release()
+                                                    } catch (_: Exception) {}
+                                                    activeSurface = null
                                                     return true
                                                 }
 

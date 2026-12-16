@@ -59,6 +59,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -96,7 +97,10 @@ import com.example.ui.theme.SageGreenLight
 import com.example.ui.theme.SageGreenPrimary
 import com.example.ui.theme.TerracottaLight
 import com.example.ui.theme.TerracottaPrimary
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -151,24 +155,30 @@ fun MateriaMedicaViewerDialog(
         MateriaMedicaHighlightUtils.extractCaseTerms(selectedRubrics, caseEntity)
     }
 
-    // Load available books + sections + clinical relationships from repository
+    // Track which book was already loaded to avoid redundant duplicate SQL queries
+    var lastLoadedBook by remember(activeAbbrev) { mutableStateOf<String?>(null) }
+
+    // Load available books + sections + clinical relationships from repository on IO dispatcher
     LaunchedEffect(activeAbbrev) {
         isLoading = true
         selectedSectionFilter = null
-        val details = materiaMedicaRepository.getRemedyDetails(activeAbbrev)
+        val details = withContext(Dispatchers.IO) { materiaMedicaRepository.getRemedyDetails(activeAbbrev) }
         remedyDetails = details
 
-        val books = materiaMedicaRepository.getAvailableBooksForRemedy(activeAbbrev)
+        val books = withContext(Dispatchers.IO) { materiaMedicaRepository.getAvailableBooksForRemedy(activeAbbrev) }
         availableBooks = books
         val preferred = initialBookSource?.let { initBook ->
             books.firstOrNull { it.equals(initBook, ignoreCase = true) }
         }
         val defaultBook = preferred ?: books.firstOrNull() ?: MateriaMedicaRepository.BOOK_BOERICKE
+        lastLoadedBook = defaultBook
         activeBook = defaultBook
-        val loaded = if (books.isNotEmpty()) {
-            materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev, defaultBook)
-        } else {
-            materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev)
+        val loaded = withContext(Dispatchers.IO) {
+            if (books.isNotEmpty()) {
+                materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev, defaultBook)
+            } else {
+                materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev)
+            }
         }
         sections = loaded
         relationships = RemedyRelationshipRepository.getRelationshipsForRemedy(activeAbbrev, materiaMedicaRepository)
@@ -176,10 +186,13 @@ fun MateriaMedicaViewerDialog(
     }
 
     LaunchedEffect(activeAbbrev, activeBook) {
-        if (availableBooks.isNotEmpty()) {
+        if (availableBooks.isNotEmpty() && lastLoadedBook != activeBook) {
+            lastLoadedBook = activeBook
             isLoading = true
             selectedSectionFilter = null
-            sections = materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev, activeBook)
+            sections = withContext(Dispatchers.IO) {
+                materiaMedicaRepository.getSectionsForRemedySync(activeAbbrev, activeBook)
+            }
             isLoading = false
         }
     }
@@ -192,16 +205,33 @@ fun MateriaMedicaViewerDialog(
     }
     var showVisualRootChart by remember(activeAbbrev) { mutableStateOf(false) }
 
-    // Calculate highlighted results across all sections with prioritized exact and word matches
-    val sectionHighlightResults = remember(sections, caseTerms, searchQuery, isDark) {
-        sections.associate { sec ->
-            sec.id to MateriaMedicaHighlightUtils.highlightMatches(
-                text = sec.symptomText,
-                terms = caseTerms,
-                isDark = isDark,
-                userQuery = searchQuery
-            )
+    // Offload text highlighting off UI Main Thread (with debounce while typing) to prevent lag on 20k+ char sections
+    var sectionHighlightResults by remember(sections, isDark) {
+        mutableStateOf<Map<Long, HighlightResult>>(emptyMap())
+    }
+    LaunchedEffect(sections, caseTerms, searchQuery, isDark) {
+        val hasTerms = searchQuery.isNotBlank() ||
+            caseTerms.exactPhrases.isNotEmpty() ||
+            caseTerms.meaningPhrases.isNotEmpty() ||
+            caseTerms.relatedWords.isNotEmpty()
+        if (sections.isEmpty() || !hasTerms) {
+            sectionHighlightResults = emptyMap()
+            return@LaunchedEffect
         }
+        if (searchQuery.isNotBlank()) {
+            delay(130)
+        }
+        val computed = withContext(Dispatchers.Default) {
+            sections.associate { sec ->
+                sec.id to MateriaMedicaHighlightUtils.highlightMatches(
+                    text = sec.symptomText,
+                    terms = caseTerms,
+                    isDark = isDark,
+                    userQuery = searchQuery
+                )
+            }
+        }
+        sectionHighlightResults = computed
     }
     val totalExactMatchesCount = remember(sectionHighlightResults) {
         sectionHighlightResults.values.sumOf { it.exactMatchCount }
@@ -713,14 +743,38 @@ fun MateriaMedicaViewerDialog(
                             }
 
                             items(filteredSections, key = { it.id }) { sec ->
-                                val highlightRes = sectionHighlightResults[sec.id] ?: MateriaMedicaHighlightUtils.highlightMatches(
-                                    text = sec.symptomText,
-                                    terms = caseTerms,
-                                    isDark = isDark,
-                                    userQuery = searchQuery
-                                )
-                                val annotatedText = highlightRes.annotatedText
-                                val matchCount = highlightRes.totalCount
+                                val highlightRes = sectionHighlightResults[sec.id]
+                                val annotatedText = highlightRes?.annotatedText ?: remember(sec.id, sec.symptomText) {
+                                    AnnotatedString(sec.symptomText)
+                                }
+                                val matchCount = highlightRes?.totalCount ?: 0
+                                val textChunks = remember(annotatedText) {
+                                    if (annotatedText.length <= 4000) {
+                                        listOf(annotatedText)
+                                    } else {
+                                        val chunks = mutableListOf<AnnotatedString>()
+                                        var pos = 0
+                                        while (pos < annotatedText.length) {
+                                            val maxEnd = (pos + 3600).coerceAtMost(annotatedText.length)
+                                            val splitAt = if (maxEnd < annotatedText.length) {
+                                                val nl = annotatedText.text.lastIndexOf('\n', maxEnd)
+                                                val dot = annotatedText.text.lastIndexOf(". ", maxEnd)
+                                                val sp = annotatedText.text.lastIndexOf(' ', maxEnd)
+                                                when {
+                                                    nl > pos + 1500 -> nl + 1
+                                                    dot > pos + 1500 -> dot + 2
+                                                    sp > pos + 1500 -> sp + 1
+                                                    else -> maxEnd
+                                                }
+                                            } else {
+                                                maxEnd
+                                            }
+                                            chunks.add(annotatedText.subSequence(pos, splitAt))
+                                            pos = splitAt
+                                        }
+                                        chunks
+                                    }
+                                }
 
                                 IosGroupedBox(isDark = isDark) {
                                     Row(
@@ -755,13 +809,19 @@ fun MateriaMedicaViewerDialog(
                                         }
                                     }
                                     IosHairlineDivider(isDark)
-                                    Text(
-                                        text = annotatedText,
-                                        fontSize = 14.sp,
-                                        lineHeight = 20.5.sp,
-                                        color = textColor,
-                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp)
-                                    )
+                                    Column(
+                                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+                                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                                    ) {
+                                        textChunks.forEach { chunk ->
+                                            Text(
+                                                text = chunk,
+                                                fontSize = 14.sp,
+                                                lineHeight = 20.5.sp,
+                                                color = textColor
+                                            )
+                                        }
+                                    }
                                 }
                             }
                         }

@@ -4,6 +4,8 @@ import androidx.room.Dao
 import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
+import androidx.room.RawQuery
+import androidx.sqlite.db.SupportSQLiteQuery
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -132,8 +134,14 @@ interface MateriaMedicaDao {
     """)
     suspend fun searchSymptomTextThreeInBook(bookSource: String, term1: String, term2: String, term3: String, limit: Int = 120): List<MateriaMedicaEntity>
 
+    @RawQuery
+    suspend fun searchSymptomFtsRaw(query: SupportSQLiteQuery): List<MateriaMedicaEntity>
+
     @Query("SELECT COUNT(*) FROM materia_medica")
     fun getTotalSectionCount(): Flow<Int>
+
+    @RawQuery
+    suspend fun searchSymptomFtsRaw(query: SupportSQLiteQuery): List<MateriaMedicaEntity>
 
     @Query("SELECT COUNT(*) FROM materia_medica")
     suspend fun getTotalSectionCountSync(): Int

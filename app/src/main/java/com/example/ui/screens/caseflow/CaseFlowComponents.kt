@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -97,7 +98,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -364,6 +371,86 @@ fun IosHairlineDivider(isDark: Boolean, modifier: Modifier = Modifier) {
             .height(0.6.dp)
             .background(iosHairlineColor(isDark))
     )
+}
+
+/**
+ * Virtualization-safe iOS grouped card row for LazyColumn itemsIndexed.
+ * Preserves the exact same rounded top/bottom border and internal hairlines
+ * as IosGroupedBox without forcing all rows to compose in a single item.
+ */
+@Composable
+fun IosGroupedListItem(
+    index: Int,
+    totalCount: Int,
+    isDark: Boolean,
+    modifier: Modifier = Modifier,
+    surfaceColorOverride: Color? = null,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    val isFirst = index == 0
+    val isLast = index == totalCount - 1
+    val radius = 14.dp
+    val shape = RoundedCornerShape(
+        topStart = if (isFirst) radius else 0.dp,
+        topEnd = if (isFirst) radius else 0.dp,
+        bottomStart = if (isLast) radius else 0.dp,
+        bottomEnd = if (isLast) radius else 0.dp
+    )
+    val borderColor = iosGroupedBorderColor(isDark)
+    val surfaceColor = surfaceColorOverride ?: iosGroupedSurfaceColor(isDark)
+
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(shape)
+            .background(surfaceColor)
+            .drawBehind {
+                val strokePx = 0.8.dp.toPx()
+                val rPx = radius.toPx()
+                val w = size.width
+                val h = size.height
+                when {
+                    isFirst && isLast -> {
+                        drawRoundRect(
+                            color = borderColor,
+                            cornerRadius = CornerRadius(rPx, rPx),
+                            style = Stroke(width = strokePx)
+                        )
+                    }
+                    isFirst -> {
+                        val path = Path().apply {
+                            moveTo(0f, h)
+                            lineTo(0f, rPx)
+                            arcTo(Rect(0f, 0f, rPx * 2f, rPx * 2f), 180f, 90f, false)
+                            lineTo(w - rPx, 0f)
+                            arcTo(Rect(w - rPx * 2f, 0f, w, rPx * 2f), 270f, 90f, false)
+                            lineTo(w, h)
+                        }
+                        drawPath(path, borderColor, style = Stroke(width = strokePx))
+                    }
+                    isLast -> {
+                        val path = Path().apply {
+                            moveTo(0f, 0f)
+                            lineTo(0f, h - rPx)
+                            arcTo(Rect(0f, h - rPx * 2f, rPx * 2f, h), 180f, -90f, false)
+                            lineTo(w - rPx, h)
+                            arcTo(Rect(w - rPx * 2f, h - rPx * 2f, w, h), 90f, -90f, false)
+                            lineTo(w, 0f)
+                        }
+                        drawPath(path, borderColor, style = Stroke(width = strokePx))
+                    }
+                    else -> {
+                        drawLine(borderColor, Offset(0f, 0f), Offset(0f, h), strokeWidth = strokePx)
+                        drawLine(borderColor, Offset(w, 0f), Offset(w, h), strokeWidth = strokePx)
+                    }
+                }
+            }
+    ) {
+        content()
+        if (!isLast) {
+            IosHairlineDivider(isDark = isDark)
+        }
+    }
 }
 
 @Composable
@@ -1972,101 +2059,96 @@ fun RepertoryBrowseDialog(
                             modifier = Modifier.fillMaxSize(),
                             contentPadding = PaddingValues(bottom = 12.dp)
                         ) {
-                            item {
-                                Surface(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    shape = RoundedCornerShape(13.dp),
-                                    color = iosBar,
-                                    border = BorderStroke(0.6.dp, iosGroupedBorderColor(isDark))
+                            itemsIndexed(
+                                items = chapterRubrics,
+                                key = { _, rub -> rub.id }
+                            ) { idx, rub ->
+                                val isSelected = selectedRubrics.any { it.id == rub.id }
+                                val remMap = remember(rub.remediesJson) { RepertoryRepository.parseRubricRemedies(rub.remediesJson) }
+
+                                IosGroupedListItem(
+                                    index = idx,
+                                    totalCount = chapterRubrics.size,
+                                    isDark = isDark,
+                                    surfaceColorOverride = iosBar
                                 ) {
-                                    Column(modifier = Modifier.fillMaxWidth()) {
-                                        chapterRubrics.forEachIndexed { idx, rub ->
-                                            val isSelected = selectedRubrics.any { it.id == rub.id }
-                                            val remMap = remember(rub.remediesJson) { RepertoryRepository.parseRubricRemedies(rub.remediesJson) }
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(if (isSelected) iosAccent.copy(alpha = 0.06f) else Color.Transparent)
+                                            .clickable { previewRubric = rub }
+                                            .padding(horizontal = 14.dp, vertical = 11.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .weight(1f)
+                                                .padding(end = 10.dp),
+                                            verticalArrangement = Arrangement.spacedBy(3.dp)
+                                        ) {
+                                            HighlightedRubricText(
+                                                text = rub.rubricText,
+                                                query = chapterSearchQuery,
+                                                baseColor = iosText,
+                                                highlightColor = iosAccent,
+                                                fontSize = 14.sp,
+                                                fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
+                                                fontFamily = InterFontFamily
+                                            )
+                                            Text(
+                                                text = "${rub.source ?: "Kent"} · ${remMap.size} remedies",
+                                                fontFamily = InterFontFamily,
+                                                fontSize = 11.5.sp,
+                                                color = iosMuted
+                                            )
+                                        }
 
-                                            Row(
-                                                modifier = Modifier
-                                                    .fillMaxWidth()
-                                                    .background(if (isSelected) iosAccent.copy(alpha = 0.06f) else Color.Transparent)
-                                                    .clickable { previewRubric = rub }
-                                                    .padding(horizontal = 14.dp, vertical = 11.dp),
-                                                horizontalArrangement = Arrangement.SpaceBetween,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                Column(
-                                                    modifier = Modifier
-                                                        .weight(1f)
-                                                        .padding(end = 10.dp),
-                                                    verticalArrangement = Arrangement.spacedBy(3.dp)
-                                                ) {
-                                                    HighlightedRubricText(
-                                                        text = rub.rubricText,
-                                                        query = chapterSearchQuery,
-                                                        baseColor = iosText,
-                                                        highlightColor = iosAccent,
-                                                        fontSize = 14.sp,
-                                                        fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
-                                                        fontFamily = InterFontFamily
-                                                    )
-                                                    Text(
-                                                        text = "${rub.source ?: "Kent"} · ${remMap.size} remedies",
-                                                        fontFamily = InterFontFamily,
-                                                        fontSize = 11.5.sp,
-                                                        color = iosMuted
-                                                    )
-                                                }
-
-                                                Box(
-                                                    modifier = Modifier
-                                                        .clip(RoundedCornerShape(999.dp))
-                                                        .background(if (isSelected) iosAccent else iosChipBg)
-                                                        .border(
-                                                            0.7.dp,
-                                                            if (isSelected) iosAccent else iosGroupedBorderColor(isDark),
-                                                            RoundedCornerShape(999.dp)
-                                                        )
-                                                        .clickable {
-                                                            if (isSelected) {
-                                                                onRemoveRubric(rub.id)
-                                                            } else {
-                                                                onAddRubric(
-                                                                    SelectedRubric(
-                                                                        id = rub.id,
-                                                                        chapter = rub.chapter,
-                                                                        rubricText = rub.rubricText,
-                                                                        remedies = remMap
-                                                                    )
-                                                                )
-                                                            }
-                                                        }
-                                                        .padding(horizontal = 11.dp, vertical = 6.dp),
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Row(
-                                                        verticalAlignment = Alignment.CenterVertically,
-                                                        horizontalArrangement = Arrangement.spacedBy(3.dp)
-                                                    ) {
-                                                        Icon(
-                                                            imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Add,
-                                                            contentDescription = null,
-                                                            tint = if (isSelected) Color.White else iosText,
-                                                            modifier = Modifier.size(13.dp)
-                                                        )
-                                                        Text(
-                                                            text = if (isSelected) "Added" else "Add",
-                                                            fontFamily = InterFontFamily,
-                                                            fontWeight = FontWeight.SemiBold,
-                                                            fontSize = 11.5.sp,
-                                                            maxLines = 1,
-                                                            softWrap = false,
-                                                            color = if (isSelected) Color.White else iosText
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(999.dp))
+                                                .background(if (isSelected) iosAccent else iosChipBg)
+                                                .border(
+                                                    0.7.dp,
+                                                    if (isSelected) iosAccent else iosGroupedBorderColor(isDark),
+                                                    RoundedCornerShape(999.dp)
+                                                )
+                                                .clickable {
+                                                    if (isSelected) {
+                                                        onRemoveRubric(rub.id)
+                                                    } else {
+                                                        onAddRubric(
+                                                            SelectedRubric(
+                                                                id = rub.id,
+                                                                chapter = rub.chapter,
+                                                                rubricText = rub.rubricText,
+                                                                remedies = remMap
+                                                            )
                                                         )
                                                     }
                                                 }
-                                            }
-
-                                            if (idx < chapterRubrics.lastIndex) {
-                                                IosHairlineDivider(isDark = isDark)
+                                                .padding(horizontal = 11.dp, vertical = 6.dp),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(3.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = if (isSelected) Icons.Default.Check else Icons.Default.Add,
+                                                    contentDescription = null,
+                                                    tint = if (isSelected) Color.White else iosText,
+                                                    modifier = Modifier.size(13.dp)
+                                                )
+                                                Text(
+                                                    text = if (isSelected) "Added" else "Add",
+                                                    fontFamily = InterFontFamily,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    fontSize = 11.5.sp,
+                                                    maxLines = 1,
+                                                    softWrap = false,
+                                                    color = if (isSelected) Color.White else iosText
+                                                )
                                             }
                                         }
                                     }

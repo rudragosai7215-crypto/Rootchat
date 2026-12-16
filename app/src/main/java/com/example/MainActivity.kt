@@ -25,6 +25,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -91,6 +92,9 @@ class MainActivity : ComponentActivity() {
             val isReferenceHubOpen by viewModel.isReferenceHubOpen.collectAsState()
             val activeVisualMmEntry by viewModel.activeVisualMmEntry.collectAsState()
             val selectedMmBook by viewModel.selectedMmBook.collectAsState()
+            val mmSummaries by viewModel.mmSummariesForSelectedBook.collectAsState()
+            val mmDistinctRemedies by viewModel.mmRemedyCount.collectAsState()
+            val mmTotalSections by viewModel.mmSectionCount.collectAsState()
             val quickRepRubrics by viewModel.quickRepRubrics.collectAsState()
             val quickRepRepertoryType by viewModel.quickRepRepertoryType.collectAsState()
             val quickRepClinicalNote by viewModel.quickRepClinicalNote.collectAsState()
@@ -161,11 +165,14 @@ class MainActivity : ComponentActivity() {
                         onClose = { viewModel.closeQuickRepertorization() }
                     )
                 } else if (activeVisualMmEntry != null) {
-                    VisualMateriaMedicaScreen(
-                        isDark = isDark,
-                        entry = activeVisualMmEntry!!,
-                        onClose = { viewModel.closeVisualMm() }
-                    )
+                    val visualEntry = activeVisualMmEntry
+                    if (visualEntry != null) {
+                        VisualMateriaMedicaScreen(
+                            isDark = isDark,
+                            entry = visualEntry,
+                            onClose = { viewModel.closeVisualMm() }
+                        )
+                    }
                 } else if (isReferenceHubOpen) {
                     ClinicalReferenceScreen(
                         referenceBookDao = viewModel.referenceBookDao,
@@ -192,6 +199,9 @@ class MainActivity : ComponentActivity() {
                         importProgress = importProgress,
                         currentTab = currentTab,
                         selectedMmBook = selectedMmBook,
+                        mmSummaries = mmSummaries,
+                        mmDistinctRemedies = mmDistinctRemedies,
+                        mmTotalSections = mmTotalSections,
                         onTabSelected = { viewModel.selectTab(it) },
                         isDark = isDark
                     )
@@ -232,11 +242,15 @@ fun MainDashboard(
     importProgress: com.example.data.ImportProgress,
     currentTab: NavTab,
     selectedMmBook: String,
+    mmSummaries: List<com.example.data.MateriaMedicaRemedySummary>,
+    mmDistinctRemedies: Int,
+    mmTotalSections: Int,
     onTabSelected: (NavTab) -> Unit,
     isDark: Boolean
 ) {
     var showNewCaseSheet by remember { mutableStateOf(false) }
     var showStartCaseSheet by remember { mutableStateOf(false) }
+    val saveableStateHolder = rememberSaveableStateHolder()
 
     GlassBackgroundScaffold(isDark = isDark) {
         Scaffold(
@@ -258,58 +272,63 @@ fun MainDashboard(
                     .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal))
             ) {
                 Crossfade(targetState = currentTab, label = "TabCrossfade") { tab ->
-                    when (tab) {
-                        NavTab.HOME -> HomeScreen(
-                            clinicianName = clinicianName,
-                            clinicianRole = clinicianRole,
-                            totalCases = totalCases,
-                            acuteCases = acuteCases,
-                            chronicCases = chronicCases,
-                            caseList = caseList,
-                            onStartAcute = { viewModel.startNewCase("ACUTE") },
-                            onStartChronic = { viewModel.startNewCase("CHRONIC") },
-                            onOpenCase = { id -> viewModel.openExistingCase(id) },
-                            onViewAllLibrary = { onTabSelected(NavTab.LIBRARY) },
-                            onNavigateToReports = { onTabSelected(NavTab.REPORTS) },
-                            onNavigateToProfile = { onTabSelected(NavTab.PROFILE) },
-                            onMarkFollowUpDone = { id -> viewModel.markFollowUpDone(id) },
-                            onRescheduleFollowUp = { id, newDate -> viewModel.rescheduleFollowUp(id, newDate) },
-                            isDark = isDark
-                        )
+                    saveableStateHolder.SaveableStateProvider(key = tab.name) {
+                        when (tab) {
+                            NavTab.HOME -> HomeScreen(
+                                clinicianName = clinicianName,
+                                clinicianRole = clinicianRole,
+                                totalCases = totalCases,
+                                acuteCases = acuteCases,
+                                chronicCases = chronicCases,
+                                caseList = caseList,
+                                onStartAcute = { viewModel.startNewCase("ACUTE") },
+                                onStartChronic = { viewModel.startNewCase("CHRONIC") },
+                                onOpenCase = { id -> viewModel.openExistingCase(id) },
+                                onViewAllLibrary = { onTabSelected(NavTab.LIBRARY) },
+                                onNavigateToReports = { onTabSelected(NavTab.REPORTS) },
+                                onNavigateToProfile = { onTabSelected(NavTab.PROFILE) },
+                                onMarkFollowUpDone = { id -> viewModel.markFollowUpDone(id) },
+                                onRescheduleFollowUp = { id, newDate -> viewModel.rescheduleFollowUp(id, newDate) },
+                                isDark = isDark
+                            )
 
-                        NavTab.LIBRARY -> CaseLibraryScreen(
-                            caseList = caseList,
-                            repertoryRepository = viewModel.repertoryRepository,
-                            onOpenCase = { id -> viewModel.openExistingCase(id) },
-                            onDuplicateCase = { id -> viewModel.duplicateCase(id) },
-                            onDeleteCase = { id -> viewModel.deleteCase(id) },
-                            onNewCaseClicked = { showStartCaseSheet = true },
-                            isDark = isDark
-                        )
+                            NavTab.LIBRARY -> CaseLibraryScreen(
+                                caseList = caseList,
+                                repertoryRepository = viewModel.repertoryRepository,
+                                onOpenCase = { id -> viewModel.openExistingCase(id) },
+                                onDuplicateCase = { id -> viewModel.duplicateCase(id) },
+                                onDeleteCase = { id -> viewModel.deleteCase(id) },
+                                onNewCaseClicked = { showStartCaseSheet = true },
+                                isDark = isDark
+                            )
 
-                        NavTab.REPORTS -> ReportsScreen(
-                            caseList = caseList,
-                            totalCases = totalCases,
-                            acuteCases = acuteCases,
-                            chronicCases = chronicCases,
-                            isDark = isDark
-                        )
+                            NavTab.REPORTS -> ReportsScreen(
+                                caseList = caseList,
+                                totalCases = totalCases,
+                                acuteCases = acuteCases,
+                                chronicCases = chronicCases,
+                                isDark = isDark
+                            )
 
-                        NavTab.MATERIA_MEDICA -> MateriaMedicaBrowserScreen(
-                            materiaMedicaRepository = viewModel.materiaMedicaRepository,
-                            selectedBook = selectedMmBook,
-                            onSelectedBookChanged = { viewModel.setSelectedMmBook(it) },
-                            onOpenVisualRemedy = { entry -> viewModel.openVisualMm(entry) },
-                            isDark = isDark
-                        )
+                            NavTab.MATERIA_MEDICA -> MateriaMedicaBrowserScreen(
+                                materiaMedicaRepository = viewModel.materiaMedicaRepository,
+                                selectedBook = selectedMmBook,
+                                preloadedSummaries = mmSummaries,
+                                preloadedDistinctRemedies = mmDistinctRemedies,
+                                preloadedTotalSections = mmTotalSections,
+                                onSelectedBookChanged = { viewModel.setSelectedMmBook(it) },
+                                onOpenVisualRemedy = { entry -> viewModel.openVisualMm(entry) },
+                                isDark = isDark
+                            )
 
-                        NavTab.PROFILE -> ProfileScreen(
-                            userProfile = com.example.data.UserProfile(clinicianName = clinicianName, role = clinicianRole),
-                            isDark = isDark,
-                            onToggleTheme = { viewModel.setDarkTheme(it) },
-                            onUpdateProfile = { name, role -> viewModel.updateCurrentProfile(name, role) },
-                            onLogout = { viewModel.logout() }
-                        )
+                            NavTab.PROFILE -> ProfileScreen(
+                                userProfile = com.example.data.UserProfile(clinicianName = clinicianName, role = clinicianRole),
+                                isDark = isDark,
+                                onToggleTheme = { viewModel.setDarkTheme(it) },
+                                onUpdateProfile = { name, role -> viewModel.updateCurrentProfile(name, role) },
+                                onLogout = { viewModel.logout() }
+                            )
+                        }
                     }
                 }
             }

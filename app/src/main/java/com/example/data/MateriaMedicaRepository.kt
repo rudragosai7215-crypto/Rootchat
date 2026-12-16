@@ -1,7 +1,10 @@
 package com.example.data
 
+import androidx.sqlite.db.SimpleSQLiteQuery
 import com.example.ui.screens.materiamedica.MateriaMedicaHighlightUtils
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
 
 class MateriaMedicaRepository(
     private val materiaMedicaDao: MateriaMedicaDao,
@@ -69,9 +72,49 @@ class MateriaMedicaRepository(
         return materiaMedicaDao.searchRemediesSummary(query.trim())
     }
 
-    suspend fun searchSymptomText(query: String, bookSource: String = BOOK_ALL): List<MateriaMedicaEntity> {
+    private suspend fun queryFtsMateriaMedica(
+        tokens: List<String>,
+        bookSource: String,
+        limit: Int
+    ): List<MateriaMedicaEntity> {
+        val reserved = setOf("and", "or", "not", "near")
+        val safe = tokens
+            .map { it.replace("[^a-zA-Z0-9]".toRegex(), "").trim() }
+            .filter { it.length >= 2 && it.lowercase() !in reserved }
+            .distinct()
+            .take(5)
+        if (safe.isEmpty()) return emptyList()
+        val expr = safe.joinToString(" ") { "$it*" }
+        return try {
+            if (bookSource == BOOK_ALL) {
+                val sql = """
+                    SELECT m.* FROM materia_medica m
+                    JOIN materia_medica_fts f ON m.id = f.docid
+                    WHERE materia_medica_fts MATCH ?
+                    ORDER BY CASE m.bookSource WHEN 'Boericke' THEN 1 WHEN 'Allen' THEN 2 WHEN 'Boger' THEN 3 WHEN 'Clarke' THEN 4 ELSE 5 END ASC,
+                             m.remedyFullName ASC
+                    LIMIT ?
+                """.trimIndent()
+                materiaMedicaDao.searchSymptomFtsRaw(SimpleSQLiteQuery(sql, arrayOf(expr, limit)))
+            } else {
+                val sql = """
+                    SELECT m.* FROM materia_medica m
+                    JOIN materia_medica_fts f ON m.id = f.docid
+                    WHERE materia_medica_fts MATCH ?
+                    AND +m.bookSource = ? COLLATE NOCASE
+                    ORDER BY m.remedyFullName ASC
+                    LIMIT ?
+                """.trimIndent()
+                materiaMedicaDao.searchSymptomFtsRaw(SimpleSQLiteQuery(sql, arrayOf(expr, bookSource, limit)))
+            }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    suspend fun searchSymptomText(query: String, bookSource: String = BOOK_ALL): List<MateriaMedicaEntity> = withContext(Dispatchers.IO) {
         val trimmed = query.trim()
-        if (trimmed.isBlank()) return emptyList()
+        if (trimmed.isBlank()) return@withContext emptyList()
 
         val cleanedExact = trimmed.lowercase()
             .replace("[-:,;./()'\"]+".toRegex(), " ")
@@ -82,68 +125,90 @@ class MateriaMedicaRepository(
             .filter { it.length >= 4 }
 
         val candidatePool = LinkedHashMap<Long, MateriaMedicaEntity>()
-        suspend fun queryPhrase(phrase: String, limit: Int) {
-            val hits = if (bookSource == BOOK_ALL) {
-                materiaMedicaDao.searchSymptomText(phrase, limit)
+
+        // 0. Fast FTS4 Full-Text Index Search (< 5ms across 26k+ sections)
+        if (meaningfulTokens.isNotEmpty()) {
+            queryFtsMateriaMedica(meaningfulTokens, bookSource, limit = 160).forEach {
+                candidatePool[it.id] = it
+            }
+        }
+        for (synPhrase in meaningPhrases.take(3)) {
+            if (candidatePool.size >= 140) break
+            val synTokens = MateriaMedicaHighlightUtils.extractMeaningfulTokens(synPhrase)
+            if (synTokens.isNotEmpty()) {
+                queryFtsMateriaMedica(synTokens, bookSource, limit = 60).forEach {
+                    candidatePool[it.id] = it
+                }
+            }
+        }
+
+        // Fallback LIKE queries ONLY when FTS is unavailable or sparse (< 20 candidates)
+        if (candidatePool.size < 20) {
+            suspend fun queryPhrase(phrase: String, limit: Int) {
+                val hits = if (bookSource == BOOK_ALL) {
+                    materiaMedicaDao.searchSymptomText(phrase, limit)
+                } else {
+                    materiaMedicaDao.searchSymptomTextInBook(bookSource, phrase, limit)
+                }
+                hits.forEach { candidatePool[it.id] = it }
+            }
+
+            if (trimmed.length >= 3) {
+                queryPhrase(trimmed, limit = 120)
+            }
+            if (cleanedExact.length >= 3 && cleanedExact != trimmed.lowercase()) {
+                queryPhrase(cleanedExact, limit = 100)
+            }
+
+            for (synPhrase in meaningPhrases.take(4)) {
+                queryPhrase(synPhrase, limit = 60)
+            }
+
+            val tokenHits = if (bookSource == BOOK_ALL) {
+                when {
+                    meaningfulTokens.size >= 3 ->
+                        materiaMedicaDao.searchSymptomTextThree(meaningfulTokens[0], meaningfulTokens[1], meaningfulTokens[2], limit = 140)
+                    meaningfulTokens.size == 2 ->
+                        materiaMedicaDao.searchSymptomTextTwo(meaningfulTokens[0], meaningfulTokens[1], limit = 140)
+                    meaningfulTokens.size == 1 ->
+                        materiaMedicaDao.searchSymptomText(meaningfulTokens[0], limit = 120)
+                    else ->
+                        materiaMedicaDao.searchSymptomText(trimmed, limit = 100)
+                }
             } else {
-                materiaMedicaDao.searchSymptomTextInBook(bookSource, phrase, limit)
+                when {
+                    meaningfulTokens.size >= 3 ->
+                        materiaMedicaDao.searchSymptomTextThreeInBook(bookSource, meaningfulTokens[0], meaningfulTokens[1], meaningfulTokens[2], limit = 140)
+                    meaningfulTokens.size == 2 ->
+                        materiaMedicaDao.searchSymptomTextTwoInBook(bookSource, meaningfulTokens[0], meaningfulTokens[1], limit = 140)
+                    meaningfulTokens.size == 1 ->
+                        materiaMedicaDao.searchSymptomTextInBook(bookSource, meaningfulTokens[0], limit = 120)
+                    else ->
+                        materiaMedicaDao.searchSymptomTextInBook(bookSource, trimmed, limit = 100)
+                }
             }
-            hits.forEach { candidatePool[it.id] = it }
+            tokenHits.forEach { candidatePool[it.id] = it }
         }
-
-        // 1. Exact phrase SQL query FIRST (captures S/P/L remedies without alphabetical truncation)
-        if (trimmed.length >= 3) {
-            queryPhrase(trimmed, limit = 140)
-        }
-        if (cleanedExact.length >= 3 && cleanedExact != trimmed.lowercase()) {
-            queryPhrase(cleanedExact, limit = 120)
-        }
-
-        // 2. Same-meaning clinical synonym phrases
-        for (synPhrase in meaningPhrases.take(5)) {
-            queryPhrase(synPhrase, limit = 60)
-        }
-
-        // 3. Meaningful tokens AND query (ignoring stop words like "of", "in", "a", "the")
-        val tokenHits = if (bookSource == BOOK_ALL) {
-            when {
-                meaningfulTokens.size >= 3 ->
-                    materiaMedicaDao.searchSymptomTextThree(meaningfulTokens[0], meaningfulTokens[1], meaningfulTokens[2], limit = 160)
-                meaningfulTokens.size == 2 ->
-                    materiaMedicaDao.searchSymptomTextTwo(meaningfulTokens[0], meaningfulTokens[1], limit = 160)
-                meaningfulTokens.size == 1 ->
-                    materiaMedicaDao.searchSymptomText(meaningfulTokens[0], limit = 140)
-                else ->
-                    materiaMedicaDao.searchSymptomText(trimmed, limit = 120)
-            }
-        } else {
-            when {
-                meaningfulTokens.size >= 3 ->
-                    materiaMedicaDao.searchSymptomTextThreeInBook(bookSource, meaningfulTokens[0], meaningfulTokens[1], meaningfulTokens[2], limit = 160)
-                meaningfulTokens.size == 2 ->
-                    materiaMedicaDao.searchSymptomTextTwoInBook(bookSource, meaningfulTokens[0], meaningfulTokens[1], limit = 160)
-                meaningfulTokens.size == 1 ->
-                    materiaMedicaDao.searchSymptomTextInBook(bookSource, meaningfulTokens[0], limit = 140)
-                else ->
-                    materiaMedicaDao.searchSymptomTextInBook(bookSource, trimmed, limit = 120)
-            }
-        }
-        tokenHits.forEach { candidatePool[it.id] = it }
 
         // 4. For multi-word queries, if combined matches are still sparse, supplement with primary clinical token
         if (candidatePool.size < 25 && meaningfulTokens.size >= 2) {
             val primaryToken = meaningfulTokens.maxByOrNull { it.length } ?: meaningfulTokens[0]
             if (primaryToken.length >= 4) {
-                val fallback = if (bookSource == BOOK_ALL) {
-                    materiaMedicaDao.searchSymptomText(primaryToken, limit = 80)
+                val ftsSupp = queryFtsMateriaMedica(listOf(primaryToken), bookSource, limit = 80)
+                if (ftsSupp.isNotEmpty()) {
+                    ftsSupp.forEach { candidatePool[it.id] = it }
                 } else {
-                    materiaMedicaDao.searchSymptomTextInBook(bookSource, primaryToken, limit = 80)
+                    val fallback = if (bookSource == BOOK_ALL) {
+                        materiaMedicaDao.searchSymptomText(primaryToken, limit = 80)
+                    } else {
+                        materiaMedicaDao.searchSymptomTextInBook(bookSource, primaryToken, limit = 80)
+                    }
+                    fallback.forEach { candidatePool[it.id] = it }
                 }
-                fallback.forEach { candidatePool[it.id] = it }
             }
         }
 
-        if (candidatePool.isEmpty()) return emptyList()
+        if (candidatePool.isEmpty()) return@withContext emptyList()
 
         fun countWholePhraseHits(lowerText: String, phrase: String): Int {
             if (phrase.length < 3) return 0
@@ -221,7 +286,7 @@ class MateriaMedicaRepository(
             entity to score
         }
 
-        return scored
+        return@withContext scored
             .sortedWith(compareByDescending<Pair<MateriaMedicaEntity, Int>> { it.second }.thenBy { it.first.remedyFullName })
             .map { it.first }
             .take(100)

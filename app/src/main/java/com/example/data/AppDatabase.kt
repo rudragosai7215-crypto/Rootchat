@@ -104,6 +104,42 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        private fun ensureMateriaMedicaFts4Index(db: SupportSQLiteDatabase) {
+            try {
+                var ftsExists = false
+                db.query("SELECT 1 FROM sqlite_master WHERE type='table' AND name='materia_medica_fts' LIMIT 1").use { c ->
+                    ftsExists = c.moveToFirst()
+                }
+                if (!ftsExists) {
+                    db.execSQL("CREATE VIRTUAL TABLE IF NOT EXISTS materia_medica_fts USING fts4(content='materia_medica', remedyAbbreviation, remedyFullName, section, symptomText, bookSource)")
+                    db.execSQL("""
+                        CREATE TRIGGER IF NOT EXISTS materia_medica_fts_ai AFTER INSERT ON materia_medica BEGIN
+                            INSERT INTO materia_medica_fts(docid, remedyAbbreviation, remedyFullName, section, symptomText, bookSource)
+                            VALUES (new.id, new.remedyAbbreviation, new.remedyFullName, new.section, new.symptomText, COALESCE(new.bookSource, 'Boericke'));
+                        END
+                    """.trimIndent())
+                    db.execSQL("""
+                        CREATE TRIGGER IF NOT EXISTS materia_medica_fts_ad AFTER DELETE ON materia_medica BEGIN
+                            INSERT INTO materia_medica_fts(materia_medica_fts, docid, remedyAbbreviation, remedyFullName, section, symptomText, bookSource)
+                            VALUES ('delete', old.id, old.remedyAbbreviation, old.remedyFullName, old.section, old.symptomText, COALESCE(old.bookSource, 'Boericke'));
+                        END
+                    """.trimIndent())
+                    db.execSQL("""
+                        CREATE TRIGGER IF NOT EXISTS materia_medica_fts_au AFTER UPDATE ON materia_medica BEGIN
+                            INSERT INTO materia_medica_fts(materia_medica_fts, docid, remedyAbbreviation, remedyFullName, section, symptomText, bookSource)
+                            VALUES ('delete', old.id, old.remedyAbbreviation, old.remedyFullName, old.section, old.symptomText, COALESCE(old.bookSource, 'Boericke'));
+                            INSERT INTO materia_medica_fts(docid, remedyAbbreviation, remedyFullName, section, symptomText, bookSource)
+                            VALUES (new.id, new.remedyAbbreviation, new.remedyFullName, new.section, new.symptomText, COALESCE(new.bookSource, 'Boericke'));
+                        END
+                    """.trimIndent())
+                    db.execSQL("INSERT INTO materia_medica_fts(materia_medica_fts) VALUES('rebuild')")
+                    Log.d(TAG, "Built FTS4 index on materia_medica successfully")
+                }
+            } catch (e: Exception) {
+                Log.w(TAG, "Materia Medica FTS4 setup skipped (LIKE fallback active): ${e.message}")
+            }
+        }
+
         val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 ensureColumn(db, "clinical_cases", "workspaceId", "TEXT NOT NULL DEFAULT 'default_workspace'")
@@ -182,6 +218,7 @@ abstract class AppDatabase : RoomDatabase() {
                                 ensureColumn(db, "kent_rubrics", "source", "TEXT DEFAULT 'Kent'")
                                 try {
                                     db.execSQL("CREATE INDEX IF NOT EXISTS index_materia_medica_bookSource ON materia_medica (bookSource)")
+                                    db.execSQL("CREATE INDEX IF NOT EXISTS index_materia_medica_remedyFullName ON materia_medica (remedyFullName)")
                                     db.execSQL("CREATE INDEX IF NOT EXISTS index_kent_rubrics_source ON kent_rubrics (source)")
                                     db.execSQL("""
                                         CREATE TABLE IF NOT EXISTS reference_books (
@@ -346,8 +383,9 @@ abstract class AppDatabase : RoomDatabase() {
                                     }
                                 }
 
-                                // Ensure FTS4 full-text index exists for instant rubric search across 74k+ rubrics
+                                // Ensure FTS4 full-text index exists for instant search across rubrics & Materia Medica
                                 ensureRubricsFts4Index(db)
+                                ensureMateriaMedicaFts4Index(db)
                             } catch (e: Exception) {
                                 Log.e(TAG, "Error in onOpen database initialization", e)
                             }
