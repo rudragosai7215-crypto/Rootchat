@@ -54,7 +54,8 @@ data class FollowUpVisitItem(
     val secondPrescriptionAction: String = "",
     val remedy: String = "",
     val potency: String = "",
-    val notes: String = ""
+    val notes: String = "",
+    val heringDirection: String = "" // "CURATIVE", "WARN", "DANGER", "NEUTRAL"
 )
 
 data class KentObservationInfo(
@@ -64,6 +65,114 @@ data class KentObservationInfo(
     val secondPrescriptionAction: String,
     val clinicalGuidance: String
 )
+
+enum class CompassAggDuration(val label: String) {
+    NONE("None"),
+    SHORT_SHARP("Short & Sharp"),
+    LONG_SLOW("Long & Slow"),
+    LONG_DECLINING("Long & Declining")
+}
+
+enum class CompassResponsePattern(val label: String) {
+    RAPID_BETTER("Rapid / Steady Better"),
+    GENERALS_BETTER_CHIEF_SAME("Generals Better, Chief Same"),
+    BETTER_THEN_LATE_DECLINE("Better First → Late Decline"),
+    BETTER_THEN_SHORT_RELAPSE("Better First → Short Relapse"),
+    UNCHANGED_WORSE("Unchanged / Worse"),
+    OVERSENSITIVE("Oversensitive (Reacts to every dose)")
+}
+
+enum class CompassHeringDirection(val label: String) {
+    NORMAL("Normal"),
+    OUTWARD_OLD_SYMPTOMS("Old Symptoms Back / Outward"),
+    INWARD_VITAL_ORGANS("Shifted Inward (Vital Organs)")
+}
+
+enum class CompassSeverity {
+    CURATIVE,
+    NEUTRAL,
+    WARN,
+    DANGER
+}
+
+data class KentCompassResult(
+    val observationId: Int,
+    val title: String,
+    val prognosis: String,
+    val actionText: String,
+    val guidance: String,
+    val severity: CompassSeverity,
+    val heringBadge: String
+)
+
+object KentReactionCompass {
+    fun resolve(
+        agg: CompassAggDuration,
+        resp: CompassResponsePattern,
+        dir: CompassHeringDirection,
+        hasNewSymptoms: Boolean
+    ): KentCompassResult {
+        val obsId = when {
+            dir == CompassHeringDirection.INWARD_VITAL_ORGANS -> 12
+            resp == CompassResponsePattern.OVERSENSITIVE -> 8
+            dir == CompassHeringDirection.OUTWARD_OLD_SYMPTOMS &&
+                resp != CompassResponsePattern.UNCHANGED_WORSE -> 11
+            hasNewSymptoms && (resp == CompassResponsePattern.UNCHANGED_WORSE ||
+                resp == CompassResponsePattern.BETTER_THEN_LATE_DECLINE) -> 10
+            hasNewSymptoms -> 9
+            agg == CompassAggDuration.LONG_DECLINING -> 1
+            agg == CompassAggDuration.LONG_SLOW -> 2
+            agg == CompassAggDuration.SHORT_SHARP &&
+                (resp == CompassResponsePattern.RAPID_BETTER ||
+                    resp == CompassResponsePattern.GENERALS_BETTER_CHIEF_SAME) -> 3
+            resp == CompassResponsePattern.BETTER_THEN_SHORT_RELAPSE -> 6
+            resp == CompassResponsePattern.BETTER_THEN_LATE_DECLINE -> 5
+            agg == CompassAggDuration.NONE &&
+                (resp == CompassResponsePattern.RAPID_BETTER ||
+                    resp == CompassResponsePattern.GENERALS_BETTER_CHIEF_SAME) -> 4
+            resp == CompassResponsePattern.UNCHANGED_WORSE -> 0
+            else -> 7
+        }
+        return fromObservationId(obsId)
+    }
+
+    fun fromObservationId(obsId: Int): KentCompassResult {
+        if (obsId <= 0) {
+            return KentCompassResult(
+                observationId = 0,
+                title = "No response yet / Insufficient remedy",
+                prognosis = "Re-evaluate",
+                actionText = "Re-check totality & obstacles",
+                guidance = "No amelioration and no aggravation: check maintaining cause or re-take totality.",
+                severity = CompassSeverity.WARN,
+                heringBadge = "Review"
+            )
+        }
+        val info = KentObservationsCatalog.getById(obsId)
+            ?: return fromObservationId(0)
+        val severity = when (obsId) {
+            1, 10, 12 -> CompassSeverity.DANGER
+            2, 3, 4, 11 -> CompassSeverity.CURATIVE
+            5, 6, 8, 9 -> CompassSeverity.WARN
+            else -> CompassSeverity.NEUTRAL
+        }
+        val badge = when (severity) {
+            CompassSeverity.CURATIVE -> "Curative ✓"
+            CompassSeverity.DANGER -> "Danger !"
+            CompassSeverity.WARN -> "Caution"
+            CompassSeverity.NEUTRAL -> "Stable"
+        }
+        return KentCompassResult(
+            observationId = info.id,
+            title = info.title,
+            prognosis = info.prognosis,
+            actionText = info.secondPrescriptionAction,
+            guidance = info.clinicalGuidance,
+            severity = severity,
+            heringBadge = badge
+        )
+    }
+}
 
 object KentObservationsCatalog {
     fun todayDateFormatted(): String =

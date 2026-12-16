@@ -3,6 +3,21 @@ package com.example.data
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+data class ResolvedRemedyInput(
+    val canonicalAbbr: String,
+    val potency: String,
+    val isSacLac: Boolean,
+    val isLmScale: Boolean
+)
+
+data class CrossCaseRemedyLink(
+    val caseId: String,
+    val dateStr: String,
+    val caseType: String,
+    val remedyAbbr: String,
+    val potency: String
+)
+
 data class RemedyDurationInfo(
     val abbreviation: String,
     val approxWeeks: Int, // 0 = Acute / Short-acting (< 7 days)
@@ -310,7 +325,12 @@ object RemedyRelationshipRepository {
         "SIL" to RemedyRelationshipSet("SIL", complementary = listOf("FLUOR-AC", "HEP", "PULS", "SANIC", "THUJ"), followsWell = listOf("CALC", "FLUOR-AC", "GRAPH", "HEP", "LYC", "PULS", "SEP", "SULPH"), antidotes = listOf("CAMPH", "FLUOR-AC", "HEP"), inimical = listOf("MERC"), compare = listOf("CALC", "HEP", "KALI-P", "THUJ")),
         "SULPH" to RemedyRelationshipSet("SULPH", complementary = listOf("ACON", "ALOE", "NUX-V", "PSOR"), followsWell = listOf("ACON", "BELL", "BRY", "CALC", "LYC", "MERC", "NUX-V", "PULS", "RHUS-T", "SEP", "SIL"), antidotes = listOf("ACON", "CAMPH", "CHAM", "CHIN", "MERC", "PULS", "SEP"), compare = listOf("CALC", "GRAPH", "LYC", "PSOR")),
         "THUJ" to RemedyRelationshipSet("THUJ", complementary = listOf("MED", "NAT-S", "SABIN", "SIL"), followsWell = listOf("CALC", "MERC", "NIT-AC", "PULS", "SIL", "SULPH"), antidotes = listOf("CHAM", "MERC", "PULS", "SULPH"), compare = listOf("MED", "NIT-AC", "SABIN", "STAPH")),
-        "TUB" to RemedyRelationshipSet("TUB", complementary = listOf("CALC", "CALC-P", "PSOR"), followsWell = listOf("CALC", "HYDR", "KALI-S", "PHOS", "PULS", "SEP", "SIL", "SULPH"), antidotes = listOf("BELL", "SULPH"), compare = listOf("BAC", "CALC-P", "PHOS", "PSOR"))
+        "TUB" to RemedyRelationshipSet("TUB", complementary = listOf("CALC", "CALC-P", "PSOR"), followsWell = listOf("CALC", "HYDR", "KALI-S", "PHOS", "PULS", "SEP", "SIL", "SULPH"), antidotes = listOf("BELL", "SULPH"), compare = listOf("BAC", "CALC-P", "PHOS", "PSOR")),
+        "ACET-AC" to RemedyRelationshipSet("ACET-AC", followsWell = listOf("CHIN", "DIG"), antidotes = listOf("ACON", "NAT-M", "SEP"), inimical = listOf("LACH"), compare = listOf("APIS", "ARS", "PH-AC")),
+        "AM-C" to RemedyRelationshipSet("AM-C", complementary = listOf("ARN"), followsWell = listOf("ARS", "BRY", "PHOS", "RHUS-T"), antidotes = listOf("ARN", "CAMPH", "HEP"), inimical = listOf("LACH"), compare = listOf("ANT-T", "CARB-V", "LACH")),
+        "COFF" to RemedyRelationshipSet("COFF", complementary = listOf("ACON"), followsWell = listOf("ACON", "CHAM", "NUX-V"), antidotes = listOf("CHAM", "IGN", "NUX-V", "PULS"), inimical = listOf("CANTH", "CAUST", "IGN"), compare = listOf("ACON", "CHAM", "IGN")),
+        "ZINC" to RemedyRelationshipSet("ZINC", followsWell = listOf("IGN", "PULS", "SEP"), antidotes = listOf("CAMPH", "HEP", "IGN"), inimical = listOf("CHAM", "NUX-V"), compare = listOf("AGAR", "IGN", "LACH", "PLB")),
+        "SABIN" to RemedyRelationshipSet("SABIN", complementary = listOf("THUJ"), followsWell = listOf("THUJ", "CAUL", "PULS"), antidotes = listOf("PULS", "CAMPH"), compare = listOf("SEC", "CROC", "MILL", "TRILL", "CALC"))
     )
 
     // Classical Gibson-Miller & C.M. Boger (Synoptic Key) approximate minimum duration of action (weeks; 0 = acute < 1 week)
@@ -376,9 +396,8 @@ object RemedyRelationshipRepository {
             }
     }
 
-    fun checkRepetitionTimingCaution(remedyAbbrOrName: String, lastDateStr: String?): String? {
-        val dur = getDurationForRemedy(remedyAbbrOrName) ?: return null
-        if (dur.approxWeeks < 4 || lastDateStr.isNullOrBlank()) return null
+    fun parseDaysElapsed(lastDateStr: String?): Int? {
+        if (lastDateStr.isNullOrBlank()) return null
         val trimmed = lastDateStr.trim()
         val parsedDate = listOf("dd/MM/yyyy", "dd-MM-yyyy", "dd MMM yyyy", "yyyy-MM-dd")
             .firstNotNullOfOrNull { pattern ->
@@ -390,7 +409,74 @@ object RemedyRelationshipRepository {
                     null
                 }
             } ?: return null
-        val daysElapsed = ((System.currentTimeMillis() - parsedDate.time) / 86_400_000L).toInt()
+        val days = ((System.currentTimeMillis() - parsedDate.time) / 86_400_000L).toInt()
+        return if (days >= 0) days else null
+    }
+
+    fun resolveInputRemedyAndPotency(rawRemedy: String, rawPotency: String = ""): ResolvedRemedyInput {
+        val trimmed = rawRemedy.trim()
+        val upper = trimmed.uppercase()
+        val potRegex = Regex("""\b(10M|50M|CM|200C?|30C?|12C|6C|1M|LM\s*\d+|0/\d+|6X|12X|Q|SL)\b""")
+        val potMatch = potRegex.find(upper)
+        val finalPotency = rawPotency.trim().ifBlank { potMatch?.value?.trim().orEmpty() }
+        val withoutPot = upper.replace(potRegex, " ").replace(Regex("\\s+"), " ").trim()
+        val compact = withoutPot.replace(Regex("[^A-Z]"), "")
+        val isSacLac = compact in setOf("SACLAC", "SACCHARUMLACTIS", "SL", "PLACEBO", "RUBRUM", "PHYTON") ||
+            withoutPot == "SAC-L"
+        val isLmScale = Regex("""(?i)\b(LM\s*\d*|0/\d+)\b""").containsMatchIn(finalPotency) ||
+            Regex("""(?i)\b(LM\s*\d*|0/\d+)\b""").containsMatchIn(upper)
+        if (isSacLac) {
+            return ResolvedRemedyInput("SAC LAC", finalPotency.ifBlank { "SL" }, isSacLac = true, isLmScale = false)
+        }
+        val cleanKey = withoutPot.replace(".", "").lowercase()
+        val canon = aliasMap[cleanKey]
+            ?: dbFullNameMap[cleanKey]
+            ?: dbFirstWordMap[cleanKey]
+            ?: normalizeAbbr(withoutPot)
+        return ResolvedRemedyInput(canon, finalPotency, isSacLac = false, isLmScale = isLmScale)
+    }
+
+    fun nextStepUpPotency(currentPotency: String): String {
+        val p = currentPotency.trim().uppercase()
+        return when {
+            p.startsWith("LM") -> {
+                val n = p.removePrefix("LM").trim().toIntOrNull() ?: 1
+                "LM ${n + 1}"
+            }
+            p.startsWith("0/") -> {
+                val n = p.removePrefix("0/").trim().toIntOrNull() ?: 1
+                "0/${n + 1}"
+            }
+            p == "6C" || p == "12C" || p == "6" || p == "12" -> "30C"
+            p == "30C" || p == "30" -> "200C"
+            p == "200C" || p == "200" -> "1M"
+            p == "1M" -> "10M"
+            else -> "200C"
+        }
+    }
+
+    fun suggestIntercurrentForMiasm(miasmText: String, prevCanon: String): String {
+        val m = miasmText.lowercase()
+        return when {
+            m.contains("syc") -> if (prevCanon == "THUJ") "Medorrhinum" else "Thuja / Medorrhinum"
+            m.contains("syph") -> "Syphilinum"
+            m.contains("tub") -> "Tuberculinum"
+            else -> if (prevCanon == "SULPH") "Psorinum" else "Psorinum / Sulphur"
+        }
+    }
+
+    fun checkRepetitionTimingCaution(
+        remedyAbbrOrName: String,
+        lastDateStr: String?,
+        potency: String = "",
+        isAcute: Boolean = false
+    ): String? {
+        if (isAcute) return null
+        val resolved = resolveInputRemedyAndPotency(remedyAbbrOrName, potency)
+        if (resolved.isSacLac || resolved.isLmScale || resolved.canonicalAbbr.isBlank()) return null
+        val dur = getDurationForRemedy(resolved.canonicalAbbr) ?: return null
+        if (dur.approxWeeks < 4 || lastDateStr.isNullOrBlank()) return null
+        val daysElapsed = parseDaysElapsed(lastDateStr) ?: return null
         val expectedDays = dur.approxWeeks * 7
         return if (daysElapsed in 0 until expectedDays) {
             "${dur.abbreviation} has a classical duration of ${dur.durationLabel} (only $daysElapsed day(s) elapsed since $lastDateStr). Avoid premature repetition while improvement continues."
@@ -495,8 +581,11 @@ object RemedyRelationshipRepository {
     }
 
     fun checkInimicalConflict(remedyA: String, remedyB: String): Pair<Boolean, String?> {
-        val a = normalizeAbbr(remedyA)
-        val b = normalizeAbbr(remedyB)
+        val aRes = resolveInputRemedyAndPotency(remedyA)
+        val bRes = resolveInputRemedyAndPotency(remedyB)
+        if (aRes.isSacLac || bRes.isSacLac) return Pair(false, null)
+        val a = aRes.canonicalAbbr
+        val b = bRes.canonicalAbbr
         if (a.isBlank() || b.isBlank() || a == b) return Pair(false, null)
 
         val relA = getStaticRelationships(a)
@@ -505,10 +594,86 @@ object RemedyRelationshipRepository {
         val bInimicalToA = relB.inimical.any { normalizeAbbr(it) == a }
 
         return if (aInimicalToB || bInimicalToA) {
-            Pair(true, "$a and $b are classically inimical (incompatible in sequence without an intercurrent).")
+            Pair(true, "$a and $b are classically inimical (Gibson-Miller / Allen: incompatible in sequence without an intercurrent).")
         } else {
             Pair(false, null)
         }
+    }
+
+    /**
+     * Zero-latency check merging preloaded full-DB RelationshipSet (Boericke/Allen/Clarke/Boger/Classical)
+     * with static fallback. Returns (hasConflict, messageWithSource, safeBridgeRemedy).
+     */
+    fun checkInimicalWithPreloaded(
+        prevSet: RemedyRelationshipSet?,
+        prevRemedyRaw: String,
+        nextRemedyRaw: String
+    ): Triple<Boolean, String?, String?> {
+        val prevRes = resolveInputRemedyAndPotency(prevRemedyRaw)
+        val nextRes = resolveInputRemedyAndPotency(nextRemedyRaw)
+        if (prevRes.isSacLac || nextRes.isSacLac) return Triple(false, null, null)
+        val a = prevRes.canonicalAbbr
+        val b = nextRes.canonicalAbbr
+        if (a.isBlank() || b.isBlank() || a == b) return Triple(false, null, null)
+
+        val staticA = getStaticRelationships(a)
+        val staticB = getStaticRelationships(b)
+        val matchingBookSources = buildList {
+            prevSet?.bySource?.forEach { bk ->
+                if (bk.inimical.any { normalizeAbbr(it) == b }) add(bk.bookSource)
+            }
+            if (staticA.inimical.any { normalizeAbbr(it) == b } ||
+                staticB.inimical.any { normalizeAbbr(it) == a }
+            ) {
+                add("Gibson-Miller")
+            }
+        }.distinct()
+
+        if (matchingBookSources.isEmpty()) return Triple(false, null, null)
+
+        val bridge = prevSet?.complementary?.firstOrNull { normalizeAbbr(it) != b }
+            ?: staticA.complementary.firstOrNull { normalizeAbbr(it) != b }
+        val srcText = matchingBookSources.joinToString(" · ")
+        val msg = "$a ↔ $b are inimical ($srcText). Avoid direct sequence without an intercurrent."
+        return Triple(true, msg, bridge)
+    }
+
+    fun findPreviousPatientRemedy(
+        currentCaseId: String,
+        currentForm: ClinicalFormData,
+        allCases: List<CaseEntity>
+    ): CrossCaseRemedyLink? {
+        if (allCases.isEmpty()) return null
+        val curPhoneDigits = currentForm.phone.filter { it.isDigit() }.takeLast(10)
+        val curName = currentForm.name.trim().lowercase()
+        val matching = allCases
+            .asSequence()
+            .filter { it.id != currentCaseId }
+            .filter { c ->
+                val pDigits = c.patientPhone.filter { it.isDigit() }.takeLast(10)
+                val phoneMatch = curPhoneDigits.length >= 7 && pDigits == curPhoneDigits
+                val nameMatch = curName.length >= 3 && c.patientName.trim().lowercase() == curName
+                phoneMatch || nameMatch
+            }
+            .sortedByDescending { it.dateModified }
+            .toList()
+
+        for (prior in matching) {
+            val f = ClinicalFormData.fromCaseEntity(prior)
+            val lastVisit = f.followUpVisits.lastOrNull { it.remedy.isNotBlank() && !resolveInputRemedyAndPotency(it.remedy).isSacLac }
+            if (lastVisit != null) {
+                val res = resolveInputRemedyAndPotency(lastVisit.remedy, lastVisit.potency)
+                return CrossCaseRemedyLink(prior.id, lastVisit.date.ifBlank { prior.caseDate }, prior.caseType, res.canonicalAbbr, res.potency)
+            }
+            val rx = f.prescribedRemedy.ifBlank { prior.prescribedRemedy }
+            if (rx.isNotBlank()) {
+                val res = resolveInputRemedyAndPotency(rx, f.potency)
+                if (!res.isSacLac && res.canonicalAbbr.isNotBlank()) {
+                    return CrossCaseRemedyLink(prior.id, f.date.ifBlank { prior.caseDate }, prior.caseType, res.canonicalAbbr, res.potency)
+                }
+            }
+        }
+        return null
     }
 
     private val validKnownRemedies: Set<String> by lazy {

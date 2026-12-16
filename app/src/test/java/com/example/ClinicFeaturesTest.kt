@@ -4,14 +4,22 @@ import com.example.data.CaseAttachment
 import com.example.data.CaseEntity
 import com.example.data.ClinicProfileDetails
 import com.example.data.ClinicalFormData
+import com.example.data.CompassAggDuration
+import com.example.data.CompassHeringDirection
+import com.example.data.CompassResponsePattern
+import com.example.data.CompassSeverity
 import com.example.data.FollowUpBucket
 import com.example.data.FollowUpQueueHelper
+import com.example.data.KentReactionCompass
 import com.example.data.MateriaMedicaRepository
 import com.example.data.PatientHistoryHelper
+import com.example.data.RemedyRelationshipRepository
 import com.example.data.VisualMateriaMedicaCatalog
 import com.example.data.WhatsAppShareHelper
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -169,5 +177,80 @@ class ClinicFeaturesTest {
         listOf("Boericke", "Allen", "Kent", "Clarke", "Boger", "rubric", "demo").forEach { forbidden ->
             assertFalse("Unexpected external label $forbidden", serialized.contains(forbidden, ignoreCase = true))
         }
+    }
+
+    @Test
+    fun followUpCompassSequenceAndPotencyGuardsWorkAccurately() {
+        // 1. Reaction Compass correctness (NEVER misclassify Unchanged/No-Agg as Kent #5)
+        val noResp = KentReactionCompass.resolve(
+            CompassAggDuration.NONE,
+            CompassResponsePattern.UNCHANGED_WORSE,
+            CompassHeringDirection.NORMAL,
+            hasNewSymptoms = false
+        )
+        assertEquals(0, noResp.observationId)
+
+        val obs8 = KentReactionCompass.resolve(
+            CompassAggDuration.NONE,
+            CompassResponsePattern.OVERSENSITIVE,
+            CompassHeringDirection.NORMAL,
+            hasNewSymptoms = false
+        )
+        assertEquals(8, obs8.observationId)
+
+        val obs11 = KentReactionCompass.resolve(
+            CompassAggDuration.SHORT_SHARP,
+            CompassResponsePattern.RAPID_BETTER,
+            CompassHeringDirection.OUTWARD_OLD_SYMPTOMS,
+            hasNewSymptoms = false
+        )
+        assertEquals(11, obs11.observationId)
+        assertEquals(CompassSeverity.CURATIVE, obs11.severity)
+
+        val obs12 = KentReactionCompass.resolve(
+            CompassAggDuration.NONE,
+            CompassResponsePattern.RAPID_BETTER,
+            CompassHeringDirection.INWARD_VITAL_ORGANS,
+            hasNewSymptoms = false
+        )
+        assertEquals(12, obs12.observationId)
+        assertEquals(CompassSeverity.DANGER, obs12.severity)
+
+        // 2. Smart Remedy + Potency Resolver & Inimical Check
+        val rhus = RemedyRelationshipRepository.resolveInputRemedyAndPotency("Rhus Tox 200C")
+        assertEquals("RHUS-T", rhus.canonicalAbbr)
+        assertEquals("200C", rhus.potency)
+        assertFalse(rhus.isSacLac)
+
+        val sl = RemedyRelationshipRepository.resolveInputRemedyAndPotency("Sac Lac")
+        assertTrue(sl.isSacLac)
+
+        val lm = RemedyRelationshipRepository.resolveInputRemedyAndPotency("Sulphur LM1")
+        assertEquals("SULPH", lm.canonicalAbbr)
+        assertTrue(lm.isLmScale)
+
+        val (inimicalFound, _) = RemedyRelationshipRepository.checkInimicalConflict("Apis Mel 200C", "Rhus Tox 1M")
+        assertTrue(inimicalFound)
+
+        // 3. Duration caution respects Acute & LM potencies, warns on early chronic centesimal repeat
+        val todayStr = java.text.SimpleDateFormat("dd/MM/yyyy", java.util.Locale.getDefault()).format(java.util.Date())
+        assertNull(RemedyRelationshipRepository.checkRepetitionTimingCaution("Sulphur", todayStr, potency = "LM1", isAcute = false))
+        assertNull(RemedyRelationshipRepository.checkRepetitionTimingCaution("Sulphur", todayStr, potency = "30C", isAcute = true))
+        assertNotNull(RemedyRelationshipRepository.checkRepetitionTimingCaution("Sulphur", todayStr, potency = "200C", isAcute = false))
+
+        // 4. Cross-Case Patient Linking finds previous patient remedy by phone
+        val priorCase = CaseEntity(
+            id = "c-old",
+            caseType = "CHRONIC",
+            patientName = "Meera Shah",
+            patientPhone = "9876543210",
+            caseDate = "04/12/2026",
+            prescribedRemedy = "APIS",
+            dateModified = 1000L
+        )
+        val currentForm = ClinicalFormData(name = "Meera Shah", phone = "+91 9876543210")
+        val linked = RemedyRelationshipRepository.findPreviousPatientRemedy("c-new", currentForm, listOf(priorCase))
+        assertNotNull(linked)
+        assertEquals("APIS", linked?.remedyAbbr)
     }
 }
