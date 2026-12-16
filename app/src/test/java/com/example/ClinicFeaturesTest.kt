@@ -243,7 +243,7 @@ class ClinicFeaturesTest {
             id = "c-old",
             caseType = "CHRONIC",
             patientName = "Meera Shah",
-            patientPhone = "9876543210",
+            patientContact = "9876543210",
             caseDate = "04/12/2026",
             prescribedRemedy = "APIS",
             dateModified = 1000L

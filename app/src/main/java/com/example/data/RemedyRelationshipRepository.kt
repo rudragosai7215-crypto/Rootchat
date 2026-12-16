@@ -650,7 +650,7 @@ object RemedyRelationshipRepository {
             .asSequence()
             .filter { it.id != currentCaseId }
             .filter { c ->
-                val pDigits = c.patientPhone.filter { it.isDigit() }.takeLast(10)
+                val pDigits = c.patientContact.filter { ch -> ch.isDigit() }.takeLast(10)
                 val phoneMatch = curPhoneDigits.length >= 7 && pDigits == curPhoneDigits
                 val nameMatch = curName.length >= 3 && c.patientName.trim().lowercase() == curName
                 phoneMatch || nameMatch

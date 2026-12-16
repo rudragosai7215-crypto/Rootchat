@@ -750,7 +750,7 @@ fun FollowUpStep(
     // SINGLE Highest-Priority Banner (No stacked multi-alert clutter!)
     val priorityBanner = remember(
         hasInimical, inimicalMsg, inimicalBridge, compassResult, nextResolved,
-        durationCaution, isVerifiedGoodSequence, isAcute, prevResolved, prevDuration, formData.dominantMiasm
+        durationCaution, isVerifiedGoodSequence, isAcute, prevResolved, prevDuration, formData.predominantMiasm
     ) {
         when {
             hasInimical -> FollowUpPriorityBanner(
@@ -776,7 +776,7 @@ fun FollowUpStep(
             )
             !isAcute && (compassResult.observationId in listOf(0, 5, 6)) -> {
                 val inter = RemedyRelationshipRepository.suggestIntercurrentForMiasm(
-                    formData.dominantMiasm,
+                    formData.predominantMiasm,
                     prevResolved.canonicalAbbr
                 )
                 FollowUpPriorityBanner(
