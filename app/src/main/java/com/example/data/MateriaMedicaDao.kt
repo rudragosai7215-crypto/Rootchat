@@ -140,9 +140,6 @@ interface MateriaMedicaDao {
     @Query("SELECT COUNT(*) FROM materia_medica")
     fun getTotalSectionCount(): Flow<Int>
 
-    @RawQuery
-    suspend fun searchSymptomFtsRaw(query: SupportSQLiteQuery): List<MateriaMedicaEntity>
-
     @Query("SELECT COUNT(*) FROM materia_medica")
     suspend fun getTotalSectionCountSync(): Int
 
