@@ -15,6 +15,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -76,6 +77,7 @@ import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -93,6 +95,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.R
 import com.example.data.AtlasTagStyle
+import com.example.data.MateriaMedicaRepository
 import com.example.data.VisualAtlasStore
 import com.example.data.VisualMateriaMedicaCatalog
 import com.example.data.VisualRemedyEntry
@@ -127,6 +130,8 @@ fun VisualMateriaMedicaScreen(
     isDark: Boolean,
     onClose: () -> Unit,
     entry: VisualRemedyEntry = VisualMateriaMedicaCatalog.SABINA_DEMO,
+    materiaMedicaRepository: MateriaMedicaRepository? = null,
+    onStartCaseWithRemedy: ((caseType: String, abbrev: String, fullName: String) -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     BackHandler { onClose() }
@@ -169,6 +174,9 @@ fun VisualMateriaMedicaScreen(
     var storyExpanded by remember { mutableStateOf(false) }
     var selectedRegionIdx by remember { mutableIntStateOf(0) }
     var selectedDiffIdx by remember { mutableIntStateOf(0) }
+    var mcqSelections by remember(entry.key) { mutableStateOf<Map<Int, Int>>(emptyMap()) }
+    var viewingRelatedAbbrev by remember { mutableStateOf<String?>(null) }
+    var showCaseTypeChoice by remember { mutableStateOf(false) }
 
     // MediaPlayer State (Clinic safe: muted by default)
     var mediaPlayer by remember { mutableStateOf<MediaPlayer?>(null) }
@@ -422,6 +430,28 @@ fun VisualMateriaMedicaScreen(
                     }
 
                     Spacer(modifier = Modifier.height(10.dp))
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(accentTerracotta.copy(alpha = 0.10f))
+                            .padding(horizontal = 10.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = androidx.compose.ui.text.buildAnnotatedString {
+                                pushStyle(androidx.compose.ui.text.SpanStyle(fontWeight = FontWeight.Bold, color = accentTerracotta))
+                                append("Memory Hook: ")
+                                pop()
+                                pushStyle(androidx.compose.ui.text.SpanStyle(color = textColor))
+                                append(entry.memoryHook)
+                                pop()
+                            },
+                            fontSize = 12.sp,
+                            lineHeight = 17.sp
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
                     HorizontalDivider(thickness = 0.7.dp, color = dividerColor)
                     Spacer(modifier = Modifier.height(9.dp))
 
@@ -457,7 +487,7 @@ fun VisualMateriaMedicaScreen(
                                 )
                             }
                             Text(
-                                text = "High-Yield Viva & MCQ Traps",
+                                text = "Viva Traps, 3-Mark Rubrics & MCQs",
                                 fontSize = 14.sp,
                                 fontWeight = FontWeight.Bold,
                                 color = textColor
@@ -474,6 +504,117 @@ fun VisualMateriaMedicaScreen(
                             )
                             if (idx < entry.examTraps.lastIndex) {
                                 HorizontalDivider(thickness = 0.6.dp, color = dividerColor)
+                            }
+                        }
+                        if (entry.keyKentRubrics.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(8.dp))
+                            HorizontalDivider(thickness = 0.6.dp, color = dividerColor)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "3-Mark Kent Rubrics",
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = amberColor
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                entry.keyKentRubrics.forEach { rubric ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .background(pillBg)
+                                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = rubric,
+                                            fontSize = 11.sp,
+                                            fontWeight = FontWeight.SemiBold,
+                                            color = textColor
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        if (entry.examMcqs.isNotEmpty()) {
+                            Spacer(modifier = Modifier.height(10.dp))
+                            HorizontalDivider(thickness = 0.6.dp, color = dividerColor)
+                            Spacer(modifier = Modifier.height(8.dp))
+                            Text(
+                                text = "Quick Self-Test (Tap to answer)",
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = amberColor
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            entry.examMcqs.forEachIndexed { qIdx, mcq ->
+                                val chosen = mcqSelections[qIdx]
+                                Column(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(bottom = if (qIdx < entry.examMcqs.lastIndex) 8.dp else 0.dp)
+                                        .clip(RoundedCornerShape(11.dp))
+                                        .border(0.8.dp, borderColor, RoundedCornerShape(11.dp))
+                                        .background(pillBg)
+                                        .padding(10.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Text(
+                                        text = "${qIdx + 1}. ${mcq.question}",
+                                        fontSize = 12.5.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        color = textColor
+                                    )
+                                    mcq.options.forEachIndexed { oIdx, optText ->
+                                        val isPicked = chosen == oIdx
+                                        val isCorrect = oIdx == mcq.correctIndex
+                                        val optBg = when {
+                                            chosen == null -> cardBg
+                                            isPicked && isCorrect -> accentSage.copy(alpha = 0.16f)
+                                            isPicked && !isCorrect -> accentTerracotta.copy(alpha = 0.16f)
+                                            chosen != null && isCorrect -> accentSage.copy(alpha = 0.10f)
+                                            else -> cardBg
+                                        }
+                                        val optBorder = when {
+                                            chosen == null -> borderColor
+                                            isPicked && isCorrect -> accentSage
+                                            isPicked && !isCorrect -> accentTerracotta
+                                            chosen != null && isCorrect -> accentSage.copy(alpha = 0.5f)
+                                            else -> borderColor
+                                        }
+                                        val optFg = when {
+                                            chosen != null && isCorrect -> accentSage
+                                            isPicked && !isCorrect -> accentTerracotta
+                                            else -> textColor
+                                        }
+                                        Box(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .clip(RoundedCornerShape(8.dp))
+                                                .border(0.8.dp, optBorder, RoundedCornerShape(8.dp))
+                                                .background(optBg)
+                                                .clickable { mcqSelections = mcqSelections + (qIdx to oIdx) }
+                                                .padding(horizontal = 10.dp, vertical = 7.dp)
+                                        ) {
+                                            Text(
+                                                text = "${('A' + oIdx)}) $optText",
+                                                fontSize = 12.sp,
+                                                fontWeight = if (isPicked || (chosen != null && isCorrect)) FontWeight.SemiBold else FontWeight.Normal,
+                                                color = optFg
+                                            )
+                                        }
+                                    }
+                                    if (chosen != null) {
+                                        Text(
+                                            text = mcq.explanation,
+                                            fontSize = 11.5.sp,
+                                            lineHeight = 16.sp,
+                                            color = subtextColor
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -709,15 +850,26 @@ fun VisualMateriaMedicaScreen(
                                     )
                                 }
 
-                                // Interactive Thin 3dp Scrubber Line + Thumb Dot
+                                // Interactive Thin 3dp Scrubber Line + Thumb Dot (Tap OR Drag to Seek)
                                 val progress = (currentPosMs.toFloat() / totalDurMs.coerceAtLeast(1L).toFloat()).coerceIn(0f, 1f)
+                                var scrubberWidthPx by remember { mutableFloatStateOf(1f) }
                                 Box(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .height(24.dp)
+                                        .height(26.dp)
+                                        .onSizeChanged { sz ->
+                                            scrubberWidthPx = sz.width.toFloat().coerceAtLeast(1f)
+                                        }
                                         .pointerInput(totalDurMs) {
                                             detectTapGestures { offset ->
-                                                val ratio = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                                val ratio = (offset.x / scrubberWidthPx).coerceIn(0f, 1f)
+                                                seekToMs((ratio * totalDurMs).toLong())
+                                            }
+                                        }
+                                        .pointerInput(totalDurMs) {
+                                            detectHorizontalDragGestures { change, _ ->
+                                                change.consume()
+                                                val ratio = (change.position.x / scrubberWidthPx).coerceIn(0f, 1f)
                                                 seekToMs((ratio * totalDurMs).toLong())
                                             }
                                         },
@@ -973,6 +1125,30 @@ fun VisualMateriaMedicaScreen(
                         lineHeight = 17.sp,
                         color = subtextColor
                     )
+
+                    if (onStartCaseWithRemedy != null) {
+                        Spacer(modifier = Modifier.height(10.dp))
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(11.dp))
+                                .background(accentSage)
+                                .clickable { showCaseTypeChoice = true }
+                                .padding(vertical = 10.dp, horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = if (matchCount >= 3) {
+                                    "✓ Strong Match ($matchCount/4) — Use ${entry.name} in Case"
+                                } else {
+                                    "✓ Confirm & Use ${entry.name} in Case"
+                                },
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold,
+                                color = Color.White
+                            )
+                        }
+                    }
                 }
 
                 // Section 02: Action & Guiding Keynotes
@@ -1109,12 +1285,14 @@ fun VisualMateriaMedicaScreen(
 
                     Spacer(modifier = Modifier.height(9.dp))
                     val activeDiff = entry.differentials.getOrNull(selectedDiffIdx) ?: entry.differentials.first()
+                    val diffTargetAbbrev = activeDiff.otherAbbrev.takeIf { it.isNotBlank() && materiaMedicaRepository != null }
                     ComparisonTable(
                         col1Header = "Compare",
                         col2Header = entry.name.uppercase(),
-                        col3Header = activeDiff.otherName,
+                        col3Header = if (diffTargetAbbrev != null) "${activeDiff.otherName} ↗" else activeDiff.otherName,
                         col2Color = textColor,
                         col3Color = accentTerracotta,
+                        onCol3HeaderClick = diffTargetAbbrev?.let { abbr -> { viewingRelatedAbbrev = abbr } },
                         rows = activeDiff.rows.map { Triple(it.feature, it.primaryValue, it.otherValue) },
                         isDark = isDark,
                         borderColor = borderColor,
@@ -1154,35 +1332,72 @@ fun VisualMateriaMedicaScreen(
                     HorizontalDivider(thickness = 0.7.dp, color = dividerColor)
                     Spacer(modifier = Modifier.height(9.dp))
 
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Relations:",
-                            fontSize = 11.5.sp,
+                            text = "CLINICAL RELATIONS",
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
-                            color = subtextColor,
-                            modifier = Modifier.align(Alignment.CenterVertically)
+                            color = subtextColor
                         )
-                        entry.relations.forEach { rel ->
-                            val fg = when (rel.tone) {
+                        if (materiaMedicaRepository != null) {
+                            Text(
+                                text = "Tap remedy to read",
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = accentTerracotta
+                            )
+                        }
+                    }
+                    Spacer(modifier = Modifier.height(6.dp))
+
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        entry.relationGroups.forEach { grp ->
+                            val fg = when (grp.tone) {
                                 AtlasTagStyle.SAGE -> accentSage
                                 AtlasTagStyle.ACCENT -> accentTerracotta
                                 AtlasTagStyle.NEUTRAL -> textColor
                             }
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(6.dp))
-                                    .background(pillBg)
-                                    .padding(horizontal = 8.dp, vertical = 3.dp)
+                            val bg = when (grp.tone) {
+                                AtlasTagStyle.SAGE -> accentSage.copy(alpha = 0.13f)
+                                AtlasTagStyle.ACCENT -> accentTerracotta.copy(alpha = 0.13f)
+                                AtlasTagStyle.NEUTRAL -> pillBg
+                            }
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = rel.label,
-                                    fontSize = 11.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    color = fg
+                                    text = "${grp.label}:",
+                                    fontSize = 11.5.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = subtextColor,
+                                    modifier = Modifier
+                                        .width(98.dp)
+                                        .align(Alignment.CenterVertically)
                                 )
+                                grp.remedies.forEach { abbr ->
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(7.dp))
+                                            .border(0.7.dp, borderColor, RoundedCornerShape(7.dp))
+                                            .background(bg)
+                                            .clickable(enabled = materiaMedicaRepository != null) {
+                                                viewingRelatedAbbrev = abbr
+                                            }
+                                            .padding(horizontal = 9.dp, vertical = 4.dp)
+                                    ) {
+                                        Text(
+                                            text = abbr,
+                                            fontSize = 11.5.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            color = fg
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1369,6 +1584,75 @@ fun VisualMateriaMedicaScreen(
             }
         }
     }
+
+    if (showCaseTypeChoice && onStartCaseWithRemedy != null) {
+        Dialog(
+            onDismissRequest = { showCaseTypeChoice = false },
+            properties = DialogProperties(usePlatformDefaultWidth = false)
+        ) {
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 24.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = cardBg,
+                tonalElevation = 0.dp
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Text(
+                        text = "Start Case with ${entry.name}",
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textColor
+                    )
+                    Text(
+                        text = "${entry.name} (${entry.abbreviation}) will be pre-selected in the case prescription sheet.",
+                        fontSize = 12.5.sp,
+                        color = subtextColor
+                    )
+                    Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(accentTerracotta)
+                                .clickable {
+                                    showCaseTypeChoice = false
+                                    onStartCaseWithRemedy("ACUTE", entry.abbreviation, entry.name)
+                                }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Acute Case", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(accentSage)
+                                .clickable {
+                                    showCaseTypeChoice = false
+                                    onStartCaseWithRemedy("CHRONIC", entry.abbreviation, entry.name)
+                                }
+                                .padding(vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text("Chronic Case", fontSize = 13.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (viewingRelatedAbbrev != null && materiaMedicaRepository != null) {
+        MateriaMedicaViewerDialog(
+            remedyAbbreviation = viewingRelatedAbbrev!!,
+            materiaMedicaRepository = materiaMedicaRepository,
+            onDismiss = { viewingRelatedAbbrev = null },
+            isDark = isDark
+        )
+    }
 }
 
 @Composable
@@ -1470,6 +1754,7 @@ private fun ComparisonTable(
     col3Header: String,
     col2Color: Color,
     col3Color: Color,
+    onCol3HeaderClick: (() -> Unit)? = null,
     rows: List<Triple<String, String, String>>,
     isDark: Boolean,
     borderColor: Color,
@@ -1516,6 +1801,7 @@ private fun ComparisonTable(
                 color = col3Color,
                 modifier = Modifier
                     .weight(0.37f)
+                    .then(if (onCol3HeaderClick != null) Modifier.clickable(onClick = onCol3HeaderClick) else Modifier)
                     .padding(start = 4.dp)
             )
         }

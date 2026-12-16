@@ -49,6 +49,7 @@ data class AtlasDifferentialOption(
     val key: String,
     val chipLabel: String,
     val otherName: String,
+    val otherAbbrev: String = "",
     val rows: List<AtlasDifferentialRow>
 )
 
@@ -57,9 +58,17 @@ data class AtlasPosologyItem(
     val detail: String
 )
 
-data class AtlasRelationTag(
+data class AtlasRelationGroup(
     val label: String,
+    val remedies: List<String>,
     val tone: AtlasTagStyle = AtlasTagStyle.NEUTRAL
+)
+
+data class AtlasMcqItem(
+    val question: String,
+    val options: List<String>,
+    val correctIndex: Int,
+    val explanation: String
 )
 
 data class VisualRemedyEntry(
@@ -69,8 +78,11 @@ data class VisualRemedyEntry(
     val durationMs: Long,
     val metadataRows: List<AtlasMetadataRow>,
     val tags: List<AtlasTag>,
+    val memoryHook: String,
     val opdChairCue: String,
     val examTraps: List<AtlasKeynoteItem>,
+    val keyKentRubrics: List<String>,
+    val examMcqs: List<AtlasMcqItem>,
     val pins: List<AtlasHotspotPin>,
     val opdQuestions: List<String>,
     val ruleOutTrap: String,
@@ -80,7 +92,7 @@ data class VisualRemedyEntry(
     val modalityRows: List<AtlasModalityRow>,
     val differentials: List<AtlasDifferentialOption>,
     val posology: List<AtlasPosologyItem>,
-    val relations: List<AtlasRelationTag>,
+    val relationGroups: List<AtlasRelationGroup>,
     val opdStory: String,
     val shareSummary: String
 )
@@ -108,13 +120,43 @@ object VisualMateriaMedicaCatalog {
             AtlasTag("Thermal: Hot", AtlasTagStyle.ACCENT),
             AtlasTag("Miasm: Sycosis", AtlasTagStyle.NEUTRAL),
             AtlasTag("Relief: Open Air", AtlasTagStyle.SAGE),
-            AtlasTag("Craves: Lemonade", AtlasTagStyle.NEUTRAL)
+            AtlasTag("Craves: Lemonade", AtlasTagStyle.NEUTRAL),
+            AtlasTag("Side: Right Big Toe", AtlasTagStyle.NEUTRAL)
         ),
-        opdChairCue = "Woman holding lower back & pelvis; fans herself in warm room, asks to open window or stop waiting-room music.",
+        memoryHook = "3rd-mo bright red + dark clotted bleeding · drawing pain sacrum → pubes · music goes through bone & marrow · hot patient > open air.",
+        opdChairCue = "Woman clutching lower back & pelvis; fans herself in warm room, begs to open window or stop waiting-room music.",
         examTraps = listOf(
             AtlasKeynoteItem("Music Trap", "Music goes through bone and marrow = Sabina (causes weeping = Thuja, Graphites, Nat-c)."),
             AtlasKeynoteItem("3rd Month Miscarriage", "Pain pierces sacrum to pubes straight through (Viburnum wraps around loins)."),
             AtlasKeynoteItem("Potency & Local Trap", "Locally for warts: Mother Tincture (Q); internally 3rd to 30th potency.")
+        ),
+        keyKentRubrics = listOf(
+            "Mind; Music agg",
+            "Female; Abortion, third month",
+            "Back; Pain, sacrum to pubes",
+            "Genitalia; Condylomata"
+        ),
+        examMcqs = listOf(
+            AtlasMcqItem(
+                question = "In Sabina, uterine pain characteristically travels:",
+                options = listOf(
+                    "Around the loins to front & thighs",
+                    "Straight from sacrum to pubes (bone to bone)",
+                    "Shooting in every direction with sudden jar agg"
+                ),
+                correctIndex = 1,
+                explanation = "Drawing pain straight from sacrum to pubes (bone to bone) is Sabina's hallmark (loins-wrapping = Viburnum; all directions = Belladonna)."
+            ),
+            AtlasMcqItem(
+                question = "Complementary remedy that follows Sabina well in sycotic condylomata:",
+                options = listOf(
+                    "Thuja occidentalis",
+                    "Secale cornutum",
+                    "Phosphorus"
+                ),
+                correctIndex = 0,
+                explanation = "Thuja is complementary and follows Sabina well in fig-warts and sycotic states."
+            )
         ),
         pins = listOf(
             AtlasHotspotPin(
@@ -160,7 +202,7 @@ object VisualMateriaMedicaCatalog {
                 startMs = 12_520L,
                 chipLabel = "5 · Joints & Skin (13s)",
                 title = "5 · Gouty Small Joints & Fig-Warts",
-                description = "Red, shining gouty nodosities in wrists, toes & heels (uncovers hot feet out of bed); alternates with uterine bleeding. Fig-warts."
+                description = "Red, shining gouty nodosities (especially right big toe & heels; uncovers hot feet); alternates with uterine bleeding. Fig-warts."
             )
         ),
         opdQuestions = listOf(
@@ -169,47 +211,48 @@ object VisualMateriaMedicaCatalog {
             "Do warm rooms suffocate you and make you want windows open?",
             "Does music or sound irritate your nerves right now?"
         ),
-        ruleOutTrap = "Skip Sabina if blood is dark, foul & thin with icy skin refusing covers (→ Secale), if nausea/fainting starts from drop 1 (→ Ipecac), or if patient craves warmth.",
-        pathogenesisSummary = "Irritation (Pelvis & Gut) → Venous Congestion → Bright Red Clotted Haemorrhage",
+        ruleOutTrap = "Skip Sabina if blood is dark, foul & thin with icy skin refusing covers (→ Secale), dark stringy clots with alive abdomen feel (→ Crocus), pain shoots everywhere < jar (→ Belladonna), nausea starts from drop 1 (→ Ipecac), or patient craves warmth.",
+        pathogenesisSummary = "Irritation (Pelvis & Serous/Fibrous) → Venous Congestion → Bright Red Clotted Bleed & Gouty Nodes",
         guidingKeynotes = listOf(
-            AtlasKeynoteItem("Music Intolerable", "Causes nervousness; goes through bone and marrow."),
-            AtlasKeynoteItem("Retained Placenta & Moles", "Uterine atony after abortion or labor; promotes expulsion."),
-            AtlasKeynoteItem("Alternating Gout", "Small-joint arthritic nodosities alternate with uterine bleeding."),
-            AtlasKeynoteItem("Sycotic Warts", "Fig-warts & condylomata with intolerable itching and burning.")
+            AtlasKeynoteItem("Music Intolerable", "Causes nervousness; goes right through bone and marrow."),
+            AtlasKeynoteItem("Early First Menses & Atony", "Profuse menses in women who menstruated very early in life; expels retained placenta & moles."),
+            AtlasKeynoteItem("Gout in Right Big Toe & Alternation", "Red, shining gouty nodosities (uncovers hot feet) alternating with uterine bleeding."),
+            AtlasKeynoteItem("Sycotic Warts & Black Pores", "Moist fig-warts & condylomata with intolerable itching/burning; black pores on skin.")
         ),
         particularsByRegion = linkedMapOf(
             "Female" to listOf(
-                AtlasKeynoteItem("Menses", "Too early, profuse & protracted; flow in paroxysms in women who menstruated early in life."),
-                AtlasKeynoteItem("Inter-menstrual", "Blood between periods with sexual excitement; yellow offensive leucorrhoea."),
+                AtlasKeynoteItem("Menses", "Too early, profuse & protracted; in women who menstruated very early in life; paroxysmal clots."),
+                AtlasKeynoteItem("Inter-menstrual", "Blood between periods with sexual excitement; yellow offensive acrid leucorrhoea."),
                 AtlasKeynoteItem("Post-Abortion", "Inflammation of uterus & ovaries after miscarriage; promotes expulsion of moles.")
             ),
+            "Male & Skin" to listOf(
+                AtlasKeynoteItem("Male", "Inflammatory gonorrhoea with pus-like discharge; burning glans; painful prepuce difficult to retract."),
+                AtlasKeynoteItem("Condylomata", "Moist fig-warts on genitals & anus with intolerable itching and burning; exuberant granulations."),
+                AtlasKeynoteItem("Skin Pores", "Black pores in skin of face; skin itching worse in warm bed or room.")
+            ),
             "Back & Joints" to listOf(
-                AtlasKeynoteItem("Back Axis", "Paralytic weakness in small of back; pains extend into thighs."),
-                AtlasKeynoteItem("Heels & Nodes", "Shooting pains in heels & metatarsals; red shining gouty nodosities."),
+                AtlasKeynoteItem("Back Axis", "Paralytic weakness in small of back; drawing pain sacrum → pubes extending into thighs."),
+                AtlasKeynoteItem("Gout & Heels", "Gouty pain in right big toe, wrists & heels; red, shining swelling alternating with bleeding."),
                 AtlasKeynoteItem("Warm Bed", "Joints burn at night so she must put feet & hands outside covers.")
             ),
-            "Head & Teeth" to listOf(
-                AtlasKeynoteItem("Headache", "Bursting headache coming suddenly and disappearing slowly; rush to face."),
-                AtlasKeynoteItem("Vertigo", "Dizzy spells linked with suppressed menses."),
-                AtlasKeynoteItem("Teeth", "Drawing pain in masseter muscles; toothache worse chewing & warm bed.")
-            ),
-            "GI & Urine" to listOf(
-                AtlasKeynoteItem("Rectum", "Copious bright red bleeding piles with pain radiating back to pubes."),
-                AtlasKeynoteItem("Urinary", "Bladder throbbing, burning in kidneys, bloody urine with strong urging."),
-                AtlasKeynoteItem("Stomach", "Heartburn, bitter taste, marked desire for lemonade.")
+            "Head & GI" to listOf(
+                AtlasKeynoteItem("Head & Teeth", "Bursting headache coming suddenly, going slowly; toothache worse chewing & warm bed."),
+                AtlasKeynoteItem("Rectum & Urine", "Copious bright red bleeding piles radiating to pubes; bladder throbbing & bloody urine."),
+                AtlasKeynoteItem("Stomach", "Heartburn, bitter taste, marked craving for lemonade.")
             )
         ),
         modalityRows = listOf(
             AtlasModalityRow("Thermal", "Warm room, heated bed, excess covers", "Cool, fresh open air; opening windows"),
-            AtlasModalityRow("Motion", "Least motion (triggers gushes)", "Slow walking (some menses cases)"),
+            AtlasModalityRow("Motion", "Least motion (triggers gushes)", "Slow walking (flow often ceases)"),
             AtlasModalityRow("Sensory", "Music; touch; deep inspiration", "While exhaling / breathing out"),
-            AtlasModalityRow("Timing", "3rd month pregnancy, climacteric, night", "Between haemorrhagic paroxysms")
+            AtlasModalityRow("Timing", "3rd month pregnancy, climacteric, nightly", "Between haemorrhagic paroxysms")
         ),
         differentials = listOf(
             AtlasDifferentialOption(
                 key = "sec",
                 chipLabel = "vs Secale",
                 otherName = "SECALE COR",
+                otherAbbrev = "SEC",
                 rows = listOf(
                     AtlasDifferentialRow("Blood", "Bright red fluid + dark clots", "Dark, thin, watery, offensive, tarry"),
                     AtlasDifferentialRow("Flow Pattern", "Paroxysmal gushes < motion", "Passive continuous oozing (atony)"),
@@ -221,6 +264,7 @@ object VisualMateriaMedicaCatalog {
                 key = "bell",
                 chipLabel = "vs Belladonna",
                 otherName = "BELLADONNA",
+                otherAbbrev = "BELL",
                 rows = listOf(
                     AtlasDifferentialRow("Pain Path", "Fixed Sacrum → Pubes axis", "Shoots every direction; lightning-like"),
                     AtlasDifferentialRow("Blood Feel", "Fluid + dark clots", "Hot, bright red, fast clotting"),
@@ -229,9 +273,21 @@ object VisualMateriaMedicaCatalog {
                 )
             ),
             AtlasDifferentialOption(
+                key = "croc",
+                chipLabel = "vs Crocus",
+                otherName = "CROCUS SAT",
+                otherAbbrev = "CROC",
+                rows = listOf(
+                    AtlasDifferentialRow("Blood", "Bright red fluid + dark clots", "Dark black, viscid, long stringy clots"),
+                    AtlasDifferentialRow("Sensation", "Drawing sacrum → pubes", "Something alive moving/jumping in abdomen"),
+                    AtlasDifferentialRow("Mood & Bleed", "Music <; gout alternation", "Rapidly changeable mood; stringy epistaxis")
+                )
+            ),
+            AtlasDifferentialOption(
                 key = "ip",
                 chipLabel = "vs Ipecac",
                 otherName = "IPECAC",
+                otherAbbrev = "IP",
                 rows = listOf(
                     AtlasDifferentialRow("Gastric", "Heartburn, desires lemonade", "Constant distressing nausea & vomiting"),
                     AtlasDifferentialRow("Tongue", "Unremarkable / may be coated", "Persistently clean tongue"),
@@ -243,6 +299,7 @@ object VisualMateriaMedicaCatalog {
                 key = "vib",
                 chipLabel = "vs Viburnum",
                 otherName = "VIBURNUM OP",
+                otherAbbrev = "VIB",
                 rows = listOf(
                     AtlasDifferentialRow("Pain Path", "Straight: Sacrum → Pubes", "Wraps around loins → front → thighs"),
                     AtlasDifferentialRow("Bleeding", "Profuse bright red + clots", "Scanty or membranous; sudden cramp"),
@@ -256,11 +313,11 @@ object VisualMateriaMedicaCatalog {
             AtlasPosologyItem("Gout / Chronic", "200C single dose"),
             AtlasPosologyItem("Local Use", "Q for fig-warts")
         ),
-        relations = listOf(
-            AtlasRelationTag("Comp: THUJ", AtlasTagStyle.SAGE),
-            AtlasRelationTag("Antidote: PULS", AtlasTagStyle.ACCENT),
-            AtlasRelationTag("Follows: SULPH, PSOR", AtlasTagStyle.NEUTRAL),
-            AtlasRelationTag("Compare: MILL, TRILL", AtlasTagStyle.NEUTRAL)
+        relationGroups = listOf(
+            AtlasRelationGroup("Complementary", listOf("THUJ"), AtlasTagStyle.SAGE),
+            AtlasRelationGroup("Follows Well", listOf("THUJ", "CAUL", "PULS"), AtlasTagStyle.NEUTRAL),
+            AtlasRelationGroup("Antidotes", listOf("PULS"), AtlasTagStyle.ACCENT),
+            AtlasRelationGroup("Compare", listOf("SEC", "CROC", "MILL", "TRILL", "CALC"), AtlasTagStyle.NEUTRAL)
         ),
         opdStory = "28-yr woman, 11 weeks pregnant, arrives clutching lower back & pelvis, begging to open warm waiting-room window. Soft music irritates her; bright red blood with dark clots gushes on slight movement → Sabina.",
         shareSummary = "SABINA · Hot · Sycosis\n• Key Axis: Drawing pain sacrum → pubes; shoots up vagina\n• Bleeding: Bright red liquid + dark clots; 3rd-mo abortion\n• Mind & Thermal: Music intolerable; suffocates in heat, > open air\n• Relations: Comp THUJ · Antidote PULS · Comp vs Secale / Bell"

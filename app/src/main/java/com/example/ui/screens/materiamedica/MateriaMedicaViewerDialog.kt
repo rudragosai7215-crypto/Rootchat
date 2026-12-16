@@ -839,6 +839,7 @@ fun MateriaMedicaViewerDialog(
             VisualMateriaMedicaScreen(
                 isDark = isDark,
                 entry = visualEntry,
+                materiaMedicaRepository = materiaMedicaRepository,
                 onClose = { showVisualRootChart = false }
             )
         }

@@ -170,6 +170,10 @@ class MainActivity : ComponentActivity() {
                         VisualMateriaMedicaScreen(
                             isDark = isDark,
                             entry = visualEntry,
+                            materiaMedicaRepository = viewModel.materiaMedicaRepository,
+                            onStartCaseWithRemedy = { caseType, abbrev, fullName ->
+                                viewModel.startNewCaseWithRemedy(caseType, abbrev, fullName)
+                            },
                             onClose = { viewModel.closeVisualMm() }
                         )
                     }

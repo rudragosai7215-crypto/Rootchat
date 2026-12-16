@@ -452,6 +452,27 @@ class RootChartViewModel(application: Application) : AndroidViewModel(applicatio
         _activeCase.value = newCase
     }
 
+    fun startNewCaseWithRemedy(caseType: String, remedyAbbrev: String, remedyFullName: String) {
+        val clinicianName = userProfile.value?.clinicianName?.ifBlank { "Dr. Clinician" } ?: "Dr. Clinician"
+        val wsId = userProfile.value?.workspaceId ?: "default_workspace"
+        val normalizedType = if (caseType.equals("CHRONIC", ignoreCase = true)) "CHRONIC" else "ACUTE"
+        val baseCase = CaseEntity(
+            id = UUID.randomUUID().toString(),
+            workspaceId = wsId,
+            caseType = normalizedType,
+            clinicianName = clinicianName,
+            caseDate = KentObservationsCatalog.todayDateFormatted(),
+            dateCreated = System.currentTimeMillis(),
+            dateModified = System.currentTimeMillis()
+        )
+        val prefilledForm = ClinicalFormData(
+            prescribedRemedy = remedyAbbrev.trim(),
+            prescribedRemedyFullName = remedyFullName.trim()
+        )
+        _activeVisualMmEntry.value = null
+        _activeCase.value = prefilledForm.toCaseEntity(baseCase).copy(currentStep = 0)
+    }
+
     fun openExistingCase(caseId: String) {
         viewModelScope.launch {
             val existing = caseRepository.getCaseByIdSync(caseId)

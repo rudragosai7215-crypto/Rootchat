@@ -144,7 +144,12 @@ class ClinicFeaturesTest {
         assertTrue(entry.pins.all { it.startMs < entry.durationMs && it.xPercent in 0f..1f && it.yPercent in 0f..1f })
         assertEquals(4, entry.opdQuestions.size)
         assertEquals(4, entry.modalityRows.size)
-        assertEquals(4, entry.differentials.size)
+        assertEquals(5, entry.differentials.size)
+        assertTrue(entry.memoryHook.isNotBlank())
+        assertEquals(4, entry.keyKentRubrics.size)
+        assertEquals(2, entry.examMcqs.size)
+        assertTrue(entry.particularsByRegion.containsKey("Male & Skin"))
+        assertEquals(4, entry.relationGroups.size)
 
         assertEquals(entry, VisualMateriaMedicaCatalog.findRemedy("SABIN"))
         assertEquals(entry, VisualMateriaMedicaCatalog.findRemedy("Sabina"))
