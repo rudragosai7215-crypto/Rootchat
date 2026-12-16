@@ -1366,9 +1366,10 @@ fun VisualMateriaMedicaScreen(
                                 AtlasTagStyle.ACCENT -> accentTerracotta.copy(alpha = 0.13f)
                                 AtlasTagStyle.NEUTRAL -> pillBg
                             }
-                            FlowRow(
-                                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                verticalAlignment = Alignment.Top
                             ) {
                                 Text(
                                     text = "${grp.label}:",
@@ -1377,25 +1378,31 @@ fun VisualMateriaMedicaScreen(
                                     color = subtextColor,
                                     modifier = Modifier
                                         .width(98.dp)
-                                        .align(Alignment.CenterVertically)
+                                        .padding(top = 5.dp)
                                 )
-                                grp.remedies.forEach { abbr ->
-                                    Box(
-                                        modifier = Modifier
-                                            .clip(RoundedCornerShape(7.dp))
-                                            .border(0.7.dp, borderColor, RoundedCornerShape(7.dp))
-                                            .background(bg)
-                                            .clickable(enabled = materiaMedicaRepository != null) {
-                                                viewingRelatedAbbrev = abbr
-                                            }
-                                            .padding(horizontal = 9.dp, vertical = 4.dp)
-                                    ) {
-                                        Text(
-                                            text = abbr,
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            color = fg
-                                        )
+                                FlowRow(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    grp.remedies.forEach { abbr ->
+                                        Box(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(7.dp))
+                                                .border(0.7.dp, borderColor, RoundedCornerShape(7.dp))
+                                                .background(bg)
+                                                .clickable(enabled = materiaMedicaRepository != null) {
+                                                    viewingRelatedAbbrev = abbr
+                                                }
+                                                .padding(horizontal = 9.dp, vertical = 4.dp)
+                                        ) {
+                                            Text(
+                                                text = abbr,
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.Bold,
+                                                color = fg
+                                            )
+                                        }
                                     }
                                 }
                             }

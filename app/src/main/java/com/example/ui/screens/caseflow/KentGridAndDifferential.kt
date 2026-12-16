@@ -609,6 +609,15 @@ fun RemedyDifferentiationDialog(
     val cardSurface = if (isDark) DarkGlassSurface else LightGlassSurface
     val accentTerracotta = if (isDark) TerracottaLight else TerracottaPrimary
     val slotLabels = remember { listOf("REMEDY A", "REMEDY B", "REMEDY C", "REMEDY D") }
+    val slotLetters = remember { listOf("A", "B", "C", "D") }
+    val slotColors = remember(isDark) {
+        listOf(
+            if (isDark) TerracottaLight else TerracottaPrimary,
+            if (isDark) Color(0xFF6FB584) else Color(0xFF2F6B4F),
+            if (isDark) Color(0xFF6EA5DA) else Color(0xFF2D6291),
+            if (isDark) Color(0xFFE0A854) else Color(0xFFA66914)
+        )
+    }
 
     val scrollState = rememberScrollState()
     val matrixHorizScroll = rememberScrollState()
@@ -717,10 +726,15 @@ fun RemedyDifferentiationDialog(
                                         it.abbreviation.equals(cand.abbreviation, ignoreCase = true)
                                     }
                                     val isSelected = slotIdx >= 0
+                                    val slotAccent = if (isSelected) slotColors[slotIdx.coerceIn(0, 3)] else textColor
                                     Surface(
                                         modifier = Modifier
                                             .clip(RoundedCornerShape(9.dp))
-                                            .border(0.8.dp, if (isSelected) Color.Transparent else tableBorderColor, RoundedCornerShape(9.dp))
+                                            .border(
+                                                width = if (isSelected) 0.9.dp else 0.8.dp,
+                                                color = if (isSelected) slotAccent.copy(alpha = 0.55f) else tableBorderColor,
+                                                shape = RoundedCornerShape(9.dp)
+                                            )
                                             .clickable {
                                                 if (isSelected) {
                                                     if (selectedRemedies.size <= 2) {
@@ -745,16 +759,38 @@ fun RemedyDifferentiationDialog(
                                                         selectedRemedies = selectedRemedies + cand
                                                     }
                                                 }
-                                            }
-                                            .padding(horizontal = 9.dp, vertical = 5.dp),
-                                        color = if (isSelected) textColor else cardSurface
+                                            },
+                                        color = if (isSelected) slotAccent.copy(alpha = if (isDark) 0.16f else 0.11f) else cardSurface,
+                                        shape = RoundedCornerShape(9.dp)
                                     ) {
-                                        Text(
-                                            text = "${cand.abbreviation.uppercase()} (${cand.score}p)",
-                                            fontSize = 11.5.sp,
-                                            fontWeight = FontWeight.SemiBold,
-                                            color = if (isSelected) surfaceBg else textColor
-                                        )
+                                        Row(
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.5.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                                        ) {
+                                            if (isSelected) {
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(15.dp)
+                                                        .clip(RoundedCornerShape(4.dp))
+                                                        .background(slotAccent),
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Text(
+                                                        text = slotLetters[slotIdx.coerceIn(0, 3)],
+                                                        fontSize = 9.5.sp,
+                                                        fontWeight = FontWeight.ExtraBold,
+                                                        color = Color.White
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = "${cand.abbreviation.uppercase()} (${cand.score}p)",
+                                                fontSize = 11.5.sp,
+                                                fontWeight = FontWeight.SemiBold,
+                                                color = if (isSelected) slotAccent else textColor
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -770,15 +806,15 @@ fun RemedyDifferentiationDialog(
                             ) {
                                 pair.forEachIndexed { colIdx, rem ->
                                     val slotIdx = (rowIdx * 2 + colIdx).coerceIn(0, 3)
-                                    val isPrimarySlot = slotIdx == 0
+                                    val slotAccent = slotColors[slotIdx]
                                     val leads = leadsCounts.getOrElse(rowIdx * 2 + colIdx) { 0 }
                                     Surface(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(14.dp))
                                             .border(
-                                                width = if (isPrimarySlot) 1.dp else 0.8.dp,
-                                                color = if (isPrimarySlot) accentTerracotta.copy(alpha = 0.5f) else tableBorderColor,
+                                                width = 0.9.dp,
+                                                color = slotAccent.copy(alpha = 0.45f),
                                                 shape = RoundedCornerShape(14.dp)
                                             ),
                                         color = cardSurface
@@ -792,14 +828,14 @@ fun RemedyDifferentiationDialog(
                                                 Box(
                                                     modifier = Modifier
                                                         .clip(RoundedCornerShape(5.dp))
-                                                        .background(if (isPrimarySlot) accentTerracotta.copy(alpha = 0.12f) else pillBg)
+                                                        .background(slotAccent.copy(alpha = 0.13f))
                                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                                 ) {
                                                     Text(
                                                         text = slotLabels[slotIdx],
                                                         fontSize = 9.5.sp,
                                                         fontWeight = FontWeight.Bold,
-                                                        color = if (isPrimarySlot) accentTerracotta else subtextColor
+                                                        color = slotAccent
                                                     )
                                                 }
                                                 Text(
@@ -830,7 +866,7 @@ fun RemedyDifferentiationDialog(
                                                     text = "${rem.score} pts",
                                                     fontWeight = FontWeight.Bold,
                                                     fontSize = 11.5.sp,
-                                                    color = if (isPrimarySlot) accentTerracotta else textColor
+                                                    color = slotAccent
                                                 )
                                                 Text(
                                                     text = "· ${rem.coverage}/${selectedRubrics.size} cov",
@@ -990,7 +1026,7 @@ fun RemedyDifferentiationDialog(
                                         .horizontalScroll(matrixHorizScroll)
                                 ) {
                                     selectedRemedies.forEachIndexed { sIdx, rem ->
-                                        val isPrimary = sIdx == 0
+                                        val slotAccent = slotColors[sIdx.coerceIn(0, 3)]
                                         Column(modifier = Modifier.width(colWidth)) {
                                             Box(
                                                 modifier = Modifier
@@ -1003,7 +1039,7 @@ fun RemedyDifferentiationDialog(
                                                     text = rem.abbreviation.uppercase(),
                                                     fontSize = 10.5.sp,
                                                     fontWeight = FontWeight.Bold,
-                                                    color = if (isPrimary) accentTerracotta else textColor,
+                                                    color = slotAccent,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )

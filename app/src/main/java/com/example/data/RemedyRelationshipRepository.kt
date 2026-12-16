@@ -594,7 +594,7 @@ object RemedyRelationshipRepository {
         val bInimicalToA = relB.inimical.any { normalizeAbbr(it) == a }
 
         return if (aInimicalToB || bInimicalToA) {
-            Pair(true, "$a and $b are classically inimical (Gibson-Miller / Allen: incompatible in sequence without an intercurrent).")
+            Pair(true, "$a and $b are classically inimical — incompatible in direct sequence without an intercurrent.")
         } else {
             Pair(false, null)
         }
@@ -633,8 +633,7 @@ object RemedyRelationshipRepository {
 
         val bridge = prevSet?.complementary?.firstOrNull { normalizeAbbr(it) != b }
             ?: staticA.complementary.firstOrNull { normalizeAbbr(it) != b }
-        val srcText = matchingBookSources.joinToString(" · ")
-        val msg = "$a ↔ $b are inimical ($srcText). Avoid direct sequence without an intercurrent."
+        val msg = "$a ↔ $b are inimical — avoid direct sequence without an intercurrent."
         return Triple(true, msg, bridge)
     }
 

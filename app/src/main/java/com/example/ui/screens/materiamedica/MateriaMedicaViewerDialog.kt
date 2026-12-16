@@ -114,6 +114,8 @@ fun MateriaMedicaViewerDialog(
     materiaMedicaRepository: MateriaMedicaRepository,
     onDismiss: () -> Unit,
     onImportRequested: ((Uri) -> Unit)? = null,
+    onSelectRemedy: ((String) -> Unit)? = null,
+    selectActionLabel: String = "Select",
     isDark: Boolean
 ) {
     val context = LocalContext.current
@@ -358,8 +360,29 @@ fun MateriaMedicaViewerDialog(
 
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
+                            if (onSelectRemedy != null) {
+                                Surface(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(999.dp))
+                                        .clickable {
+                                            onSelectRemedy(activeAbbrev.uppercase())
+                                            onDismiss()
+                                        },
+                                    color = accentTerracotta,
+                                    shape = RoundedCornerShape(999.dp)
+                                ) {
+                                    Text(
+                                        text = selectActionLabel,
+                                        fontFamily = InterFontFamily,
+                                        fontWeight = FontWeight.SemiBold,
+                                        fontSize = 12.sp,
+                                        color = Color.White,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp)
+                                    )
+                                }
+                            }
                             IosInfoIconButton(
                                 title = "Source Monograph",
                                 guidance = MateriaMedicaRepository.bookDisplayTitle(activeBook),
